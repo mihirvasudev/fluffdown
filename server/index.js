@@ -16,6 +16,7 @@ import { files } from './files.js';
 import { Rooms } from './rooms.js';
 import { Friends } from './friends.js';
 import { Far } from './far.js';
+import { Stats, hush } from './stats.js';
 import { post, Meter, Nets, refuse, relayList, PAYLOAD } from './wire.js';
 import { randomProfile, cleanProfile, EMOTES, REPORTS } from '../shared/catalog.js';
 
@@ -33,6 +34,7 @@ const store = new Store(DATA), board = new Board(store.d.board); store.onload = 
 const blocked = (a, b) => store.d.blocks[a.id]?.includes(b.id) || store.d.blocks[b.id]?.includes(a.id);
 const block = (a, id) => { friends.part(a.id, id); store.change((d) => { const l = (d.blocks[a.id] ||= []); if (!l.includes(id)) l.push(id); if (l.length > 500) l.shift(); }); };
 const DAY = 864e5;
+const stats = new Stats({ file: DATA.replace(/(\.json)?$/, '-stats.json'), dist: process.env.DIST_DIR || path.join(root, 'dist'), key: process.env.STATS_KEY, proxy: PROXY, clients: () => clients }); // daily totals for the owner, never who
 const reporters = (id) => new Set((store.d.reports[id] || []).filter((r) => Date.now() - r.at < 7 * DAY).map((r) => r.net || r.by)).size; // several reports from one connection count once, so nobody can gang up alone
 const timedOut = (id) => reporters(id) >= 5; // five different people in a week = friends-only for now
 
@@ -53,13 +55,13 @@ function play(d, how = {}) {
   const { game, song, ps, bot } = d, at = how.quiet || how.moved ? null : far.pick(ps); let r;
   const m = at ? far.play(at, d) : referee({ game, song, wait: d.wait, send: (i, x) => { if (x.t === 'end') m.win = x.winner; if (ps[i]) tell(ps[i], x); else r?.hear(x); }, onEnd: () => finish(d, m) });
   ps.forEach((p, i) => { p.match = m; p.seat = i; p.rival = ps[1 - i] || null; p.lastRival = ps[1 - i]?.id || null; p.again = false; p.after = null; p.flag = p.profile.country; });
-  if (bot && !at) r = ps[0].robot = new Robot(m);
+  if (bot && !at) r = ps[0].robot = new Robot(m); if (!how.quiet && !how.moved) stats.start(ps, game, !!bot, song);
   if (how.quiet) { for (const p of ps) tell(p, { t: 'home' }); how.ready.forEach((x, i) => x && ps[i] && m.setReady(i)); return; }
   ps.forEach((p, i) => tell(p, { t: 'match', game, song, you: i, rival: bot ? { ...bot, bot: true } : ps[1 - i].profile, ...(bot ? {} : { friend: friends.are(p.id, ps[1 - i].id) }), ...(at ? { at: far.ticket(m, i) } : {}), ...(how.moved ? { moved: true } : {}) }));
 }
 /** The end of a match, wherever it was played. */
 function finish(d, m) {
-  const { ps, room, bot } = d; ps.forEach((p, i) => { p.lastRival = ps[1 - i]?.id || null; if (room) p.match = p.rival = null; }); award(m, ps, !!bot); // friends simply go back to their room
+  const { ps, room, bot } = d; ps.forEach((p, i) => { p.lastRival = ps[1 - i]?.id || null; if (room) p.match = p.rival = null; }); stats.end(ps, m); award(m, ps, !!bot); // friends simply go back to their room
   if (room) { if (d.game === 'dance') room.song = fresh(ps[0], ps[1]); rooms.won(room, ps[m.win] || null); } // a new song is already waiting for the rematch; nobody beats anybody in a team game
   for (const p of ps) { const f = p.after; p.after = null; f?.(); }
 }
@@ -84,7 +86,7 @@ function leave(c) {
   unqueue(c); c.after = null;
   c.robot?.stop(); c.robot = null;
   if (c.match) {
-    const r = c.rival; c.match.stop(); c.match = null; c.rival = null;
+    stats.quit(c); const r = c.rival; c.match.stop(); c.match = null; c.rival = null;
     if (r) { r.match = null; r.rival = null; tell(r, { t: 'left' }); }
     if (c.room) rooms.show(c.room);
   }
@@ -103,7 +105,8 @@ const neighbour = (c, id) => (c.square && Number.isInteger(id) ? c.square.who.ge
 const target = (c, m) => (m.id === undefined ? c.rival?.id || rooms.other(c)?.id || c.lastRival : neighbour(c, m.id)?.c?.id);
 const rooms = new Rooms({ tell, blocked, begin: (a, b, r) => pair(a, b, r.game, r.song, 25000, r), free: (c) => { leave(c); exitTown(c); }, friend: (a, b) => friends.are(a, b) });
 const people = new Map(); // who is connected right now
-const friends = new Friends({ store, tell, blocked, find: (id) => people.get(id), invite: (c, game) => { if (!c.room) { leave(c); rooms.create(c, isGame(game) ? game : 'dance', 0); } else if (isGame(game) && game !== c.room.game) rooms.set(c, game); return c.room?.code; } });
+const friends = new Friends({ store, tell, blocked, find: (id) => people.get(id), invite: (c, game) => { if (!c.room) { leave(c); rooms.create(c, isGame(game) ? game : 'dance', 0); if (c.room) stats.add('room', c); } else if (isGame(game) && game !== c.room.game) rooms.set(c, game); return c.room?.code; } });
+friends.made = (c) => stats.add('friend', c);
 const slow = (c) => { if ((c.joins = (c.joins || 0) + 1) <= 20 && ++c.n.joins <= 60) return false; tell(c, { t: 'notice', code: 'slow' }); return true; }; // no guessing codes
 
 const on = {
@@ -111,13 +114,13 @@ const on = {
     if (typeof m.token !== 'string' || !/^[\w-]{16,64}$/.test(m.token)) return;
     const id = createHash('sha256').update(m.token).digest('hex').slice(0, 24); if (c.id && c.id !== id) return; // nobody changes who they are half way, for instance to dodge a report
     c.id = id;
-    c.profile = cleanProfile(m.profile); people.set(c.id, c); rooms.profile(c); friends.seen(c);
+    c.profile = cleanProfile(m.profile); people.set(c.id, c); stats.hello(c, m.s); rooms.profile(c); friends.seen(c);
     tell(c, { t: 'hello', v: send.version, ...(far.list.length ? { relays: far.list } : {}) }); far.time(c); if (store.d.people?.[c.id]?.q.length) friends.push(c, true);
   },
   ping(c, m) { tell(c, { t: 'pong', c: m.c, s: Date.now() }); },
   near(c, m) { far.near(c, m.ms); },
   queue(c, m) { if (isGame(m.game)) enqueue(c, m.game); },
-  create(c, m) { if (isGame(m.game) && !slow(c)) rooms.create(c, m.game, okSong(m.song)); },
+  create(c, m) { if (isGame(m.game) && !slow(c)) { rooms.create(c, m.game, okSong(m.song)); if (c.room) stats.add('room', c); } },
   join(c, m) { if (!slow(c)) rooms.join(c, m.code, m.make === true, isGame(m.game) ? m.game : 'dance', okSong(m.song)); },
   set(c, m) { rooms.set(c, isGame(m.game) ? m.game : undefined, Number.isInteger(m.song) ? okSong(m.song) : undefined); },
   rdy(c, m) { if (!later(c, () => on.rdy(c, m))) rooms.ready(c, m.s); },
@@ -177,6 +180,7 @@ let vite, closing = false; const send = files(process.env.DIST_DIR || path.join(
 const server = http.createServer((req, res) => {
   let p; try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return res.writeHead(400).end(); }
   if (p === '/healthz') return json(res, closing ? 503 : 200, { ok: !closing });
+  if (stats.http(req, res, p)) return;
   if (p === '/ranks') return json(res, 200, { now: board.list('now').slice(0, 250), all: board.list('all').slice(0, 250), ends: board.ends() });
   if (vite) return vite.middlewares(req, res);
   if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405, { allow: 'GET, HEAD' }).end();
@@ -194,7 +198,7 @@ server.on('upgrade', (req, sock, head) => {
   if (!same) return refuse(sock, '403 Forbidden');
   const n = closing || clients.size >= MAX_ALL ? null : nets.let(req); if (!n) return refuse(sock, '503 Busy');
   wss.handleUpgrade(req, sock, head, (ws) => {
-    const c = { ws, net: n.key, n, meter: new Meter(ws), seenAt: Date.now(), alive: true }; clients.add(c); n.open++; const idle = setTimeout(() => { if (!c.id) ws.terminate(); }, 10000);
+    const c = { ws, net: n.key, n, hush: hush(req), meter: new Meter(ws), seenAt: Date.now(), alive: true }; clients.add(c); n.open++; const idle = setTimeout(() => { if (!c.id) ws.terminate(); }, 10000);
     ws.on('pong', (data) => { c.alive = true; c.unheard = 0; c.seenAt = Date.now(); far.pong(c, data); }); ws.on('error', () => {});
     ws.on('message', (raw) => {
       c.seenAt = Date.now(); if (!c.meter.ok()) return;
@@ -213,7 +217,7 @@ setInterval(() => { for (const c of clients) if (c.book) friends.push(c); }, 150
 setInterval(() => { for (const c of clients) if (c.room) { if ((c.unheard = (c.unheard || 0) + 1) > 2) c.ws.terminate(); else c.ws.ping(); } }, 4000).unref(); // friends should know within seconds if the other one has gone
 setInterval(() => { if (clients.size) console.log(JSON.stringify({ people: clients.size, squares: squares.length, playing: [...clients].filter((c) => c.match).length, mb: Math.round(process.memoryUsage().rss / 1048576) })); }, 300000).unref();
 /** A restart must not lose the ranking, and everyone's page is told straight away so it can reconnect. */
-async function goodbye(code) { if (closing) return; closing = true; setTimeout(() => process.exit(code), 4000).unref(); server.close(); for (const c of clients) c.ws.close(1012); await store.close(); process.exit(code); }
+async function goodbye(code) { if (closing) return; closing = true; setTimeout(() => process.exit(code), 4000).unref(); server.close(); for (const c of clients) c.ws.close(1012); await Promise.all([store.close(), stats.close()]); process.exit(code); }
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => goodbye(0));
 for (const bad of ['uncaughtException', 'unhandledRejection']) process.on(bad, (e) => { console.error(bad, e); goodbye(1); });
 server.listen(PORT, () => console.log(`Fluffdown is on http://localhost:${PORT}`));

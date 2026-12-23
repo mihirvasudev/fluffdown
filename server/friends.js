@@ -28,7 +28,7 @@ export class Friends {
   accept(c, raw, yes) {
     const id = this.codes.get(tidy(raw)), p = this.me(c); if (!id || !p.q.includes(id)) return; const me = c.id, ok = yes && p.f.length < MAX_FRIENDS && this.all[id].f.length < MAX_FRIENDS;
     this.store.change((d) => { const a = d.people?.[me], b = d.people?.[id]; if (!a || !b) return; a.q = a.q.filter((x) => x !== id); if (!ok) return; b.q = b.q.filter((x) => x !== me); if (!a.f.includes(id)) a.f.push(id); if (!b.f.includes(me)) b.f.push(me); });
-    this.push(c, true); if (ok) { this.tell(c, { t: 'friended', state: 'now', name: this.all[id].p.name }); const o = this.find(id); this.push(o, true); this.tell(o, { t: 'friended', state: 'now', name: p.p.name }); }
+    this.push(c, true); if (ok) { this.made?.(c); this.tell(c, { t: 'friended', state: 'now', name: this.all[id].p.name }); const o = this.find(id); this.push(o, true); this.tell(o, { t: 'friended', state: 'now', name: p.p.name }); }
   }
   part(a, b) { if (!this.all[a] && !this.all[b]) return; this.store.change((d) => { for (const [x, y] of [[a, b], [b, a]]) { const p = d.people?.[x]; if (p) { p.f = p.f.filter((i) => i !== y); p.q = p.q.filter((i) => i !== y); } } }); }
   remove(c, raw) { const id = this.codes.get(tidy(raw)); if (!id || !this.are(c.id, id)) return; this.part(c.id, id); this.both(c.id, id); }

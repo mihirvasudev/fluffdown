@@ -25,7 +25,7 @@ export class Tracker {
     const v = this.video = document.createElement('video'); v.playsInline = v.muted = true; v.srcObject = this.stream; await v.play(); this.state = 'model';
     if (!this.w) {
       this.w = new Worker(new URL('./track-worker.js', import.meta.url), { type: 'module' });
-      await new Promise((ok, no) => { const to = setTimeout(() => no(new Error('The body tracker took too long to load')), 60000); this.w.onerror = (e) => { clearTimeout(to); no(new Error(e.message || 'Tracker failed')); }; this.w.onmessage = ({ data }) => { if (!data.ready && !data.error) return; clearTimeout(to); data.ready ? ok() : no(new Error(data.error)); }; this.w.postMessage({ init: location.origin }); }).catch((e) => { this.w?.terminate(); this.w = null; this.stop(); throw e; });
+      await new Promise((ok, no) => { const to = setTimeout(() => no(new Error('The body tracker took too long to load')), 60000); this.w.onerror = (e) => { clearTimeout(to); no(new Error(e.message || 'Tracker failed')); }; this.w.onmessage = ({ data }) => { if (!data.ready && !data.error) return; clearTimeout(to); data.ready ? ok() : no(new Error(data.error)); }; this.w.postMessage({ init: location.origin, hands: this.bare }); }).catch((e) => { this.w?.terminate(); this.w = null; this.stop(); throw e; });
     }
     this.w.onmessage = ({ data }) => { this.busy = false; if (data.t && !data.soft && this.state === 'on') this.result(data); };
     if (this.state === 'off') return; this.hand.reset(); this.state = 'on'; this.busy = false; this.pump(this.run = {});

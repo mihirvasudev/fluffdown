@@ -1,5 +1,6 @@
 import { referee } from '../shared/games.js';
 import { Robot } from '../shared/robot.js';
+import { about } from './stats.js';
 const perf = () => performance.now(), nap = (ms) => new Promise((r) => setTimeout(r, ms));
 /**
  * The shared clock. Every ping gives one guess of the difference between the server's clock and ours, wrong by at most half its round trip.
@@ -54,7 +55,7 @@ export class Net {
   get rtt() { return this.clock.rtt; } get off() { return this.clock.off; }
   token() { let t = this.tok; try { t ||= localStorage.fd_token; } catch {} if (!t) t = crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''); this.tok = t; try { localStorage.fd_token = t; } catch {} return t; } // private windows may refuse storage: then you are someone new next time
   connect(profile) {
-    this.profile = profile; const hello = () => ({ t: 'hello', token: this.token(), profile: this.profile }); if (this.up) { this.send(hello()); return Promise.resolve(); } if (this.p) return this.p;
+    this.profile = profile; const hello = () => ({ t: 'hello', token: this.token(), profile: this.profile, ...about() }); if (this.up) { this.send(hello()); return Promise.resolve(); } if (this.p) return this.p;
     return (this.p = (async () => {
       const early = globalThis.__early; globalThis.__early = null; // the page opened a line before this code had even arrived
       try {

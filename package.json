@@ -8,6 +8,7 @@
     "build": "vite build",
     "start": "node server/index.js",
     "azure": "node tools/azure.mjs",
+    "stats": "node tools/stats.mjs",
     "sound": "node tools/sound.mjs",
     "phone": "vite build && node server/phone.js",
     "test": "node --test test/*.test.js",

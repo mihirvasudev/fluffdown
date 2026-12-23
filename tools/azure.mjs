@@ -25,7 +25,7 @@ const has = (...a) => { if (DRY) return false; try { execFileSync('az', [...a, '
 const ask = (...a) => { try { return execFileSync('az', [...a, '-o', 'tsv', '--only-show-errors'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim().replace(/^None$/, ''); } catch { return die(`Could not read from Azure: az ${a.slice(0, 4).join(' ')}. Are you signed in? Nothing further was changed.`); } };
 /** Settings go through a private file that is gone a moment later, so a secret is never on a command line, on the screen or in a log. */
 function settings(app, o) {
-  if (DRY) return console.log(`  az webapp config appsettings set -g ${GROUP} -n ${app} --settings @(private file: ${Object.entries(o).map(([k, v]) => `${k}=${k === 'RELAY_SECRET' ? '(hidden)' : v}`).join(' ')})`);
+  if (DRY) return console.log(`  az webapp config appsettings set -g ${GROUP} -n ${app} --settings @(private file: ${Object.entries(o).map(([k, v]) => `${k}=${['RELAY_SECRET', 'STATS_KEY'].includes(k) ? '(hidden)' : v}`).join(' ')})`);
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'fd-')), f = path.join(d, 's.json'); try { fs.writeFileSync(f, JSON.stringify(o), { mode: 0o600 }); az('webapp', 'config', 'appsettings', 'set', '-g', GROUP, '-n', app, '--settings', `@${f}`); } finally { fs.rmSync(d, { recursive: true, force: true }); }
 }
 const setting = (app, k) => ask('webapp', 'config', 'appsettings', 'list', '-g', GROUP, '-n', app, '--query', `[?name=='${k}'].value | [0]`);
@@ -89,6 +89,7 @@ az('webapp', 'update', '-g', GROUP, '-n', NAME, '--https-only', 'true', '--clien
 az('webapp', 'config', 'set', '-g', GROUP, '-n', NAME, '--web-sockets-enabled', 'true', '--always-on', 'true', '--startup-file', 'node server/index.js', '--min-tls-version', '1.2', '--ftps-state', 'Disabled', '--http20-enabled', 'true', '--generic-configurations', '{"healthCheckPath":"/healthz"}');
 az('webapp', 'log', 'config', '-g', GROUP, '-n', NAME, '--docker-container-logging', 'filesystem');
 az('webapp', 'config', 'appsettings', 'set', '-g', GROUP, '-n', NAME, '--settings', 'DATA_FILE=/home/data/moderation.json', 'SCM_DO_BUILD_DURING_DEPLOYMENT=false', 'WEBSITES_ENABLE_APP_SERVICE_STORAGE=true', ...(HOST ? [`PUBLIC_HOST=${HOST}`] : []));
+if (!setting(NAME, 'STATS_KEY')) settings(NAME, { STATS_KEY: randomBytes(36).toString('base64url') }); // opens the numbers page (npm run stats). Made once, never shown, and later deploys leave it alone
 az('webapp', 'deploy', '-g', GROUP, '-n', NAME, '--src-path', back ? PREV : ZIP, '--type', 'zip', '--track-status', 'false');
 const host = HOST || execFileSync('az', ['webapp', 'show', '-g', GROUP, '-n', NAME, '--query', 'defaultHostName', '-o', 'tsv']).toString().trim(), url = `https://${host}`;
 const page = back ? null : fs.readFileSync('dist/index.html', 'utf8'); // live means this very build is being served and the server behind it answers

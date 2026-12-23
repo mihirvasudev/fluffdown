@@ -4,6 +4,7 @@ import { Ribbon } from './fx.js';
 import { Lane, HUE } from './lane.js';
 import { buzz, isPhone } from './phone.js';
 import { verdict, edge } from './drama.js';
+import { groove } from './groove.js';
 import { SONGS, sectionAt, END } from '../shared/songs.js';
 import './dance.css';
 import { MOVES, MOVE_KEYS, movePose, restPose, setArm, matchPose, gradeOf, moveIndex, nearestMove, validMove } from '../shared/pose.js';
@@ -12,7 +13,6 @@ import { MOVES, MOVE_KEYS, movePose, restPose, setArm, matchPose, gradeOf, moveI
 export const SIDE = ['#ffd21f', '#35c8ff'];
 const KEYS = ['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'], ARROW = { ArrowLeft: 0, ArrowUp: 90, ArrowRight: 180, ArrowDown: 270 };
 const keyOf = (i, m) => KEYS[(i * 5 + m.length * 3 + m.charCodeAt(0)) % 4];
-export function groove(beat, p = restPose()) { const s = Math.sin(beat * Math.PI), q = Math.abs(s); setArm(p, 0, 34 + 16 * s, 96 + 34 * s); setArm(p, 6, 34 - 16 * s, 96 - 34 * s); p[2] = p[8] = 0.25; p[5] = p[11] = 0.75; p[24] = s * 0.13; p[27] = -s * 0.12; p[31] = -0.1 * q; p[32] = p[33] = 1; return p; }
 export const arrowSvg = (k) => `<svg viewBox="0 0 24 24" style="transform:rotate(${ARROW[k]}deg)"><path d="M10.5 4.5 3.5 12l7 7.5M4.5 12H20" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 export class DanceGame {

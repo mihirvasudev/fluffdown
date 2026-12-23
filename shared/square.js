@@ -2,7 +2,7 @@ import { ACTS, PLACES, RX, RZ, SAY, placeAt, roll, stand, step } from './town.js
 import { randomProfile } from './catalog.js';
 /** One copy of the town square. Runs on the server, or in the page when offline. People are known only by a small number that means nothing elsewhere. */
 export const ROOM = 22, LOCALS = 6, TICK = 100;
-const pick = (a) => a[Math.floor(Math.random() * a.length)], REPLY = { 0: [0], 1: [4], 2: [4], 3: [4], 6: [11, 6], 7: [11], 8: [8], 10: [11], 12: [11], 15: [15] };
+const pick = (a) => a[Math.floor(Math.random() * a.length)], REPLY = { 0: [0], 1: [4], 2: [4], 3: [4], 6: [11, 6], 7: [11], 8: [8], 10: [11], 12: [11], 15: [15], 16: [4], 17: [4], 18: [4] };
 let ids = 0;
 export class Square {
   constructor({ now = Date.now, solo = false } = {}) {

@@ -53,6 +53,8 @@ The code is MIT, see `LICENSE`. The music, effects and announcer in `public/audi
 
 ## Running it for real
 - `AZ_NAME=fluffdown AZ_HOST=fluffdown.com npm run azure` builds and puts it live. `npm run azure -- --back` (same settings) puts the previous package back.
+- `npm run stats` opens the numbers of the live game (visits, players, games, speed) in your browser. It needs `az login` and reads the key by itself. `npm run stats -- --local` shows what a game on this computer has counted, `npm run stats -- --demo` shows invented numbers. Only daily totals are kept, in `moderation-stats.json` next to `DATA_FILE`, with 5 daily copies that never hold the current day.
+- To see whether a post worked, share `https://fluffdown.com/?from=trailer` (also `?from=x` and `?from=reddit`).
 - `npm run check` plays a few seconds of the live game. GitHub runs it every half hour and emails the owner if it fails.
 - The save file is written safely, copied once a day for 7 days (`moderation.json.day0` to `day6`), and restored by itself if damaged.
 - Limits, changeable as settings: `MAX_PEOPLE` 3000, `MAX_PER_NET` 80 open from one internet connection, `MAX_NEW_PER_NET` 240 new a minute. The lobby lives in one server's memory, so run exactly one.

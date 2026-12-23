@@ -6,5 +6,5 @@ test('country points: people beat robots, one player cannot flood the table, wee
   assert.equal(b.list('now', mon + 6 * day + day / 2)[0][1], DAILY_CAP + 3); assert.deepEqual(b.list('now', mon + 7 * day), []); assert.equal(b.list('all', mon + 7 * day)[0][0], 'in'); assert.equal(b.ends(mon), Date.UTC(2026, 11, 28));
 });
 test('the robot plays tennis against the referee', async () => {
-  let r; const got = [], m = new Match({ game: 'tennis', send: (i, x) => (i ? r?.hear(x) : got.push(x)) }); r = new Robot(m); m.start = () => {}; m.started = true; m.serve(1); await new Promise((z) => setTimeout(z, 1500)); assert.ok(got.some((x) => x.k === 'shot' && x.by === 1)); m.stop(); r.stop();
+  let r; const got = [], m = new Match({ game: 'tennis', send: (i, x) => (i ? r?.hear(x) : got.push(x)) }); r = new Robot(m); m.start = () => {}; m.started = true; m.serve(1); for (let n = 0; n < 60 && !got.some((x) => x.k === 'shot' && x.by === 1); n++) await new Promise((z) => setTimeout(z, 100)); assert.ok(got.some((x) => x.k === 'shot' && x.by === 1)); m.stop(); r.stop();
 });
