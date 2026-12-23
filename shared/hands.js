@@ -17,7 +17,7 @@ export class Hands {
   /** One look at the picture. list: up to two of { x, y, s, open } (open is null if fingers are too far away to tell). Returns the punches and ducks that just happened. */
   see(list, t) {
     const out = [], rest = [...list]; this.all = this.all.filter((h) => t - h.at < 320);
-    for (const h of [...this.all].sort((a, b) => (b === this.lead) - (a === this.lead))) { let i = -1, bd = 3.2; rest.forEach((r, j) => { const d = Math.hypot(r.x - h.rx, r.y - h.ry) / h.s; if (d < bd) { bd = d; i = j; } }); if (i >= 0) { const g = h.see(rest.splice(i, 1)[0], t); if (g) out.push({ ...g, side: g.side || (h.x >= this.middle ? 1 : -1), lead: h === this.lead }); } }
+    for (const h of [...this.all].sort((a, b) => (b === this.lead) - (a === this.lead))) { let i = -1, bd = 3.2; rest.forEach((r, j) => { const d = Math.hypot(r.x - h.rx, r.y - h.ry) / h.s; if (d < bd) { bd = d; i = j; } }); if (i >= 0) { const g = h.see(rest.splice(i, 1)[0], t); if (g) out.push({ ...g, side: g.side || (h.x >= this.middle ? 1 : -1), lead: h === this.lead, fist: h.fist }); } }
     for (const r of rest) if (this.all.length < 2) this.all.push(new One(r, t)); const n = this.all.length; this.lost = !n; if (n) this.seen = t; this.middle = n > 1 ? (this.all[0].x + this.all[1].x) / 2 : (this.middle ?? 0.5);
     if (!this.all.includes(this.lead)) { this.lead = this.all.find((h) => !h.fist) || this.all[0] || null; this.c = null; }
     const L = this.lead; if (L) { // wherever your hand first shows up is the middle; reach further and the middle comes along, so nothing needs setting up
@@ -26,6 +26,8 @@ export class Hands {
   }
   /** A fist runs. With two hands up, either one will do, so one can run while the other aims. */
   get run() { return this.all.some((h) => h.fist); }
+  /** A fist held quite still is gathering strength (Super fight). */
+  get charge() { return this.all.some((h) => h.fist && h.calm > 0.42); }
   /** A still, open palm blocks. */
   get guard() { return this.all.some((h) => h.open && h.calm > 0.14); }
 }

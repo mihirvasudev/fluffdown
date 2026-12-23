@@ -7,11 +7,11 @@ document.addEventListener('visibilitychange', hold);
 export function stayAwake(on) { want = on; if (on) hold(); else { lock?.release().catch(() => {}); lock = null; } }
 export function goFull() { if (isPhone && !document.fullscreenElement && !matchMedia('(display-mode:fullscreen),(display-mode:standalone)').matches) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); }
 export const buzz = (ms) => { if (isPhone) navigator.vibrate?.(ms); };
-/** One hand clearly above the shoulder. */
-export const raised = (t) => t.ok && [0, 6].some((o) => t.pose[o + 1] > 0.4 && t.pose[o + 4] > 0.6);
+/** Whole body: one hand clearly above the shoulder. Bare hand: a still, open palm. */
+export const raised = (t) => (t.see === 'hand' ? !!t.hands?.guard : t.ok && [0, 6].some((o) => t.pose[o + 1] > 0.4 && t.pose[o + 4] > 0.6));
 /** Press a button by holding a hand up. The hand has to come down first, so a victory pose never counts. */
 export function handsFree(btn, tracker, secs = 1) {
   let t = 0, armed = false, last = performance.now(); btn.classList.add('hf');
-  const step = (now) => { if (!btn.isConnected) return; const dt = Math.min(0.1, (now - last) / 1000), up = raised(tracker); last = now; if (tracker.ok && !up) armed = true; t = armed && up && !btn.disabled ? t + dt : Math.max(0, t - dt * 2); btn.style.setProperty('--p', Math.min(1, t / secs)); if (t >= secs) { btn.click(); return; } requestAnimationFrame(step); };
+  const step = (now) => { if (!btn.isConnected) return; const dt = Math.min(0.1, (now - last) / 1000), up = raised(tracker); last = now; if ((tracker.ok || tracker.see === 'hand') && !up) armed = true; t = armed && up && !btn.disabled ? t + dt : Math.max(0, t - dt * 2); btn.style.setProperty('--p', Math.min(1, t / secs)); if (t >= secs) { btn.click(); return; } requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }

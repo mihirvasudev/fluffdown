@@ -1,6 +1,12 @@
 # Fluffdown
 
-A cartoon town where you walk about, meet people and robots, and challenge them to dance battles and paddle tennis played with your body. Your phone or webcam moves your character; rivals only ever see the avatar, doing moves from the game's own list.
+A cartoon town where you walk about, meet people and robots, and play games with your hands or your whole body. Your phone or webcam moves your character; rivals only ever see the avatar, doing moves from the game's own list.
+
+- **Dance battle**: copy the moves, then go wild in your solo.
+- **Tennis**: swing your arm. How you swing decides the shot.
+- **Zombies**: two of you against wave after wave in a haunted funfair, with toy blasters, punches and magic.
+- **Blaster duel**: the same funfair, the two of you against each other.
+- **Super fight**: punch, block, duck and power up in the ring.
 
 **Play it now: https://fluffdown.com**
 
@@ -18,10 +24,14 @@ Needs `az login`. Creates resource group `rg-fluffdown` with one small always-on
 Cameras need `https` (or localhost), so host it behind TLS. The server needs WebSockets and a single long-running instance (lobby state is in memory; blocks and reports are saved to `DATA_FILE`).
 
 ## How it fits together
-- `shared/` rules used by both sides: move charts, referee (`match.js`), poses and the list of moves others can see (`pose.js`), town map, walking and phrases (`town.js`), one town square with its robot locals (`square.js`), name/outfit catalogue.
+- `shared/` rules used by both sides: `games.js` lists every game with its referee and all the words the screens use for it. Referees: `match.js` (dance, tennis), `arena.js` with its map `fair.js` (zombies, blaster duel), `bout.js` (super fight). Also move charts, poses and the list of moves others can see (`pose.js`), town map, walking and phrases (`town.js`), one town square with its robot locals (`square.js`), name/outfit catalogue.
 - `server/` matchmaking, friend rooms (`rooms.js`: they stay open through dropped lines and refreshes), friends (`friends.js`: both have to agree, and codes come from the word list), town squares (up to 16 people each, blocked players never share one), moderation.
+- `src/main.js` joins it up: town, match, results. The first page is only the town; each game is its own file, fetched when the town is idle or when somebody taps it. With no server, the same referee runs in the page.
+- `server/relay.js` a match server: the same program with `ROLE=relay`, placed in another part of the world. `server/far.js` sends a match there when that is clearly closer to everybody in it, with a signed ticket (`ticket.js`). If it cannot be reached, the main server referees. Without any, everything runs on the main server.
 - `src/town.js`, `src/townworld.js`, `src/people.js` the town on screen. Each person is drawn once from the 3D character into a sheet of frames, so a crowd stays cheap on a phone.
-- Nobody picks a way to play. Keys, taps and swipes always work; if the camera is allowed, `src/tracking.js` works out whether it sees a whole body, one free arm (the other holds the phone) or just a hand, and the games judge accordingly.
+- Nobody picks a way to play. Keys, taps and swipes always work; if the camera is allowed, `src/tracking.js` works out whether it sees a whole body, one free arm (the other holds the phone) or just a hand, and the games judge accordingly. `shared/hands.js` turns bare hands into pointing, a fist, an open palm and punches.
+- `src/guide.js` the hands-on lesson before somebody's first dance or tennis match. It is also under How to play.
+- `test/games.test.js` lets robots play every game to the end.
 - `src/lane.js` the move cards. `shared/songs.js` eighteen songs and their moves; `npm run sound` makes the recordings with ElevenLabs.
 - `src/` Three.js world, ink-and-flat-colour cartoon shader (`ink.js`), drawn faces (`face.js`), characters, phone helpers (`phone.js`), camera tracking (MediaPipe in a worker).
 - `tools/sound.mjs` asks ElevenLabs for each song in sections that match the dance chart, measures the real tempo, then stretches and shifts it so beats land on the judged beats. Raw takes stay in `sound-raw/`, so reruns only make what is missing; `npm run sound -- moon hit` redoes those two. Any missing file falls back to live-synthesised sound.
@@ -32,7 +42,7 @@ Cameras need `https` (or localhost), so host it behind TLS. The server needs Web
 
 ## Safety by design
 - No text, voice, photos or video can be sent. Names, outfits and messages are indexes into a fixed list.
-- Body movement never leaves the device. In a dance battle the other player is sent a move number (0 for grooving, 1 to 20 for a move from the game's list) and the server drops anything else; in tennis only the swings of the ball are sent. A rude gesture has no number, so it cannot be shown.
+- Body movement never leaves the device. In a dance battle the other player is sent a move number (0 for grooving, 1 to 20 for a move from the game's list) and the server drops anything else; in tennis only the shots, in zombies and blaster duels where the character stands, looks and aims and what it uses, and in super fight only the names of moves. Pictures of your hands and body, and their measurements, stay on the device. A rude gesture has no number, so it cannot be shown.
 - In the town people can say only the listed phrases and do only the listed actions.
 - Block and report during or after a match; you are never paired again. Five different reporters in a week limits a player to friends and a town of robots.
 - Known limits: identity is a random id kept in the browser, so clearing storage makes a new player, and people can still walk about in annoying ways in the town (block moves you to another square).

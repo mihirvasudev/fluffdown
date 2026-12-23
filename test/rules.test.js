@@ -53,8 +53,8 @@ test('tennis referee enforces turns and finishes a game', () => {
   let now = 0, end; const m = new Match({ game: 'tennis', now: () => now, send: (i, x) => { if (x.t === 'end') end = x; } });
   m.setReady(0); m.setReady(1);
   for (let n = 0; n < WIN_POINTS; n++) {
-    m.serve(0); m.event(1, { k: 'hit', x: 0, style: 0, q: 1, at: now }); assert.equal(m.rally, 0);
-    m.event(0, { k: 'hit', x: 9, style: 1, q: 1, at: now }); assert.equal(m.ball.tx, 3);
+    m.serve(0); m.event(1, { k: 'hit', x: 0, at: now }); assert.equal(m.rally, 0);
+    m.event(0, { k: 'hit', x: 9, y: -9, f: 9, at: now }); assert.equal(m.ball.tx, 3.1);
     m.event(0, { k: 'miss' }); assert.equal(m.p[1].score, 0);
     m.event(1, { k: 'miss' }); assert.equal(m.p[0].score, n + 1);
   }

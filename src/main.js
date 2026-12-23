@@ -4,13 +4,14 @@ import { Avatar } from './avatar.js';
 import { Audio } from './audio.js';
 import { Tracker } from './tracking.js';
 import { Net, LocalLink } from './net.js';
-import { DanceGame, groove } from './dance.js';
-import { TennisGame } from './tennis.js';
+import { groove } from './groove.js';
 import { Ribbon } from './fx.js';
 import { finale } from './drama.js';
 import { Town } from './town.js';
 import { Room } from './room.js';
 import { Friends } from './friends.js';
+import { act, picks } from './picks.js';
+import { GAMES, isGame, tale } from '../shared/games.js';
 import { Square } from '../shared/square.js';
 import { isPhone, stayAwake, goFull, handsFree } from './phone.js';
 import { LOOK, LOOK_LABEL, COLORS, COUNTRIES, EMOTES, REPORTS, cleanProfile, nameText, randomLook, randomName, randomProfile } from '../shared/catalog.js';
@@ -23,10 +24,14 @@ const flag = (c) => (c === 'earth' ? EARTH : FLAGS[`../node_modules/flag-icons/f
 const names = new Intl.DisplayNames(['en'], { type: 'region' }), land = (c) => (c === 'earth' ? 'Planet Earth' : names.of(c.toUpperCase()));
 const the = (c) => (/^(United|Netherlands|Philippines|Bahamas|Maldives|Comoros|Gambia|Dominican|Central African|Isle of|Falkland|Faroe|Cayman|Cook|Marshall|Solomon|Turks|British|US |U\.S\.|Seychelles)/.test(land(c)) ? 'the ' : '') + land(c);
 const $ = (s, r = document) => r.querySelector(s), ui = $('#ui');
+/** Every game is its own download, fetched while you look round the town. */
+const LOAD = { dance: () => import('./dance.js').then((m) => m.DanceGame), tennis: () => import('./tennis.js').then((m) => m.TennisGame), zombies: () => import('./arena.js').then((m) => m.ArenaGame), fight: () => import('./fight.js').then((m) => m.FightGame), guide: () => import('./guide.js').then((m) => m.Guide) }; LOAD.blast = LOAD.zombies;
+const got = {}, bring = (g) => { const k = g === 'blast' ? 'zombies' : g; return (got[k] ||= (async () => { for (let n = 0; ; n++) try { return await LOAD[k](); } catch (e) { if (n > 1) { got[k] = null; throw e; } await new Promise((r) => setTimeout(r, 500 + n * 1200)); } })()); };
+const tune = (g, song) => GAMES[g].music || SONGS[song].id;
 const store = (k, v) => { try { localStorage[k] = JSON.stringify(v); } catch {} }, load = (k) => { try { return JSON.parse(localStorage[k]); } catch { return null; } };
 
 const app = window.__app = {
-  world: (() => { try { return new World($('#c')); } catch (e) { document.body.insertAdjacentHTML('beforeend', '<div class="modal"><div class="panel"><h2>No graphics here</h2><p>This browser can’t draw Fluffdown. Update it, turn on hardware acceleration in its settings, or try another browser.</p></div></div>'); throw e; } })(), audio: new Audio(), tracker: new Tracker(), hud: $('#hud'), seat: 0, cam: load('fd_cam'), game: null, choice: 'dance', song: 0, muted: false, mode: 'home',
+  world: (() => { try { return new World($('#c')); } catch (e) { document.body.insertAdjacentHTML('beforeend', '<div class="modal"><div class="panel"><h2>No graphics here</h2><p>This browser can’t draw Fluffdown. Update it, turn on hardware acceleration in its settings, or try another browser.</p></div></div>'); throw e; } })(), audio: new Audio(), tracker: new Tracker(), hud: $('#hud'), seat: 0, cam: load('fd_cam'), game: null, link: null, wait: null, choice: 'dance', song: 0, muted: false, mode: 'home',
   profile: (() => { const p = load('fd_profile'); if (p) return cleanProfile(p); const r = randomProfile(); const c = (navigator.language.split('-')[1] || '').toLowerCase(); if (COUNTRIES.includes(c)) r.country = c; return r; })(),
   heard: (load('fd_heard') || []).filter((i) => SONGS[i]), next() { this.song = shuffled(this.heard); store('fd_heard', this.heard); }, // remembered, so a new visit carries on the shuffle
   save() { store('fd_profile', this.profile); store('fd_cam', this.cam); },
@@ -43,6 +48,10 @@ const closeDialog = () => $('.modal')?.remove();
 function toast(t) { $('.toast')?.remove(); ui.insertAdjacentHTML('beforeend', `<div class="toast panel" role="status">${t}</div>`); const e = $('.toast'); setTimeout(() => e.remove(), 4200); }
 document.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { audio.unlock(); audio.fx(b.dataset.back !== undefined ? 'back' : 'pop'); if (app.mode !== 'game') lounge(); } }, true);
 
+/** The match is over or abandoned: everything it put on the page goes with it. */
+function drop() { const l = app.link; app.game?.dispose(); app.game = app.link = app.wait = null; if (l?.local) l.send({ t: 'leave' }); l?.close?.(); $('#hud').innerHTML = $('#pops').innerHTML = $('#game-ui').innerHTML = ''; $('#hud').className = ''; document.body.classList.remove('playing', 'cammode'); }
+const busy = () => !!app.wait || !!(app.game && !app.game.over);
+
 // ---------- backdrop avatars for the menus ----------
 let cast = [];
 function setCast(list) { cast.forEach((c) => { world.scene.remove(c.av.root); c.av.dispose(); }); cast = list.map((c) => { const av = new Avatar(c.look, { twos: c.twos }); av.root.position.set(...c.at); av.root.scale.setScalar(c.s || 1); world.scene.add(av.root); return { ...c, av }; }); }
@@ -53,7 +62,7 @@ let part = 'hat', invite = new URLSearchParams(location.search).get('room');
 const LOGO = `<h1 class="logo" aria-label="Fluffdown">${[...'Fluffdown'].map((c, i) => `<span style="--i:${i}" aria-hidden="true">${c}</span>`).join('')}</h1>`;
 /** The dressing room: you, big, and every outfit. Done takes you back to the town. */
 function dressing() {
-  closeTown(); net.send({ t: 'untown' }); app.game?.dispose(); app.game = null; app.mode = 'home'; $('#hud').innerHTML = $('#pops').innerHTML = $('#game-ui').innerHTML = '';
+  closeTown(); net.send({ t: 'untown' }); drop(); app.mode = 'home';
   world.setMode('dance'); world.setPalette(SONGS[app.song].id); world.hype = 0.45; world.lines = 0; setCast([{ look: profile.look, at: [0, 0, 1.6], me: true }]);
   const el = screen(`<div class="home" data-v="look"><section class="panel look"><div class="tabs" role="group" aria-label="Wardrobe">${Object.keys(LOOK).map((k) => `<button data-p="${k}">${LOOK_LABEL[k]}</button>`).join('')}</div><div class="opts"></div><div class="stack row"><button class="btn small" id="rand">Surprise me</button><button class="btn go" id="done">Done</button></div></section></div>`);
   const press = (sel, key, val) => el.querySelectorAll(sel).forEach((b) => b.setAttribute('aria-pressed', b.dataset[key] === String(val)));
@@ -67,29 +76,52 @@ function dressing() {
 function closeTown() { if (!app.town) return; app.town.dispose(); app.town = null; }
 /** Everything is here: two enormous buttons that start a game, and a town full of people to challenge. Without the server you still get the town, with its robots. */
 async function home() {
-  app.room?.leave(); if (app.town) { closeDialog(); return; } app.game?.dispose(); app.game = null; app.rival = null; app.seeking = false; rest(); setCast([]); ui.innerHTML = ''; $('#hud').innerHTML = $('#pops').innerHTML = ''; app.mode = 'town'; stayAwake(false); document.body.classList.remove('playing', 'cammode'); $('#hud').classList.remove('done'); lounge(); if (audio.on) audio.load(SONGS[app.song].id);
-  let sq, me, tries = 0; const T = app.town = new Town(app, { flag, land, toast, report, settings, friend, go, LOGO, send: (m) => { if (!sq) return net.send(m); if (m.t === 'walk') sq.walk(me, m.x, m.z); if (m.t === 'say') sq.say(me, m.i); if (m.t === 'act') sq.act(me, m.i); if (m.t === 'lolly') sq.lolly(me); },
+  app.room?.leave(); if (app.town) { closeDialog(); return; } drop(); app.rival = null; app.seeking = false; rest(); setCast([]); ui.innerHTML = ''; app.mode = 'town'; stayAwake(false); lounge(); if (audio.on) audio.load(SONGS[app.song].id);
+  let sq, me, tries = 0; const T = app.town = new Town(app, { flag, land, toast, report, settings, friend, go: (g) => (g === 'zombies' ? monsters() : go(g)), lesson: (g, next) => lesson(g, next, () => { app.choice = g; camera(); robot(); }), LOGO, send: (m) => { if (!sq) return net.send(m); if (m.t === 'walk') sq.walk(me, m.x, m.z); if (m.t === 'say') sq.say(me, m.i); if (m.t === 'act') sq.act(me, m.i); if (m.t === 'lolly') sq.lolly(me); },
     robot: (g, p) => setTimeout(() => { if (app.town !== T) return; app.choice = g; camera(); robot(true, p); }, 900), use: (k) => (k === 'ranks' ? ranking() : dressing()) }); app.tag = T.tag; T.tag();
   // The town is never empty: on a slow line the robots come out first, and real people join as soon as the server answers.
   const alone = () => { if (sq || app.town !== T) return; sq = T.local = new Square({ now: () => performance.now() }); me = sq.join({ ...profile }, (m) => T.msg(m)); }, early = net.up ? 0 : setTimeout(alone, 600);
   const reach = async () => { const ok = await online(true); clearTimeout(early); if (app.town !== T) return ok; if (ok) { sq?.stop(); sq = T.local = null; net.send({ t: 'town' }); if (tries) toast('You’re back online!'); } else { alone(); if (!tries++) toast('Can’t reach other players right now, so it’s you and the robots.'); setTimeout(() => app.town === T && reach(), Math.min(30000, 1500 * 1.5 ** tries) * (0.7 + Math.random() * 0.6)); } return ok; };
   const up = await reach(); if (app.town !== T) return;
-  if (!app.greeted) { app.greeted = true; if (up) toast(isPhone ? 'Tap to walk. Tap someone to challenge them!' : 'Click or use the arrow keys to walk. Click someone to challenge them!'); }
-  pals.waiting(); warm();
+  if (!app.greeted) { app.greeted = true; if (up) toast(isPhone ? 'Tap to walk. Tap someone to play with them!' : 'Click or use the arrow keys to walk. Click someone to play with them!'); }
+  pals.waiting(); warm(); stock();
+}
+/** While you walk about, fetch the games one after another, the one you played last first. Never during a match, and never on a data saver. */
+async function stock() {
+  if (app.stocked || navigator.connection?.saveData) return; app.stocked = true; const idle = () => new Promise((r) => setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 4000 }) : r()), 900)); await new Promise((r) => setTimeout(r, 2600));
+  for (const g of [...new Set(['guide', app.last, 'dance', 'tennis', 'zombies', 'fight'])]) { if (!g) continue; while (app.mode === 'game' || document.hidden) await new Promise((r) => setTimeout(r, 2000)); await idle(); await bring(g).catch(() => { app.stocked = false; }); }
 }
 /** Prepare every outfit's drawing while nothing is happening, so the first match never stutters. */
-function warm() { if (app.warmed) return; app.warmed = true; setTimeout(() => { if (!app.game) world.warm([0, 1, 2, 3, 4, 5].map((i) => new Avatar({ ...randomLook(), species: i, top: i, legs: i % 4, back: i })), [new Ribbon('#fff').mesh]).catch(() => {}); draw(profile.look, 'hero', 900); }, 1600); }
+function warm() { if (app.warmed) return; app.warmed = true; setTimeout(() => { if (!app.game && !app.wait) world.warm([0, 1, 2, 3, 4, 5].map((i) => new Avatar({ ...randomLook(), species: i, top: i, legs: i % 4, back: i })), [new Ribbon('#fff').mesh]).catch(() => {}); draw(profile.look, 'hero', 900); }, 1600); }
 const back = () => (app.room ? roomScreen() : home());
 /** Open a room, or walk into one. */
-function enterRoom(o) { app.room?.leave(); app.room = new Room(app, { net, online, home, setCast, cast: () => cast, camera, report, songs, pals: () => pals, toast, flag, closeDialog, warm }, o); roomScreen(); }
-function roomScreen() { closeTown(); app.game?.dispose(); app.game = null; app.rival = null; app.seeking = false; setCast([]); ui.innerHTML = ''; $('#hud').innerHTML = $('#pops').innerHTML = $('#game-ui').innerHTML = ''; document.body.classList.remove('playing', 'cammode'); $('#hud').classList.remove('done'); lounge(); app.room.show(); }
+function enterRoom(o) { app.room?.leave(); app.room = new Room(app, { net, online, home, setCast, cast: () => cast, camera, report, songs, pals: () => pals, toast, flag, closeDialog, warm: () => { warm(); stock(); }, needs, learn, bring, howTo }, o); roomScreen(); }
+function roomScreen() { closeTown(); drop(); app.rival = null; app.seeking = false; setCast([]); ui.innerHTML = ''; lounge(); app.room.show(); }
 /** The whole journey from the front page: tap, get in view, play. */
-function go(g) { app.choice = g; goFull(); if (audio.on) audio.load(g === 'dance' ? SONGS[app.song].id : 'court'); camera(); findSomeone(); }
+function go(g) { app.choice = g; goFull(); bring(g).catch(() => {}); if (audio.on) audio.load(tune(g, app.song)); const play = () => { app.choice = g; camera(); findSomeone(); }; lesson(g, play, play); }
+/** Zombies: on the same team, or on opposite ones? Two huge pictures, nothing else. */
+function monsters() {
+  bring('zombies').catch(() => {}); const d = dialog(`<h2>Zombies!</h2><div class="two"><button class="huge zombies" data-g="zombies">${act('zombies')}<b>Team up vs zombies</b></button><button class="huge blast" data-g="blast">${act('blast')}<b>Blast each other</b></button></div><button class="btn small" id="n" data-back>Back</button>`); d.classList.add('mz');
+  d.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; closeDialog(); if (b.dataset.g) go(b.dataset.g); };
+}
+// ---------- learning to play ----------
+/** Is this somebody's very first dance or tennis? On a slow line we wait three seconds for the guide at most, then just play. */
+async function needs(g) { if (!GAMES[g].guide) return false; let d; const show = setTimeout(() => { d = dialog(`<h2>One moment…</h2>${dots}`); }, 250); try { const G = await Promise.race([bring('guide'), new Promise((r) => setTimeout(r, 3000))]); return !!G?.needed(g); } catch { return false; } finally { clearTimeout(show); d?.remove(); } }
+/** First time: the hands-on guide, then `after`. Otherwise straight on with `next`. */
+async function lesson(g, next, after) { const T = app.town, need = await needs(g); if (app.town !== T || app.wait || app.game) return; if (!need) return next(); if (await learn(g)) after(); }
+/** The guide needs the whole screen, so the town or the room steps aside and comes back afterwards. */
+async function learn(g) {
+  const R = app.room; closeDialog(); closeTown(); if (!R) net.send({ t: 'untown' }); drop(); setCast([]); if (R) { R.el?.remove(); R.el = null; } ui.innerHTML = ''; app.mode = 'guide'; app.choice = g; const id = app.lessonId = (app.lessonId || 0) + 1; stayAwake(true); goFull(); camera();
+  let guide; try { const G = await bring('guide'); if (app.lessonId !== id || app.mode !== 'guide') return false; guide = new G(app, g); app.guide = guide; await guide.run(); } catch (e) { console.error('guide failed', e); }
+  if (app.guide === guide) app.guide = null; if (app.lessonId !== id || app.mode !== 'guide' || app.room !== R) return false; $('#hud').innerHTML = $('#pops').innerHTML = $('#game-ui').innerHTML = ''; $('#hud').className = ''; if (!R) await home(); else roomScreen(); return true;
+}
+/** The rules in a few short lines, with the picture. For games that teach as they go, and in the middle of a match with a person. */
+function howTo(g) { const d = dialog(`<h2>${GAMES[g].name}</h2><div class="howto ${g}">${act(g)}<ol>${GAMES[g].how.map((l) => `<li>${l}</li>`).join('')}</ol></div><p>No camera? Taps and keys do it all too.</p><button class="btn go" id="n">Got it!</button>`); $('#n', d).onclick = closeDialog; }
 function settings() {
   const opts = [...COUNTRIES].sort((a, b) => land(a).localeCompare(land(b))), seg = (l, k, v, cur) => `<label>${l}</label><div class="seg">${v.map(([id, t]) => `<button data-${k}="${id}" aria-pressed="${String(id) === String(cur)}">${t}</button>`).join('')}</div>`;
-  const d = dialog(`<h2 id="nm">${nameText(profile.name)}</h2><button class="btn small sun" id="reroll">New name</button><div class="set"><label for="ctry">Flag other players see</label><select id="ctry"><option value="earth">Planet Earth (private)</option>${opts.map((c) => `<option value="${c}">${land(c)}</option>`).join('')}</select><label>Next song</label><button class="btn small" id="sng">${SONGS[app.song].title}</button>${seg('Camera', 'i', [['on', 'On'], ['off', 'Off']], app.cam === 'off' ? 'off' : 'on')}<small>Move to play. The video never leaves this device. Tapping and keys always work too.</small></div><div class="acts"><button class="btn small" id="sd">Dress up</button><button class="btn small" id="sr">Ranking</button><button class="btn go" id="n">Done</button></div><a class="link" href="/privacy.html" target="_blank" rel="noopener">Privacy and safety</a>`), was = JSON.stringify(profile);
+  const d = dialog(`<h2 id="nm">${nameText(profile.name)}</h2><button class="btn small sun" id="reroll">New name</button><div class="set"><label for="ctry">Flag other players see</label><select id="ctry"><option value="earth">Planet Earth (private)</option>${opts.map((c) => `<option value="${c}">${land(c)}</option>`).join('')}</select><label>Next song</label><button class="btn small" id="sng">${SONGS[app.song].title}</button>${seg('Camera', 'i', [['on', 'On'], ['off', 'Off']], app.cam === 'off' ? 'off' : 'on')}<small>Move to play. The video never leaves this device. Tapping and keys always work too.</small></div><h3>How to play</h3>${picks('how')}<div class="acts"><button class="btn small" id="sd">Dress up</button><button class="btn small" id="sr">Ranking</button><button class="btn go" id="n">Done</button></div><a class="link" href="/privacy.html" target="_blank" rel="noopener">Privacy and safety</a>`), was = JSON.stringify(profile);
   $('#sng', d).onclick = () => songs(app.song, (i) => { app.song = i; settings(); }, settings); $('#sd', d).onclick = dressing; $('#sr', d).onclick = ranking; $('#ctry', d).value = profile.country; $('#ctry', d).onchange = (e) => { profile.country = e.target.value; app.tag(); }; $('#reroll', d).onclick = () => { profile.name = randomName(); $('#nm').textContent = nameText(profile.name); app.tag(); }; $('#n', d).onclick = () => { closeDialog(); if (JSON.stringify(profile) !== was && app.town && !app.town.local) { net.connect(profile).then(() => net.send({ t: 'town' })).catch(() => {}); } };
-  d.addEventListener('click', (e) => { const b = e.target.closest('.seg button'); if (!b) return; b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b)); { app.cam = b.dataset.i; app.save(); if (app.cam === 'off') tracker.stop(); } });
+  d.addEventListener('click', (e) => { const h = e.target.closest('[data-how]')?.dataset.how; if (h) return GAMES[h].guide ? learn(h) : howTo(h); const b = e.target.closest('.seg button'); if (!b) return; b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b)); { app.cam = b.dataset.i; app.save(); if (app.cam === 'off') tracker.stop(); } });
 }
 /** Every song as a record. Tap one to hear its best bit. */
 function songs(now, pick, no) {
@@ -100,7 +132,7 @@ function songs(now, pick, no) {
 let model = null, sketchId = 0;
 const VIEW = { species: 'head', pattern: 'head', eyes: 'head', hat: 'head', face: 'head', build: 'body', top: 'top', legs: 'legs', back: 'back' };
 const draw = (look, view, size) => { model ? model.setLook(look) : (model = new Avatar(look)); model.setPose(restPose()); model.root.rotation.y = 0; model.update(0.016, 0.5); return world.portrait(model, view, size); };
-function sketch(el, p) { const id = ++sketchId; let i = 0; const step = () => { if (id !== sketchId || !el.isConnected || app.game) return; const b = el.querySelector(`.opts [data-o="${i}"]`); if (!b) return; b.querySelector('canvas')?.remove(); b.prepend(draw({ ...profile.look, ...(p === 'species' ? { hat: 0, face: 0 } : p === 'eyes' ? { face: 0 } : {}), [p]: i }, VIEW[p], 160)); i++; requestAnimationFrame(step); }; requestAnimationFrame(step); }
+function sketch(el, p) { const id = ++sketchId; let i = 0; const step = () => { if (id !== sketchId || !el.isConnected || app.game || app.wait) return; const b = el.querySelector(`.opts [data-o="${i}"]`); if (!b) return; b.querySelector('canvas')?.remove(); b.prepend(draw({ ...profile.look, ...(p === 'species' ? { hat: 0, face: 0 } : p === 'eyes' ? { face: 0 } : {}), [p]: i }, VIEW[p], 160)); i++; requestAnimationFrame(step); }; requestAnimationFrame(step); }
 function homeCam() {
   const look = $('.home')?.dataset.v === 'look', close = look && ['hat', 'face', 'eyes', 'species', 'pattern'].includes(part), w = innerWidth, h = innerHeight;
   if (!look) return world.tall ? world.aim([0, 1.2, 7.4], [0, 0.52, 1.6], 4) : world.aim([0, 1.5, 7.2], [0, 1.42, 1.6], 4);
@@ -133,12 +165,12 @@ async function findSomeone() {
   t = setInterval(() => { if (!m.isConnected || !app.seeking) return clearInterval(t); if (--left <= 0) { quit(); robot(); } else $('#cd', m).textContent = `Robot steps in after ${left} second${left > 1 ? 's' : ''}`; }, 1000);
 }
 const faces = new Map(), face = (look) => { const k = JSON.stringify(look); if (!faces.has(k)) faces.set(k, draw(look, 'head', 160).toDataURL()); return faces.get(k); };
-const pals = new Friends(app, { net, online, dialog, closeDialog, toast, flag, land, face, enterRoom, withDone: () => app.game && !app.game.over });
+const pals = new Friends(app, { net, online, dialog, closeDialog, toast, flag, land, face, enterRoom, withDone: busy });
 function friend() { pals.open(); }
 /** Robots are refereed by the server too, so beating one counts for your country. Offline, the page referees and nothing counts. */
 async function robot(offline, who) {
   closeDialog(); if (offline !== true && (await online(true))) return net.send({ t: 'robot', game: app.choice, song: app.song });
-  net.send({ t: 'untown' }); const link = new LocalLink(app.choice, app.song, (m) => app.game?.link === link && play(m)); begin({ game: app.choice, song: app.song, you: 0, rival: { ...(who || randomProfile()), bot: true } }, link);
+  net.send({ t: 'untown' }); const link = new LocalLink(app.choice, app.song, (m) => app.link === link && play(m)); begin({ game: app.choice, song: app.song, you: 0, rival: { ...(who || randomProfile()), bot: true } }, link);
 }
 /** The world table: this week and all time. */
 async function ranking() {
@@ -149,50 +181,59 @@ async function ranking() {
 }
 
 function onNet(m) {
-  if (m.t === 'hello') { if (m.v && app.build && m.v !== app.build && !app.game && !$('.modal')) return location.reload(); app.build ||= m.v; return; } // a newer version went live: pick it up while nobody is mid-match
+  if (m.t === 'hello') { if (m.v && app.build && m.v !== app.build && !app.game && !app.wait && app.mode !== 'guide' && !$('.modal')) return location.reload(); app.build ||= m.v; return; } // a newer version went live: pick it up while nobody is mid-match
   if (pals.msg(m)) return;
   if (app.town && !app.town.local) { if (app.town.msg(m)) return; if (m.t === 'offline') { closeTown(); home(); return toast('Connection lost. Reconnecting…'); } if (m.t === 'notice' && ['blocked', 'reported'].includes(m.code)) return toast('Done. You won’t see them again.'); }
   if (m.t === 'ranks') { app.award = m; return; }
   if (app.room) {
     if (m.t === 'room') { if (!app.room.gone) app.room.hear(m); return; }
-    if (m.t === 'offline') { const mid = app.game && !app.game.over; if (mid) roomScreen(); app.room.lost(); return; }
+    if (m.t === 'offline') { if (busy()) roomScreen(); app.room.lost(); return; }
     if (m.t === 'left') { if (app.game?.over) return; roomScreen(); return toast('Your friend dropped out of the match. Your room is still open.'); }
-    if (m.t === 'emote' && !app.game) { if (!app.muted) app.room.emote(m.i); return; }
+    if (m.t === 'emote' && !app.game && !app.wait) { if (!app.muted) app.room.emote(m.i); return; }
     if (m.t === 'notice' && !['timeout'].includes(m.code)) { const T = { noroom: 'No room has that code. Check it, or ask your friend for the link.', full: 'That room already has two people in it.', moved: 'You opened this room somewhere else, so it closed here.', slow: 'Too many tries. Wait a moment.', busy: 'Too many rooms are open right now. Try again soon.' }; if (m.code === 'moved') app.room.gone = true, app.room = null, history.replaceState(null, '', location.pathname); home(); return toast(T[m.code] || 'Done. You won’t see them again.'); }
   } else if (m.t === 'room') return net.send({ t: 'quit' });
-  if (m.t === 'match') { if (app.game?.link.local) return net.send({ t: 'leave' }); app.seeking = false; app.choice = m.game; const link = { send: (x) => net.send(x), now: () => net.now(), bot: !!m.rival.bot }; begin(m, link); return camera(); }
+  if (m.t === 'match') { if ((app.link?.local && (app.game || app.wait)) || !isGame(m.game)) return net.send({ t: 'leave' }); app.seeking = false; app.choice = m.game; begin(m, net.matchLink ? net.matchLink(m) : { send: (x) => net.send(x), now: () => net.now(), bot: !!m.rival.bot }); return camera(); }
   if (m.t === 'notice') { const T = { slow: 'Too many tries. Wait a moment.', timeout: 'Several players reported you this week, so you can only play friends and robots for now.', blocked: 'Blocked. You will never be matched with them again.', reported: 'Thank you. Reported and blocked: you will never be matched again.' }; if (m.code === 'timeout') closeDialog(); if (['blocked', 'reported'].includes(m.code)) back(); toast(T[m.code]); return; }
-  if (app.game && !app.game.link.local) {
-    if (m.t === 'left') { if (app.game.over) { toast('They have gone home.'); const b = $('#again'); if (b) b.disabled = true; app.rivalGone = true; } else { app.game.over = true; audio.stop(); const d = dialog('<h2>They had to go</h2><p>Your rival left the match.</p><div class="acts"><button class="btn go" id="f">Find someone new</button><button class="btn" id="h" data-back>Back to town</button></div>'); $('#f', d).onclick = () => { home(); camera(); findSomeone(); }; $('#h', d).onclick = back; } return; }
-    if (m.t === 'offline') { const over = app.game.over; home(); if (!over) toast('Connection lost.'); return; }
-    if (m.t === 'emote') { if (!app.muted) app.bubble(app.game.av[1], m.i); return; }
+  if ((app.game || app.wait) && !app.link.local) {
+    if (m.t === 'left') { if (app.game?.over) { toast('They have gone home.'); const b = $('#again'); if (b) b.disabled = true; app.rivalGone = true; } else { app.wait ? drop() : (app.game.over = true); $('.versus')?.remove(); audio.stop(); const d = dialog('<h2>They had to go</h2><p>Your rival left the match.</p><div class="acts"><button class="btn go" id="f">Find someone new</button><button class="btn" id="h" data-back>Back to town</button></div>'); $('#f', d).onclick = () => { home(); camera(); findSomeone(); }; $('#h', d).onclick = back; } return; }
+    if (m.t === 'offline') { const over = app.game?.over; home(); if (!over) toast('Connection lost.'); return; }
+    if (m.t === 'emote') { if (!app.muted && app.game) app.bubble(app.game.av[1], m.i); return; }
     if (m.t === 'again') return toast('They want to play again!');
     play(m);
   } else if (m.t === 'offline') closeDialog();
 }
 
 // ---------- match ----------
-function begin(m, link) {
-  closeTown();  $('#hud').classList.remove('done'); $('#pops').innerHTML = '';  app.game?.dispose(); app.game = null; setCast([]); app.seat = m.you; app.rival = { ...m.rival, pal: m.friend }; app.rivalGone = false; app.award = null; app.mode = 'game'; app.last = m.game; stayAwake(true); document.body.classList.add('playing'); document.body.classList.remove('cammode');
-  const V = (p, s) => `<div class="vs"><p><img class="flag" src="${flag(p.country)}" alt=""><br>${nameText(p.name)}<small>${s}</small></p></div>`;
-  screen(`<div class="versus">${V(profile, land(profile.country))}${V(m.rival, m.rival.bot ? 'Robot' : land(m.rival.country))}<b>VS</b>${app.cam ? '' : `<p class="vnote">Move in front of the camera or just ${isPhone ? 'tap' : 'use the arrow keys'}. Your video never leaves this device.</p>`}</div>`); document.querySelectorAll('.vs').forEach((v, i) => v.prepend(draw(i ? m.rival.look : profile.look, 'hero', 900))); audio.fx('super');
-  audio.on && audio.load(m.game === 'dance' ? SONGS[m.song].id : 'court'); app.game = new (m.game === 'dance' ? DanceGame : TennisGame)(app, { ...m, link }); world.cut(); gameBar();
+/** Both faces go up at once and stay up while the game itself is fetched and built, so nobody ever looks at a stuck screen. Whatever the referee says meanwhile is kept and handed over. */
+async function begin(m, link) {
+  closeTown(); drop(); if (app.guide) { app.guide.stop?.(); app.guide = null; } setCast([]); app.link = link; app.seat = m.you; app.rival = { ...m.rival, pal: m.friend }; app.rivalGone = false; app.award = app.lastEnd = null; app.mode = 'game'; app.last = m.game; stayAwake(true); document.body.classList.add('playing');
+  const g = GAMES[m.game], w = app.wait = { q: [] }, V = (p, s) => `<div class="vs"><p><img class="flag" src="${flag(p.country)}" alt=""><br>${nameText(p.name)}<small>${s}</small></p></div>`;
+  screen(`<div class="versus ${m.game}${g.team ? ' team' : ''}">${V(profile, land(profile.country))}${V(m.rival, m.rival.bot ? 'Robot' : land(m.rival.country))}${g.team ? '<div class="horde" aria-hidden="true"><img src="/art/horde.png" alt=""></div><b>Team up!</b>' : '<b>VS</b>'}${app.cam ? '' : `<p class="vnote">${g.note}, or just ${isPhone ? 'tap' : 'use the keys'}. Your video never leaves this device.</p>`}</div>`); document.querySelectorAll('.vs').forEach((v, i) => v.prepend(draw(i ? m.rival.look : profile.look, 'hero', 900))); audio.fx('super'); if (g.team) audio.fx('groan');
+  if (audio.on) audio.load(tune(m.game, m.song)); const slow = setTimeout(() => { if (app.wait !== w) return; $('.versus')?.insertAdjacentHTML('beforeend', `<div class="vslow" role="status">Getting ${g.name.toLowerCase()} ready…${dots}<button class="btn small" data-back>Back</button></div>`); const b = $('.vslow button'); if (b) b.onclick = () => { link.send({ t: 'leave' }); back(); }; }, 2500);
+  try { const [Game] = await Promise.all([bring(m.game), new Promise((r) => requestAnimationFrame(() => setTimeout(r, 420)))]); if (app.wait !== w) return; app.game = new Game(app, { ...m, link }); }
+  catch (e) { console.error('game failed to start', e); if (app.wait !== w) return; link.send({ t: 'leave' }); drop(); $('.versus')?.remove(); const d = dialog('<h2>That didn’t load</h2><p>The line may be weak, or a new version just came out.</p><div class="acts"><button class="btn go" id="r">Try again</button><button class="btn" id="n" data-back>Back</button></div>'); $('#r', d).onclick = () => location.reload(); $('#n', d).onclick = () => back(); return; }
+  finally { clearTimeout(slow); $('.vslow')?.remove(); }
+  app.wait = null; world.cut(); gameBar(); for (const x of w.q) play(x);
 }
 function gameBar() {
   const g = $('#game-ui'); g.innerHTML = '<div class="gbar"><button class="btn" id="em" aria-label="Say something"><svg viewBox="0 0 24 24"><path d="M12 3C6 3 2 6.5 2 11c0 2.600 1.300 4.700 3.500 6.200L5 22l5-3.200c.7.1 1.300.2 2 .2 6 0 10-3.500 10-8s-4-8-10-8z" fill="currentColor"/></svg><span>Say something</span></button><button class="btn" id="lv" aria-label="Leave or report"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" stroke="currentColor" stroke-width="4.500" stroke-linecap="round"/></svg><span>Leave or report</span></button></div>'; let menu = null; const close = () => { menu?.remove(); menu = null; };
   const open = (h) => { close(); g.insertAdjacentHTML('beforeend', `<div class="menu panel">${h}</div>`); menu = $('.menu', g); return menu; };
-  $('#em', g).onclick = () => { if (menu) return close(); open(EMOTES.map((e, i) => `<button data-e="${i}">${e}</button>`).join('')).onclick = (e) => { const i = e.target.dataset.e; if (i === undefined || performance.now() - (app.lastEm || -1e4) < 2000) return; app.lastEm = performance.now(); app.bubble(app.game.av[0], +i); app.game.link.send({ t: 'emote', i: +i }); close(); }; };
-  $('#lv', g).onclick = () => { if (menu) return close(); const bot = app.game.link.bot; const mm = open(`<button data-x="leave">Leave match</button>${bot ? '' : `<button data-x="mute">${app.muted ? 'Show' : 'Hide'} their messages</button><button data-x="block">Block</button><button data-x="report">Report</button>`}`); mm.onclick = (e) => { const x = e.target.dataset.x; if (!x) return; close(); if (x === 'leave') { app.game.link.send({ t: 'leave' }); back(); } if (x === 'mute') app.muted = !app.muted; if (x === 'block') net.send({ t: 'block' }); if (x === 'report') report(); }; };
+  $('#em', g).onclick = () => { if (menu) return close(); open(EMOTES.map((e, i) => `<button data-e="${i}">${e}</button>`).join('')).onclick = (e) => { const i = e.target.dataset.e; if (i === undefined || performance.now() - (app.lastEm || -1e4) < 2000) return; app.lastEm = performance.now(); app.bubble(app.game.av[0], +i); app.link.send({ t: 'emote', i: +i }); close(); }; };
+  $('#lv', g).onclick = () => { if (menu) return close(); const bot = app.link.bot; const mm = open(`<button data-x="leave">Leave match</button><button data-x="how">How to play</button>${bot ? '' : `<button data-x="mute">${app.muted ? 'Show' : 'Hide'} their messages</button><button data-x="block">Block</button><button data-x="report">Report</button>`}`); mm.onclick = (e) => { const x = e.target.dataset.x; if (!x) return; close(); if (x === 'leave') { app.link.send({ t: 'leave' }); back(); } if (x === 'how') { if (bot && GAMES[app.last].guide) { const g = app.last; app.link.send({ t: 'leave' }); learn(g).then((ok) => { if (ok && !app.room) { app.choice = g; robot(); } }); } else howTo(app.last); } if (x === 'mute') app.muted = !app.muted; if (x === 'block') net.send({ t: 'block' }); if (x === 'report') report(); }; };
 }
 function report(id) { const d = dialog(`<h2>What happened?</h2><p>Reporting also blocks this player for good.</p><div class="opts2">${REPORTS.map((r, i) => `<button class="opt" data-r="${i}">${r}</button>`).join('')}</div><button class="link" id="n" data-back>Never mind</button>`); d.onclick = (e) => { const r = e.target.dataset.r; if (r !== undefined) { net.send({ t: 'report', reason: +r, id }); if (id !== undefined) closeDialog(); } }; $('#n', d).onclick = () => { closeDialog(); if (app.lastEnd && app.game?.over) results(app.lastEnd); }; }
-function play(m) { if (m.t === 'end') { const g = app.game; g.finish(m.winner); app.lastEnd = m; const me = m.winner === app.seat, tie = m.winner < 0, win = tie || me; document.querySelector('#hud').classList.add('done'); $('#game-ui').innerHTML = '';
-    setTimeout(() => { if (app.game !== g) return; finale(tie ? 'tie' : me ? 'win' : 'lose', draw(tie || me ? profile.look : app.rival.look, 'hero', 900), tie ? 'Exactly the same score!' : me ? (app.last === 'dance' ? `by ${(m.scores[app.seat] - m.scores[1 - app.seat]).toLocaleString()} points` : `${m.scores[app.seat]} – ${m.scores[1 - app.seat]}`) : 'Get them next time!'); $('#pops').querySelectorAll('.verdict,.edge,.splash').forEach((e) => e.remove()); audio.fx(win ? 'win' : 'lose'); audio.say(tie ? 'tie' : me ? 'win' : 'lose', true); if (win) { world.flash(); world.punch = 2; world.rain(400); world.cannon(-5); world.cannon(5); } }, 250);
-    setTimeout(() => app.game === g && results(m), 3000); } else app.game.msg(m); }
+/** Two characters side by side, for a win you share. */
+function duo(a, b) { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 1240; c.height = 900; g.drawImage(draw(a, 'hero', 900), 0, 0); g.translate(1240, 0); g.scale(-1, 1); g.drawImage(draw(b, 'hero', 900), 0, 0); return c; }
+function play(m) {
+  if (app.wait) return void app.wait.q.push(m); const g = app.game; if (!g) return; if (m.t !== 'end') return g.msg(m); g.finish(m.winner); app.lastEnd = m; const T = tale(app.last, m, app.seat), good = T.res === 'win' || T.res === 'tie', team = m.winner === -2; $('#hud').classList.add('done'); $('#game-ui').innerHTML = '';
+  setTimeout(() => { if (app.game !== g) return; finale(T.res, team ? duo(profile.look, app.rival.look) : draw(good ? profile.look : app.rival.look, 'hero', 900), T.line, T.word); $('#pops').querySelectorAll('.verdict,.edge,.splash').forEach((e) => e.remove()); audio.fx(good ? 'win' : 'lose'); audio.say(team ? (m.saved ? 'saved' : 'over') : T.res, true); if (good) { world.flash(); world.punch = 2; world.rain(400); world.cannon(-5); world.cannon(5); } }, 250);
+  setTimeout(() => app.game === g && results(m), 3000);
+}
 function results(m) {
-  $('#game-ui').innerHTML = ''; const me = app.seat, win = m.winner === me, tie = m.winner < 0, st = m.stats[me], bot = app.game.link.bot, dance = app.last === 'dance', W = world; W.hype = 1; if (win) W.rain(320); if (dance) app.next(); if (audio.on) audio.load(dance ? SONGS[app.song].id : 'court');
-  const box = (p, i) => `<div class="${m.winner === i ? 'w' : ''}"><img class="flag" src="${flag(p.country)}" alt=""><b>${m.scores[i].toLocaleString()}</b>${nameText(p.name)}</div>`;
-  const d = dialog(`<h2>${tie ? 'A perfect tie!' : win ? 'You win!' : 'Beat them this time!'}</h2><div class="scores">${box(profile, me)}${box(app.rival, 1 - me)}</div><p>${dance ? `Best streak ${st.best}, ${st.perfect} perfects, ${st.supers} supers` : `Longest rally ${st.best} shots`}</p>${app.award ? `<p class="award"><img class="flag" src="${flag(app.award.country)}" alt=""><span>${app.award.pts ? `<b>+${app.award.pts}</b> for ${the(app.award.country)}! Now number ${app.award.place} this week` : app.award.bot && !win ? `Win to score for ${the(app.award.country)}` : `${land(app.award.country)} thanks you! Daily points all used`}</span></p>` : ''}<div class="acts"><button class="btn go" id="again" ${app.rivalGone ? 'disabled' : ''}>${tracker.see === 'body' ? 'Hand up: again!' : 'Play again!'}</button><button class="btn sun" id="home">${app.room ? 'Back to room' : 'Back to town'}</button></div>${bot ? '' : `<div class="duo2">${app.rival.pal ? '' : '<button class="link" id="addf">Add as friend</button>'}<button class="link" id="rep">Report or block</button></div>`}`); d.classList.add('res'); if (tracker.see === 'body') handsFree($('#again', d), tracker, 1.2);
-  $('#again', d).onclick = (e) => { if (app.room) { const R = app.room; roomScreen(); R.ready(); } else if (bot) { app.choice = app.last; robot(); } else { net.send({ t: 'again' }); e.target.disabled = true; e.target.textContent = 'Waiting for them…'; } }; $('#home', d).onclick = () => { if (!app.room) app.game.link.send({ t: 'leave' }); back(); }; if (!bot) $('#rep', d).onclick = () => report(); if ($('#addf', d)) $('#addf', d).onclick = (e) => { net.send({ t: 'befriend' }); e.target.remove(); };
+  $('#game-ui').innerHTML = ''; const me = app.seat, T = tale(app.last, m, me), win = T.res === 'win', bot = app.link.bot, dance = app.last === 'dance', W = world, a = app.award; W.hype = 1; if (win) W.rain(320); if (dance) app.next(); if (audio.on) audio.load(tune(app.last, app.song));
+  const box = (p, i) => `<div class="${m.winner === i || (m.winner === -2 && win) ? 'w' : ''}"><img class="flag" src="${flag(p.country)}" alt=""><b>${T.big[i].toLocaleString('en')}<small>${T.unit[i]}</small></b>${nameText(p.name)}</div>`, palm = tracker.see === 'hand', hand = tracker.see === 'body' || palm;
+  const d = dialog(`<h2>${T.title}</h2><div class="scores">${box(profile, me)}${m.winner === -2 ? '<i class="plus" aria-hidden="true">+</i>' : ''}${box(app.rival, 1 - me)}</div><p>${T.lines.join(', ')}</p>${a ? `<p class="award"><img class="flag" src="${flag(a.country)}" alt=""><span>${a.pts ? `<b>+${a.pts}</b> for ${the(a.country)}! Now number ${a.place} this week` : a.bot && !win ? (m.winner === -2 ? `Reach wave 5 to score for ${the(a.country)}` : `Win to score for ${the(a.country)}`) : `${land(a.country)} thanks you! Daily points all used`}</span></p>` : ''}<div class="acts"><button class="btn go" id="again" ${app.rivalGone ? 'disabled' : ''}>Play again!</button><button class="btn sun" id="home">${app.room ? 'Back to room' : 'Back to town'}</button></div>${hand && !app.rivalGone ? `<p class="hfh">${palm ? 'Or hold up an open palm to play again' : 'Or hold one hand up high to play again'}</p>` : ''}${bot ? '' : `<div class="duo2">${app.rival.pal ? '' : '<button class="link" id="addf">Add as friend</button>'}<button class="link" id="rep">Report or block</button></div>`}`); d.classList.add('res'); if (hand) handsFree($('#again', d), tracker, palm ? 1.5 : 1.2);
+  $('#again', d).onclick = (e) => { if (app.room) { const R = app.room; roomScreen(); R.ready(); } else if (bot) { app.choice = app.last; robot(); } else { net.send({ t: 'again' }); e.target.disabled = true; e.target.textContent = 'Waiting for them…'; } }; $('#home', d).onclick = () => { if (!app.room) app.link.send({ t: 'leave' }); back(); }; if (!bot) $('#rep', d).onclick = () => report(); if ($('#addf', d)) $('#addf', d).onclick = (e) => { net.send({ t: 'befriend' }); e.target.remove(); };
 }
 
 // ---------- main loop ----------

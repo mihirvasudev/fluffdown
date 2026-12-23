@@ -1,0 +1,124 @@
+// A match server: a small referee close to the players. It knows a match number, two seats and a game, and nothing about who is sitting there. It stores nothing.
+// Started with ROLE=relay (node server/index.js or node server/relay.js). Needs RELAY_ID (us), RELAY_SECRET (the same as at home) and HOME_URL (https://fluffdown.com).
+//
+// How a page uses it. Home sends { t:'match', ..., at: { url: 'https://us.example', ticket } }. url is the plain address, the same as in hello's relays: [{ id, url }].
+//   measure    GET url/healthz (any page may read it), or open wss url/match and send { t:'ping', c } before any ticket: { t:'pong', c, s } comes back.
+//   connect    wss url/match?ticket=... or connect to url/match and send { t:'ticket', ticket } first. { t:'in' } means you have your seat.
+//   then       ready, ev, pose, emote, leave and ping work exactly as at home. s in a pong is this server's clock, and every `at` in the match is on that clock.
+//   closed     4000 the match is over (normal: use home again). Anything else, or no { t:'in' } within about 4 seconds: use the home socket and send { t:'ready' } there, once.
+//              Home then takes over: if the match had not begun it carries on with the same game, otherwise a fresh { t:'match' } without `at` arrives (moved: true).
+//              Home may also say { t:'home' }: stop using the match server, the game stays the same, send { t:'ready' } at home if you were ready.
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import WebSocket, { WebSocketServer } from 'ws';
+import { referee, isGame } from '../shared/games.js';
+import { SONGS } from '../shared/songs.js';
+import { validMove } from '../shared/pose.js';
+import { Robot } from '../shared/robot.js';
+import { EMOTES } from '../shared/catalog.js';
+import { sign, open, Once, newId, goodSecret } from './ticket.js';
+import { post, Meter, Nets, refuse, rules, nameOk, PAYLOAD } from './wire.js';
+
+export const DONE = 4000, BAD = 4001, HOME = 4002; // why a page's line was closed
+const LONGEST = 45 * 60000, ALONE = 12000; // no match goes on for ever; and how long one carries on when home cannot be reached
+const ORPHAN = 5000, TALK = 12; // a caller without a ticket gets this long and this many pings
+
+export function relay({ id, secret, home, port, proxy = false, max = 300, maxNet = 80, newNet = 240, log = console.log }) {
+  const boot = newId(), same = rules(), used = new Once(), dead = new Once(), nets = new Nets({ proxy, open: maxNet, fresh: newNet }), courts = new Map(), lines = new Set(), H = new URL(home), local = (h) => ['localhost', '127.0.0.1'].includes(h);
+  let closing = false;
+
+  // ---------- the matches ----------
+  class Court {
+    constructor(d) {
+      Object.assign(this, { id: d.m, game: d.g, song: d.n, wait: d.w, bot: d.b === 1, seats: [null, null], ready: [false, false], ref: null, began: false, over: false }); courts.set(this.id, this);
+      this.cap = setTimeout(() => (this.ref ? this.ref.end() : this.close(HOME)), LONGEST); this.cap.unref?.();
+    }
+    sit(c, s) { this.seats[s] = c; c.court = this; c.seat = s; tellHome({ t: 'in', m: this.id, s }); if (this.seats[0] && (this.bot || this.seats[1])) this.open(); }
+    /** Everyone is here: now there is a referee. */
+    open() {
+      let r, winner = null; const m = this.ref = referee({ game: this.game, song: this.song, wait: this.wait, send: (i, x) => {
+        if (x.t === 'start' && !this.began) { this.began = true; tellHome({ t: 'began', m: this.id, ms: this.seats.map((c) => c && c.ms) }); } if (x.t === 'end') winner = x.winner;
+        if (i && this.bot) r?.hear(x); else if (this.seats[i]) post(this.seats[i].ws, x);
+      }, onEnd: () => { const w = m.p.map((_, i) => m.outcome?.(i) ?? null); this.finish({ s: m.p.map((p) => p.score), b: m.p.map((p) => p.best), w, win: winner }); } });
+      if (this.bot) r = this.robot = new Robot(m); this.ready.forEach((x, i) => x && m.setReady(i));
+    }
+    setReady(i) { this.ready[i] = true; this.ref?.setReady(i); }
+    finish(res) { this.over = true; const x = { m: this.id, ...res }; owed.set(this.id, x); sendResult(x); setTimeout(() => this.close(DONE), 1500); }
+    /** Someone's line broke, or they left, before the end. The game stops, and home says what happens next: it knows whether they are still around. */
+    gone(c, quit) { this.seats[c.seat] = null; c.court = null; if (this.over || this.shut || this.lost) return; this.lost = true; this.ref?.stop(); this.robot?.stop(); tellHome({ t: quit ? 'quit' : 'gone', m: this.id, s: c.seat, began: this.began }); this.bye = setTimeout(() => this.close(HOME), 6000); if (quit) c.ws.close(DONE); }
+    close(code) { if (this.shut) return; this.shut = true; clearTimeout(this.cap); clearTimeout(this.bye); this.ref?.stop(); this.robot?.stop(); courts.delete(this.id); dead.use(this.id); for (const c of this.seats) if (c) { c.court = null; c.ws.close(code); } }
+  }
+  /** A ticket is good for one seat, once, here, now. Returns false if it is not. */
+  function admit(c, text) {
+    const d = open(secret, 'seat', text); if (!d || d.r !== id || typeof d.m !== 'string' || ![0, 1].includes(d.s) || (d.b === 1 && d.s) || !isGame(d.g) || !SONGS[d.n] || !(d.w >= 0 && d.w <= 120000)) return false;
+    if (closing || !link.up || courts.get(d.m)?.lost || dead.has(d.m) || used.has(`${d.m} ${d.s}`)) return false; const k = courts.get(d.m); if (k ? k.seats[d.s] || k.game !== d.g || k.song !== d.n || k.bot !== (d.b === 1) : courts.size >= max) return false;
+    used.use(`${d.m} ${d.s}`); clearTimeout(c.idle); post(c.ws, { t: 'in' }); (k || new Court(d)).sit(c, d.s); return true;
+  }
+  const on = {
+    ready(c) { c.court.setReady(c.seat); },
+    ev(c, m) { c.court.ref?.event(c.seat, m.e); },
+    /** Only the number of a move from our own library gets through. Raw body data is dropped, whoever sends it. */
+    pose(c, m) { const k = c.court, now = Date.now(), to = k.seats[1 - c.seat]; if (k.game !== 'dance' || !to || !validMove(m.m) || now - (c.lastPose || 0) < 90) return; c.lastPose = now; post(to.ws, { t: 'pose', m: m.m }); },
+    emote(c, m) { const now = Date.now(), to = c.court.seats[1 - c.seat]; if (!to || !Number.isInteger(m.i) || m.i < 0 || m.i >= EMOTES.length || now - (c.lastEmote || 0) < 2000) return; c.lastEmote = now; post(to.ws, { t: 'emote', i: m.i }); },
+    leave(c) { c.court.gone(c, true); },
+  };
+
+  // ---------- the line home ---------- one connection that we open, so a match server never has to know a password for anything at home
+  const link = { up: false, ws: null, tries: 0, was: null }, owed = new Map(), queue = []; let T, alone;
+  const tellHome = (m) => { if (link.up) link.ws.send(JSON.stringify(m)); else if (queue.push(m) > 2000) queue.shift(); };
+  const sendResult = (x) => { if (link.up) link.ws.send(JSON.stringify({ t: 'result', r: sign(secret, 'result', { ...x, r: id }) })); }; // sent again on every new line until home says it has it
+  function dial() {
+    if (closing) return; const ws = link.ws = new WebSocket(`${home.replace(/^http/, 'ws')}/relay`, { headers: { authorization: `Bearer ${sign(secret, 'link', { r: id, boot, v: same })}` }, handshakeTimeout: 8000, maxPayload: 4096, perMessageDeflate: false }); let heard = Date.now(), beat;
+    ws.on('error', () => {}); ws.on('ping', () => { heard = Date.now(); });
+    ws.on('open', () => { beat = setInterval(() => { if (Date.now() - heard > 12000) return ws.terminate(); ws.ping(); }, 3000); });
+    ws.on('pong', () => { heard = Date.now(); });
+    ws.on('message', (raw) => {
+      heard = Date.now(); let m; try { m = JSON.parse(raw); } catch { return; } if (!m) return;
+      if (m.t === 'home') { // home was restarted: it no longer knows these matches, and their players have been sent away
+        if (link.was && link.was !== m.boot) { queue.length = 0; owed.clear(); for (const k of [...courts.values()]) k.close(HOME); } link.was = m.boot; link.up = true; link.tries = 0; clearTimeout(alone); alone = null; log(`match server ${id}: connected to home${m.same ? '' : ', but its game rules differ, so it is not being used: update it'}`);
+        for (const x of queue.splice(0)) tellHome(x); for (const x of owed.values()) sendResult(x); return;
+      }
+      if (m.t === 'got') owed.delete(m.m); if (m.t === 'cancel' && typeof m.m === 'string') { dead.use(m.m); courts.get(m.m)?.close(HOME); }
+    });
+    ws.on('close', () => { clearInterval(beat); if (link.ws !== ws) return; link.up = false; if (closing) return; alone ||= setTimeout(() => { for (const k of [...courts.values()]) if (!k.over) k.close(HOME); }, ALONE); clearTimeout(T); T = setTimeout(dial, Math.min(10000, 400 * 2 ** link.tries++) * (0.7 + Math.random() * 0.6)); });
+  }
+
+  // ---------- who is calling ----------
+  const okOrigin = (o) => { if (!o) return true; try { const u = new URL(o); return u.host === H.host || (local(H.hostname) && local(u.hostname) && u.port === H.port); } catch { return false; } };
+  const server = http.createServer((req, res) => {
+    const h = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*', 'timing-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin', 'content-security-policy': "default-src 'none'; frame-ancestors 'none'", ...(proxy ? { 'strict-transport-security': 'max-age=31536000' } : {}) };
+    if (req.url.split('?')[0] === '/healthz' && ['GET', 'HEAD'].includes(req.method)) return res.writeHead(closing ? 503 : 200, { ...h, 'content-type': 'application/json' }).end(req.method === 'HEAD' ? undefined : JSON.stringify({ ok: !closing }));
+    res.writeHead(404, h).end();
+  }); server.headersTimeout = 10000; server.requestTimeout = 15000; server.keepAliveTimeout = 20000; server.maxConnections = max * 2 + 600;
+  const wss = new WebSocketServer({ noServer: true, maxPayload: PAYLOAD });
+  server.on('upgrade', (req, sock, head) => {
+    let u; try { u = new URL(req.url, 'http://x'); } catch {} if (u?.pathname !== '/match') return refuse(sock, '404 Not Found'); if (!okOrigin(req.headers.origin)) return refuse(sock, '403 Forbidden');
+    const n = closing || lines.size >= max * 2 + 300 ? null : nets.let(req); if (!n) return refuse(sock, '503 Busy');
+    wss.handleUpgrade(req, sock, head, (ws) => {
+      const c = { ws, meter: new Meter(ws), ms: null, quiet: 0, talk: 0, court: null }; lines.add(c); n.open++; c.idle = setTimeout(() => ws.close(BAD), ORPHAN); const time = () => { c.sent = performance.now(); ws.ping(); };
+      ws.on('error', () => {}); ws.on('pong', () => { c.quiet = 0; if (c.sent) { const ms = Math.round(performance.now() - c.sent); c.ms = Math.min(c.ms ?? 1e4, ms); c.sent = 0; if (c.pings = (c.pings || 0) + 1, c.pings < 4) setTimeout(() => ws.readyState === 1 && time(), 120); } });
+      ws.on('message', (raw, bin) => {
+        if (bin || !c.meter.ok()) return; let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m.t !== 'string') return; c.quiet = 0;
+        if (m.t === 'ping') { if (c.court || ++c.talk <= TALK) post(ws, { t: 'pong', c: Number.isFinite(m.c) ? m.c : 0, s: Date.now() }); return; }
+        if (!c.court) { if (!c.let && !(c.let = admit(c, m.ticket))) ws.close(BAD); return; }
+        if (Object.hasOwn(on, m.t)) try { on[m.t](c, m); } catch (e) { console.error('message failed', m.t, e.message); }
+      });
+      ws.on('close', () => { clearTimeout(c.idle); lines.delete(c); n.open--; try { c.court?.gone(c); } catch (e) { console.error('goodbye failed', e.message); } });
+      time(); const t = u.searchParams.get('ticket'); if (t && !(c.let = admit(c, t))) ws.close(BAD);
+    });
+  });
+  setInterval(() => { for (const c of lines) { if (++c.quiet > 3) { c.ws.terminate(); continue; } if (!c.sent) c.sent = performance.now(); c.ws.ping(); } }, 3500).unref(); // a phone that has gone is noticed within about ten seconds
+  setInterval(() => { if (lines.size) log(JSON.stringify({ relay: id, lines: lines.size, matches: courts.size, mb: Math.round(process.memoryUsage().rss / 1048576) })); }, 300000).unref();
+  /** Being replaced: matches go home, so nobody is left in a room without a referee. */
+  function stop() { if (closing) return Promise.resolve(); if (link.up) link.ws.send('{"t":"drain"}'); for (const k of [...courts.values()]) if (!k.over) { tellHome({ t: 'gone', m: k.id, s: -1, began: k.began }); k.close(HOME); } closing = true; clearTimeout(T); clearTimeout(alone); server.close(); return new Promise((r) => setTimeout(() => { for (const c of lines) c.ws.terminate(); link.ws?.close(); setTimeout(r, 100); }, 500)); }
+  server.listen(port, () => { log(`Match server ${id} is on http://localhost:${port}`); dial(); });
+  return { stop, courts, server };
+}
+
+if (process.env.ROLE === 'relay' || path.resolve(process.argv[1] || '') === fileURLToPath(import.meta.url)) {
+  const { RELAY_ID: id, RELAY_SECRET: secret, HOME_URL: home = '' } = process.env; let u; try { u = new URL(home); } catch {}
+  if (!nameOk(id) || !goodSecret(secret) || !u || !(u.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(u.hostname))) { console.error('A match server needs RELAY_ID, RELAY_SECRET (32 characters or more) and HOME_URL (https://...).'); process.exit(1); }
+  const r = relay({ id, secret, home: u.origin, port: +process.env.PORT || 5191, proxy: !!(process.env.WEBSITE_SITE_NAME || process.env.TRUST_PROXY), max: +process.env.MAX_MATCHES || 300, maxNet: +process.env.MAX_PER_NET || 80, newNet: +process.env.MAX_NEW_PER_NET || 240 });
+  const bye = (code) => r.stop().then(() => process.exit(code)); for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => bye(0)); for (const bad of ['uncaughtException', 'unhandledRejection']) process.on(bad, (e) => { console.error(bad, e); bye(1); });
+}

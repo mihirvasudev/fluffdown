@@ -1,17 +1,19 @@
 // The town square: where things are, how people move, and the only things anyone can say.
-export const RX = 17, RZ = 11.5, SPEED = 4.6, BODY = 0.45;
+export const RX = 23, RZ = 11.5, SPEED = 4.6, BODY = 0.45;
 /** Things you walk round: x, z, radius. */
-export const SOLID = [[0, 0, 2.3], [-5.9, -7.6, 0.9], [-6.2, 6.6, 1.3], [12.4, 5.6, 0.7], [-13.6, 3.4, 0.7]];
+export const SOLID = [[0, 0, 2.3], [-5.9, -7.6, 0.9], [-6.2, 6.6, 1.3], [12.4, 5.6, 0.7], [-12.4, 4.4, 0.7], [-18.4, 2.6, 2.1], [21.3, 0.4, 0.8]];
 /** Places that do something when you stand there: centre, radius, and where to walk to when the place is tapped. */
 export const PLACES = {
   dance: { at: [-9.5, -4.6], r: 3.3, say: 'Dance battle!' },
   tennis: { at: [10.2, -4.4], r: 3.4, say: 'Play tennis!' },
   ranks: { at: [0, -7.6], r: 2.2, say: 'See the ranking' },
-  shop: { at: [-12.2, 1], r: 1.9, say: 'Dress up' },
+  shop: { at: [-15.4, 4.4], r: 1.8, say: 'Dress up' },
   lolly: { at: [-6.2, 8.4], r: 1.7, say: 'Grab an ice lolly' },
   bounce: { at: [6.4, 6.4], r: 1.9 },
+  zombies: { at: [-17.6, -3.4], r: 2.7, say: 'Fight zombies!' },
+  fight: { at: [18, -2.6], r: 2.8, say: 'Super fight!' },
 };
-export const SAY = ['Hello!', 'Dance battle?', 'Tennis?', 'Follow me!', 'Yes!', 'No thanks', 'Love your outfit!', 'Nice moves!', 'Haha!', 'Wow!', 'Good game!', 'Thank you!', 'Sorry!', 'So fun!', 'Over here!', 'See you later!'];
+export const SAY = ['Hello!', 'Dance battle?', 'Tennis?', 'Follow me!', 'Yes!', 'No thanks', 'Love your outfit!', 'Nice moves!', 'Haha!', 'Wow!', 'Good game!', 'Thank you!', 'Sorry!', 'So fun!', 'Over here!', 'See you later!', 'Zombies?', 'Blaster duel?', 'Super fight?'];
 export const ACTS = ['Wave', 'Dance', 'Cheer', 'Flop'];
 export const placeAt = (x, z) => Object.keys(PLACES).find((k) => Math.hypot(x - PLACES[k].at[0], z - PLACES[k].at[1]) < PLACES[k].r);
 

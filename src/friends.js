@@ -1,5 +1,7 @@
 import './friends.css';
 import { nameText } from '../shared/catalog.js';
+import { GAMES, isGame } from '../shared/games.js';
+import { act } from './picks.js';
 import { isPhone, buzz } from './phone.js';
 /** Friends: a list of people you both agreed to keep. One box takes either kind of code, one tap invites someone wherever they are. */
 const $ = (s, r = document) => r.querySelector(s), WAS = { here: 'Online now', playing: 'In a match', '': 'Not here right now' };
@@ -25,7 +27,7 @@ export class Friends {
   card(html, yes, no) {
     $('.ping')?.remove(); const d = document.createElement('div'); d.className = 'invite panel ping'; d.setAttribute('role', 'alert'); d.innerHTML = `${html}<i></i>`; $('#ui').append(d); this.app.audio.fx('super'); buzz([60, 50, 120]); const t = setTimeout(() => d.remove(), 15000); d.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; clearTimeout(t); d.remove(); b.dataset.y ? yes() : no(); };
   }
-  invited(m) { this.card(`<b>${m.game === 'dance' ? 'Dance battle?' : 'Tennis?'}</b><span>Your friend ${nameText(m.from.name)} is waiting for you!</span><div class="duo"><button class="btn go" data-y="1">Let’s go!</button><button class="btn">Not now</button></div>`, () => { this.late = null; this.ui.enterRoom({ code: m.room }); }, () => { this.late = null; this.ui.net.send({ t: 'nope', code: m.from.code }); }); }
+  invited(m) { const g = isGame(m.game) ? m.game : 'dance'; this.card(`${act(g)}<b>${GAMES[g].ask}</b><span>Your friend ${nameText(m.from.name)} is waiting for you!</span><div class="duo"><button class="btn go" data-y="1">Let’s go!</button><button class="btn">Not now</button></div>`, () => { this.late = null; this.ui.enterRoom({ code: m.room }); }, () => { this.late = null; this.ui.net.send({ t: 'nope', code: m.from.code }); }); }
   /** An invitation that came mid-match is shown when the match is over. */
   waiting() { this.badge(); const l = this.late; this.late = null; if (l && performance.now() - l.at < 240000) setTimeout(() => !this.app.game && this.invited(l), 600); }
   msg(m) {

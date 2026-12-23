@@ -30,6 +30,8 @@ export const PALETTES = {
   fair3: { sky: '#e8321f', sky2: '#a81432', sun: '#ffe14a', cloud: '#ff7a2e', far: '#5a0f3a', near: '#2a0618', a: '#ffc91f', b: '#ff5af0', c: '#ff7a2e', floor: '#5a2a48', floor2: '#ff6a2e', shade: '#8a3a5c' },
   fair4: { sky: '#7fe0a8', sky2: '#52c98a', sun: '#fff6b0', cloud: '#d4f7dc', far: '#2f8f9e', near: '#1a4a3a', a: '#ff5a36', b: '#7a48e0', c: '#ffc91f', floor: '#b6e07a', floor2: '#94c95a', shade: '#6f9a88' },
   ring: { sky: '#ff9d3c', sky2: '#f5742a', sun: '#fff3c4', cloud: '#ffd08a', far: '#b0344e', near: '#3a1230', a: '#ffc91f', b: '#2f8fe0', c: '#fff1d6', floor: '#fbe6bd', floor2: '#f0cf95', shade: '#93708e' },
+  ring2: { sky: '#7a3fb8', sky2: '#5a2a98', sun: '#ff9a6a', cloud: '#b06ae0', far: '#d8466a', near: '#2a0f48', a: '#ffd23a', b: '#2fd6c3', c: '#fff1d6', floor: '#f6d3e8', floor2: '#e0a3d2', shade: '#7a5a9e' },
+  ring3: { sky: '#1a2272', sky2: '#0f1450', sun: '#ff4f6a', cloud: '#3240a8', far: '#3a6ad8', near: '#0a0c34', a: '#ffd60a', b: '#ff5a5f', c: '#7fe3ff', floor: '#a9b4f6', floor2: '#7f8dea', shade: '#5a54a8' },
   town: { sky: '#ffa9a0', sky2: '#ff8a86', sun: '#fff4d2', cloud: '#ffd3c4', far: '#c75f7e', near: '#4a2354', a: '#0fa398', b: '#f4402c', c: '#ffc91f', floor: '#ffe6c4', floor2: '#f8cf9f', shade: '#a06c98' },
   court: { sky: '#8fd6e8', sky2: '#5fbfe0', sun: '#fff8e4', cloud: '#e4f6f4', far: '#5aa5cf', near: '#234a86', a: '#ff5a36', b: '#ffc92e', c: '#2466c9', floor: '#f6c64f', floor2: '#efb737', shade: '#7c78b4' },
 };
@@ -44,7 +46,7 @@ export class World {
     this.u = { ...G, uSky: { value: C('#fff') }, uSky2: { value: C('#fff') }, uSun: { value: C('#fff') }, uCloud: { value: C('#fff') }, uFar: { value: C('#fff') }, uNear: { value: C('#fff') }, uC: { value: C('#fff') }, uF1: { value: C('#fff') }, uF2: { value: C('#fff') }, uWaves: { value: this.waves }, uBands: { value: new Float32Array(16) } };
     const k = this.key = new THREE.DirectionalLight('#fff', Math.PI); k.position.set(5, 8, 7); k.castShadow = true; k.shadow.mapSize.setScalar(small ? 1024 : 2048); k.shadow.bias = -0.0005; k.shadow.normalBias = 0.035; const s = k.shadow.camera; s.left = s.bottom = -11; s.right = s.top = 11; s.far = 32; this.scene.add(k, k.target);
     this.confetti = new Particles(2500); this.sparks = new Particles(1500); this.scene.add(this.confetti.mesh, this.sparks.mesh); this.dance = new THREE.Group(); this.court = new THREE.Group(); this.scene.add(this.dance, this.court);
-    this.sky(); this.city(); this.buildDance(); this.buildCourt();
+    this.u.uCalm = { value: 0 }; this.stacks = []; this.sky(); this.city();
     this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: small ? 2 : 4, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
     this.fin = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { tC: { value: this.rt.texture }, tD: { value: this.rt.depthTexture }, uT: { value: 0 }, uPx: { value: new THREE.Vector2() }, uLines: { value: 0 }, uImpact: { value: 0 }, uAsp: { value: 1 }, uInk: G.uInk, uPaper: G.uPaper, uA: G.uA, uW: { value: 1 }, uVeil: { value: new THREE.Vector4(0, 0, 0, 0) }, uVeilZ: { value: new THREE.Vector2(12, 18) } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
       fragmentShader: `uniform vec4 uVeil;uniform vec2 uVeilZ;uniform sampler2D tC,tD;uniform float uT,uLines,uImpact,uAsp,uW;uniform vec2 uPx;uniform vec3 uInk,uPaper,uA;varying vec2 v;${HASH}
@@ -56,7 +58,7 @@ export class World {
       if(uImpact>.01){float g=dot(k,vec3(.3,.59,.11));vec3 im=g>.3?uPaper:g>.09?uA:uInk;k=im;}
       k*=.975+.05*nn(v*vec2(uAsp,1.)*420.);k=mix(12.92*k,1.055*pow(max(k,vec3(0.)),vec3(1./2.4))-.055,step(.0031308,k));gl_FragColor=vec4(k,1.);}` });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.fin); this.quad.frustumCulled = false; this.qs = new THREE.Scene(); this.qs.add(this.quad); this.qc = new THREE.Camera();
-    this.dpr = Math.min(devicePixelRatio, 2); this.slow = 0; addEventListener('resize', () => this.resize()); this.resize(); this.setPalette('peach'); this.setMode('dance');
+    this.dpr = this.firstDpr(); this.slow = 0; addEventListener('resize', () => this.resize()); this.resize(); this.setPalette('peach'); this.setMode('town');
   }
   resize() { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(this.dpr); this.r.setSize(w, h, false); const W = Math.floor(w * this.dpr), H = Math.floor(h * this.dpr); this.rt.setSize(W, H); this.cam.aspect = w / h; this.tall = w / h < 0.8; const f = this.fin.uniforms; f.uPx.value.set(1 / W, 1 / H); f.uAsp.value = w / h; f.uW.value = Math.max(1, H / 900); G.uDot.value = Math.max(4, H / 170); }
   sky() {
@@ -93,7 +95,6 @@ export class World {
   /** Match mode for the dance stage: everything behind the dancers sinks into one quiet dark colour, and the patterns stop. */
   calmStage(on, near = 13, far = 17) { this.u.uCalm.value = on ? 1 : 0; const f = this.fin.uniforms, c = C('#4b4a78'); f.uVeil.value.set(c.r, c.g, c.b, on ? 0.86 : 0); f.uVeilZ.value.set(near, far); }
   buildDance() {
-    this.u.uCalm = { value: 0 };
     const D = this.dance, V3 = (x, y, z) => new THREE.Vector3(x, y, z), near = this.tone('uNear', 'n');
     const fl = this.tone('uF1', 'floor', `if(vNo.y>.5){vec2 p=vRest.xz-vec2(0.,.4);float R=length(p),an=atan(p.y,p.x);float tn=floor(uBeat)*.2618;float wd=step(0.,sin(an*12.+tn*12.*.5));if(R<4.6)base=mix(uF1,uF2,wd);float jag=2.15+.5*abs(fract((an+tn*.25)/6.2832*9.)-.5)*2.;if(R<jag+.13)base=uInk;if(R<jag)base=uA;if(R<1.35)base=uPaper;if(R<1.18)base=uB;
       if(abs(R-4.72)<.12)base=uPaper;if(R>4.95&&R<5.6){float sl=(an+3.14159)/6.2832*64.;int bi=int(mod(floor(sl),16.));if(fract(sl)>.18&&R<4.98+.6*uBands[bi])base=uA;}if(uCalm>.5)base=mix(vec3(.16,.15,.36),vec3(.2,.19,.43),step(R,4.6));
@@ -123,8 +124,10 @@ export class World {
     const pl = []; for (const s of [-1, 1]) for (let r = 0; r < 4; r++) { D.add(mesh(new THREE.BoxGeometry(1.2, 14, 14), this.tone(r % 2 ? 'uFar' : 'mix(uNear,uFar,.5)', 'st' + (r % 2)), s * (7.5 + r * 1.2), -7.2 + r * 0.5, -3)); for (let i = 0; i < 13; i++) pl.push([s * (7.5 + r * 1.2), -0.2 + r * 0.5, -9.3 + i * 1.02 + rnd(i * 5 + r) * 0.25, 0, -9.3 + i, 1]); } this.crowd(D, pl);
   }
   setPalette(n) { const p = PALETTES[n], u = this.u; this.pal = p; for (const [k, v] of [['uSky', 'sky'], ['uSky2', 'sky2'], ['uSun', 'sun'], ['uCloud', 'cloud'], ['uFar', 'far'], ['uNear', 'near'], ['uC', 'c'], ['uF1', 'floor'], ['uF2', 'floor2']]) u[k].value.set(p[v]); G.uA.value.set(p.a); G.uB.value.set(p.b); G.uShade.value.set(p.shade); this.cols = [p.a, p.b, p.c, '#fff1d6']; const st = document.documentElement.style; st.setProperty('--a', p.a); st.setProperty('--b2', p.b); st.setProperty('--near', p.near); st.setProperty('--sky', p.sky); }
+  /** The stage and the court are only built when somebody goes there (or in a quiet moment, see warm). */
+  place(m) { if (m === 'dance' && !this.dance.children.length) this.buildDance(); if (m === 'tennis' && !this.court.children.length) this.buildCourt(); }
   setMode(m) {
-    this.mode = m; this.dance.visible = m === 'dance'; this.court.visible = m === 'tennis'; this.fp = null; const t = m === 'town' || m === 'fair', k = this.key, s = k.shadow.camera; this.bld.visible = !t; if (this.townG) this.townG.visible = m === 'town'; if (this.fair) this.fair.T.visible = m === 'fair'; if (this.ringG) this.ringG.visible = m === 'ring';
+    this.place(m); this.fresh = true; this.mode = m; this.dance.visible = m === 'dance'; this.court.visible = m === 'tennis'; this.fp = null; const t = m === 'town' || m === 'fair', k = this.key, s = k.shadow.camera; this.bld.visible = !t; if (this.townG) this.townG.visible = m === 'town'; if (this.fair) this.fair.T.visible = m === 'fair'; if (this.ringG) this.ringG.visible = m === 'ring';
     k.position.set(5, 8, 7).multiplyScalar(t ? 2.6 : 1); s.left = s.bottom = t ? -23 : -11; s.right = s.top = t ? 23 : 11; s.far = t ? 70 : 32; s.updateProjectionMatrix(); this.r.shadowMap.autoUpdate = !t; this.r.shadowMap.needsUpdate = true; // nothing in the town that casts a shadow ever moves
   }
   aim(pos, look, ease = 3, fov = 42) { this.camPos.set(...pos); this.camLook.set(...look); this.camEase = ease; this.fov = fov; }
@@ -144,11 +147,30 @@ export class World {
     const e = 1 - Math.exp(-dt * this.camEase), asp = this.cam.aspect, wide = this.tall ? (this.mode === 'tennis' ? 1 : 1.28) : asp < 1.35 ? 1.35 / asp : 1, P = this.camPos.clone().sub(this.camLook).multiplyScalar(wide).add(this.camLook); if (this.fp) { P.set(this.fp.x, this.fp.y, this.fp.z); this.cam.position.copy(P); } P.x += Math.sin(t * 0.43) * 0.1; P.y += Math.sin(t * 0.61) * 0.05;
     this.cam.position.lerp(P, e); this.look.lerp(this.camLook, e); this.shake *= Math.exp(-dt * 6); this.punch *= Math.exp(-dt * 6); const sv = this.cam.position.clone(); this.fp ? this.cam.rotation.set(this.fp.pitch, this.fp.yaw, this.fp.roll || 0, 'YXZ') : this.cam.lookAt(this.look); this.cam.position.x += (Math.random() - 0.5) * this.shake * 0.12; this.cam.position.y += (Math.random() - 0.5) * this.shake * 0.12; this.cam.fov += (this.fov - this.cam.fov) * e; const f0 = this.cam.fov; this.cam.fov -= this.punch * 3 + kick * this.hypeS * 0.8; this.cam.updateProjectionMatrix();
     const f = this.fin.uniforms; f.uT.value = t; this.impact -= dt; f.uImpact.value = this.impact > 0 ? 1 : 0; f.uLines.value += ((this.lines || 0) - f.uLines.value) * Math.min(1, dt * 12);
-    if (dt > 0.0215) this.slow++; else this.slow = Math.max(0, this.slow - 2); if (this.slow > (this.small ? 40 : 80) && this.dpr > 0.8 && !document.hidden) { this.dpr = Math.max(0.8, this.dpr * 0.82); this.slow = 0; this.resize(); }
-    this.r.setRenderTarget(this.rt); this.r.render(this.scene, this.cam); this.r.setRenderTarget(null); this.r.render(this.qs, this.qc); this.cam.position.copy(sv); this.cam.fov = f0;
+    const wait = this.building(); this.pace(dt, wait);
+    if (!wait) { this.r.setRenderTarget(this.rt); this.r.render(this.scene, this.cam); this.r.setRenderTarget(null); this.r.render(this.qs, this.qc); } this.cam.position.copy(sv); this.cam.fov = f0;
   }
-  /** Compile everything a match can need ahead of time, off the main thread where the browser allows it. */
-  async warm(avs, extra = []) { const g = new THREE.Group(); g.visible = false; g.add(...avs.map((a) => a.root), ...extra); this.scene.add(g); this.r.setRenderTarget(this.rt); const p = this.r.compileAsync(this.scene, this.cam); this.r.setRenderTarget(null); try { await p; } finally { this.scene.remove(g); avs.forEach((a) => a.dispose()); } }
+  /** Hand things to the graphics driver to be compiled on its own threads. */
+  compile(list) { const r = this.r, was = r.getRenderTarget(); r.debug.checkShaderErrors = false; r.setRenderTarget(this.rt); try { return Promise.all(list.map((o) => r.compileAsync(o, this.cam, this.scene))); } finally { r.setRenderTarget(was); } }
+  /** A new place needs new shaders. Until the driver has them ready the last picture stays up, instead of the whole page freezing. Never for more than a few seconds. */
+  building() {
+    if (this.fresh) { this.fresh = false; const id = this.prep = {}, done = () => { if (this.prep === id) { this.prep = null; this.r.shadowMap.needsUpdate = true; } }; setTimeout(done, 6000); try { Promise.all([this.compile(this.scene.children.filter((o) => o.visible && !o.isLight)), this.r.compileAsync(this.qs, this.qc)]).then(done, done); } catch { done(); } }
+    return !!this.prep;
+  }
+  /** Sharpness this device could keep up last time, so a slow phone is smooth from the first second. After a few days it may try a step up again. */
+  firstDpr() { const top = this.top = Math.min(devicePixelRatio, 2); try { const [v, at] = JSON.parse(localStorage.fd_dpr); if (v < top) return Math.max(0.8, Date.now() - at > 2592e5 ? Math.min(top, v / 0.82) : v); } catch {} return top; }
+  /** Too slow for a while? Draw a little less sharply. The change waits for a cut or a flash that hides it, but not for long. If it did not help, the graphics were not the problem: put it back and leave it. */
+  pace(dt, wait) {
+    if (wait || document.hidden || dt > 0.09) { this.slow = 0; this.easeT = 0; return; } this.ms = (this.ms || dt) + (dt - (this.ms || dt)) * 0.04; const step = (d) => { this.dpr = d; this.slow = 0; this.easeT = 0; this.resize(); };
+    if (this.trial && ++this.trial.n > 90) { const o = this.trial; this.trial = null; if (this.ms > o.ms * 0.93) { this.steady = true; step(o.dpr); } else try { localStorage.fd_dpr = JSON.stringify([this.dpr, Date.now()]); } catch {} }
+    if (dt > 0.0215) this.slow++; else this.slow = Math.max(0, this.slow - 2); if (this.steady || this.trial || this.dpr <= 0.8 || this.slow <= (this.small ? 40 : 80)) return;
+    if ((this.easeT = (this.easeT || 0) + dt) > 1.5 || this.impact > 0) { this.trial = { dpr: this.dpr, ms: this.ms, n: 0 }; step(Math.max(0.8, this.dpr * 0.82)); }
+  }
+  /** Get the places and outfits a match can need ready ahead of time, one small piece after another so the town never stutters. */
+  async warm(avs, extra = []) {
+    const g = new THREE.Group(), gap = () => new Promise((ok) => setTimeout(ok, 90)); g.visible = false; g.add(...avs.map((a) => a.root), ...extra); this.scene.add(g);
+    try { const all = []; for (const o of [...g.children]) { all.push(this.compile([o])); await gap(); } for (const [m, D] of [['dance', this.dance], ['tennis', this.court]]) { this.place(m); await gap(); all.push(this.compile([D])); await gap(); } await Promise.all(all); } finally { this.scene.remove(g); avs.forEach((a) => a.dispose()); }
+  }
   colours(id) { return PALETTES[id]; }
   /** Small portrait of a character, for wardrobe buttons. */
   portrait(av, view = 'body', size = 144) {

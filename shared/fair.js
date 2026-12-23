@@ -5,6 +5,7 @@ export const BOXES = [
   [-15.5, -1, 11, 1, 'wall'], [-4, -1, 8, 1, 'wall'], [4, -1, 8, 1, 'wall'], [15.5, -1, 11, 1, 'wall'], [0, -18.5, 1, 5, 'wall'], [0, -6.5, 1, 11, 'wall'],
   [-12.5, 15, 5, 3, 'stall'], [12.5, 15, 5, 3, 'stall2'], [-15, 5, 3, 5, 'stall3'], [15, 5, 3, 5, 'stall4'], [-6.5, 4, 2, 2, 'crate'], [6.5, 4, 2, 2, 'crate'],
   [-17, -15, 3, 3, 'crate'], [-5, -17, 4, 2, 'stall'], [-17, -5.5, 2, 3, 'crate'], [8, -8, 7, 2.4, 'train'], [14.5, -15.5, 7, 2.4, 'train2'], [18, -6, 3, 3, 'hut'], [5, -16.5, 2, 2, 'crate'],
+  [0, 0, 1.3, 1.3, 'shop'], [-5.4, 0, 2, 1.3, 'shop'], [4, -20.3, 1.9, 1.5, 'shop'], [-4.5, -20.3, 1.8, 1.5, 'shop'], [-20.4, -10.5, 1.3, 1.3, 'shop'], [11, -20.4, 1.3, 1.3, 'shop'], // so nobody walks through a machine
 ];
 export const ROUND = [[0, 10, 3.7, 'carousel'], [-10.5, -10.5, 2.4, 'cannon']];
 /** Boarded-up ways through. Closed until somebody pays, and always open in a duel. */
@@ -27,6 +28,7 @@ export const SPOTS = [
   { k: 'box', x: 4, z: -20, y: 0, cost: 950 }, { k: 'oven', x: -4.5, z: -20, y: 0, cost: 3500 },
   { k: 'gate', i: 0, x: -9, z: -1, cost: 750 }, { k: 'gate', i: 1, x: 9, z: -1, cost: 1000 },
   { k: 'ride', r: 0, x: 3.2, z: 6.8, y: 2.6, cost: 400 }, { k: 'ride', r: 1, x: -8.1, z: -8.9, y: 0.9, cost: 250 }, { k: 'ride', r: 2, x: 1.7, z: -13.4, y: 1.2, cost: 500 },
+  { k: 'potion', x: -5.4, z: 0.3, y: 0, cost: 300 },
 ];
 /** The rides still work, sort of. secs = how long one runs, rest = how long until it can run again. */
 export const RIDES = [{ id: 'whirl', name: 'Wild Carousel', say: 'Flings monsters away', secs: 10, rest: 35 }, { id: 'human', name: 'Human Cannonball', say: 'Fires YOU across the fair', secs: 1.7, rest: 14 }, { id: 'ghost', name: 'Ghost Train', say: 'Flattens everything on the track', secs: 8, rest: 35 }];
@@ -64,7 +66,7 @@ export const W = R * 2; const cell = (v) => Math.max(0, Math.min(W - 1, Math.flo
 function floor(open) { const k = `${+open[0]}${+open[1]}`; if (!free.has(k)) { const f = new Uint8Array(W * W); for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) f[j * W + i] = blocked(i - R + 0.5, j - R + 0.5, 0.36, open) ? 0 : 1; free.set(k, f); } return free.get(k); }
 const Q = new Int32Array(W * W);
 export function field(x, z, open, out = new Int16Array(W * W)) {
-  const f = floor(open); out.fill(-1); let h = 0, t = 0; const s = cell(z) * W + cell(x); out[s] = 0; Q[t++] = s;
+  const f = floor(open); out.fill(-1); let h = 0, t = 0; const s = cell(z) * W + cell(x); out[s] = 0; Q[t++] = s; if (!f[s]) for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const n = s + a + b * W; if (n >= 0 && n < W * W && f[n] && Math.abs((n % W) - (s % W)) < 2 && !blocked((x + (n % W) - R + 0.5) / 2, (z + Math.floor(n / W) - R + 0.5) / 2, 0.3, open)) { out[n] = 1; Q[t++] = n; } } // squeezed in beside a machine: still findable
   while (h < t) { const c = Q[h++], i = c % W, d = out[c] + 1; for (const n of [i ? c - 1 : -1, i < W - 1 ? c + 1 : -1, c - W, c + W]) if (n >= 0 && n < W * W && out[n] < 0 && f[n]) { out[n] = d; Q[t++] = n; } } return out;
 }
 export const steps = (f, x, z) => f[cell(z) * W + cell(x)];

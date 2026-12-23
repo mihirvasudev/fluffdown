@@ -2,10 +2,10 @@
 // Players are only ever told each other's catalogue name, country and look. No IPs, no ids, no video.
 import http from 'node:http';
 import path from 'node:path';
-import { createHash, createHmac } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { Match } from '../shared/match.js';
+import { GAMES, isGame, referee } from '../shared/games.js';
 import { SONGS, shuffled } from '../shared/songs.js';
 import { validMove } from '../shared/pose.js';
 import { Robot } from '../shared/robot.js';
@@ -15,7 +15,11 @@ import { Store } from './store.js';
 import { files } from './files.js';
 import { Rooms } from './rooms.js';
 import { Friends } from './friends.js';
-import { randomProfile, cleanProfile, EMOTES, REPORTS} from '../shared/catalog.js';
+import { Far } from './far.js';
+import { post, Meter, Nets, refuse, relayList, PAYLOAD } from './wire.js';
+import { randomProfile, cleanProfile, EMOTES, REPORTS } from '../shared/catalog.js';
+
+if (process.env.ROLE === 'relay') { await import('./relay.js'); await new Promise(() => {}); } // the same package can run as a match server: then nothing below this line ever happens
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = +process.env.PORT || 5190, dev = process.argv.includes('--dev');
@@ -33,31 +37,41 @@ const reporters = (id) => new Set((store.d.reports[id] || []).filter((r) => Date
 const timedOut = (id) => reporters(id) >= 5; // five different people in a week = friends-only for now
 
 // ---------- lobby ----------
-const queues = { dance: [], tennis: [] }, clients = new Set();
-const tell = (c, m) => { if (c?.ws.readyState !== 1) return; if (c.ws.bufferedAmount > 5e5) return c.ws.terminate(); c.ws.send(JSON.stringify(m)); }; // never pile up news for someone who has stopped listening
-const isGame = (g) => typeof g === 'string' && Object.hasOwn(queues, g), okSong = (i) => (Number.isInteger(i) && SONGS[i] ? i : 0), has = (list, i) => Number.isInteger(i) && i >= 0 && i < list.length;
+const queues = Object.fromEntries(Object.keys(GAMES).map((g) => [g, []])), clients = new Set();
+const tell = (c, m) => post(c?.ws, m);
+const okSong = (i) => (Number.isInteger(i) && SONGS[i] ? i : 0), has = (list, i) => Number.isInteger(i) && i >= 0 && i < list.length;
 const unqueue = (c) => { for (const g in queues) queues[g] = queues[g].filter((x) => x !== c); };
 
-/** After a finished match: points for the flag each person played under, if they really played. */
+/** After a finished match: points for the flag each person played under, if they really played. A game may decide for itself who won (a team wins together), otherwise the scores do. */
 function award(m, ps, bot) {
   const s = m.p.map((p) => p.score);
-  ps.forEach((p, i) => { if (!p || m.p[i].best < (m.game === 'dance' ? 3 : 1)) return; const pts = timedOut(p.id) ? 0 : board.add(p.id, p.flag, s[i] === s[1 - i] ? 'tie' : s[i] > s[1 - i] ? 'win' : 'lose', bot, Date.now(), p.net); tell(p, { t: 'ranks', pts, bot, country: p.flag, place: board.place(p.flag) }); });
+  ps.forEach((p, i) => { if (!p || !(m.p[i].best >= (m.game === 'dance' ? 3 : 1))) return; const res = m.outcome?.(i) ?? (s[i] === s[1 - i] ? 'tie' : s[i] > s[1 - i] ? 'win' : 'lose'); const pts = timedOut(p.id) ? 0 : board.add(p.id, p.flag, res, bot, Date.now(), p.net); tell(p, { t: 'ranks', pts, bot, country: p.flag, place: board.place(p.flag) }); });
 }
-function robotMatch(c, game, song, rival = randomProfile()) {
-  leave(c); exitTown(c); rooms.quit(c); let r; const m = new Match({ game, song, send: (i, msg) => (i ? r?.hear(msg) : tell(c, msg)), onEnd: () => award(m, [c], true) });
-  c.match = m; c.seat = 0; c.rival = null; c.lastRival = null; c.flag = c.profile.country; r = c.robot = new Robot(m); tell(c, { t: 'match', game, song, you: 0, rival: { ...rival, bot: true } });
+/** Starts a match for one or two people: on a match server if one is clearly closer to everybody, else right here. d: { game, song, wait, ps, bot (what the robot looks like), room }.
+    how, when a match comes back from a match server: { quiet, ready } it had not begun, so only the referee changes; { moved } it had, so it starts afresh. */
+function play(d, how = {}) {
+  const { game, song, ps, bot } = d, at = how.quiet || how.moved ? null : far.pick(ps); let r;
+  const m = at ? far.play(at, d) : referee({ game, song, wait: d.wait, send: (i, x) => { if (x.t === 'end') m.win = x.winner; if (ps[i]) tell(ps[i], x); else r?.hear(x); }, onEnd: () => finish(d, m) });
+  ps.forEach((p, i) => { p.match = m; p.seat = i; p.rival = ps[1 - i] || null; p.lastRival = ps[1 - i]?.id || null; p.again = false; p.after = null; p.flag = p.profile.country; });
+  if (bot && !at) r = ps[0].robot = new Robot(m);
+  if (how.quiet) { for (const p of ps) tell(p, { t: 'home' }); how.ready.forEach((x, i) => x && ps[i] && m.setReady(i)); return; }
+  ps.forEach((p, i) => tell(p, { t: 'match', game, song, you: i, rival: bot ? { ...bot, bot: true } : ps[1 - i].profile, ...(bot ? {} : { friend: friends.are(p.id, ps[1 - i].id) }), ...(at ? { at: far.ticket(m, i) } : {}), ...(how.moved ? { moved: true } : {}) }));
 }
+/** The end of a match, wherever it was played. */
+function finish(d, m) {
+  const { ps, room, bot } = d; ps.forEach((p, i) => { p.lastRival = ps[1 - i]?.id || null; if (room) p.match = p.rival = null; }); award(m, ps, !!bot); // friends simply go back to their room
+  if (room) { if (d.game === 'dance') room.song = fresh(ps[0], ps[1]); rooms.won(room, ps[m.win] || null); } // a new song is already waiting for the rematch; nobody beats anybody in a team game
+  for (const p of ps) { const f = p.after; p.after = null; f?.(); }
+}
+const far = new Far({ list: relayList(process.env.RELAYS), secret: process.env.RELAY_SECRET, done: finish, home: (d, m) => play(d, m.began ? { moved: true } : { quiet: true, ready: m.ready }), quit: (c, m) => { if (c?.match === m) leave(c); } });
+/** On a match server the last word may take a moment to get here. Whatever someone taps on the results screen meanwhile waits for it. */
+const later = (c, fn) => { if (!c.match?.far || c.match.over || !c.match.began) return false; c.after = fn; return true; };
+function robotMatch(c, game, song, rival = randomProfile()) { leave(c); exitTown(c); rooms.quit(c); play({ game, song, ps: [c], bot: rival }); }
 /** A song neither of them has had lately. */
 const fresh = (a, b) => shuffled([...new Set([...(a.heard || []), ...(b.heard || [])])]), hear = (c, song) => { c.heard = [...(c.heard || []).filter((x) => x !== song), song].slice(-(SONGS.length >> 1)); };
 function pair(a, b, game, song, wait, room) {
   if (!room) { rooms.quit(a); rooms.quit(b); } unqueue(a); unqueue(b); exitTown(a); exitTown(b);
-  const ps = [a, b];
-  const m = new Match({ game, wait, song: song ?? fresh(a, b), send: (i, msg) => tell(ps[i], msg), onEnd: () => {
-    ps.forEach((p, i) => { p.lastRival = ps[1 - i]?.id; if (room) p.match = p.rival = null; }); award(m, ps, false); // friends simply go back to their room
-    if (room) { const [x, y] = m.p.map((p) => p.score); if (game === 'dance') { room.song = fresh(a, b); } rooms.won(room, x === y ? null : ps[x > y ? 0 : 1]); } // a new song is already waiting for the rematch
-  } });
-  ps.forEach((p, i) => { p.match = m; p.seat = i; p.rival = ps[1 - i]; p.lastRival = ps[1 - i].id; p.again = false; p.flag = p.profile.country; if (game === 'dance') hear(p, m.song); });
-  ps.forEach((p, i) => tell(p, { t: 'match', game, song: m.song, you: i, rival: ps[1 - i].profile, friend: friends.are(p.id, ps[1 - i].id) }));
+  const d = { game, song: song ?? fresh(a, b), wait, ps: [a, b], room }; if (game === 'dance') for (const p of d.ps) hear(p, d.song); play(d);
 }
 function enqueue(c, game) {
   leave(c); rooms.quit(c);
@@ -67,7 +81,7 @@ function enqueue(c, game) {
   queues[game].push(c); tell(c, { t: 'queued' });
 }
 function leave(c) {
-  unqueue(c);
+  unqueue(c); c.after = null;
   c.robot?.stop(); c.robot = null;
   if (c.match) {
     const r = c.rival; c.match.stop(); c.match = null; c.rival = null;
@@ -89,7 +103,7 @@ const neighbour = (c, id) => (c.square && Number.isInteger(id) ? c.square.who.ge
 const target = (c, m) => (m.id === undefined ? c.rival?.id || rooms.other(c)?.id || c.lastRival : neighbour(c, m.id)?.c?.id);
 const rooms = new Rooms({ tell, blocked, begin: (a, b, r) => pair(a, b, r.game, r.song, 25000, r), free: (c) => { leave(c); exitTown(c); }, friend: (a, b) => friends.are(a, b) });
 const people = new Map(); // who is connected right now
-const friends = new Friends({ store, tell, blocked, find: (id) => people.get(id), invite: (c, game) => { if (!c.room) { leave(c); rooms.create(c, isGame(game) ? game : 'dance', 0); } return c.room?.code; } });
+const friends = new Friends({ store, tell, blocked, find: (id) => people.get(id), invite: (c, game) => { if (!c.room) { leave(c); rooms.create(c, isGame(game) ? game : 'dance', 0); } else if (isGame(game) && game !== c.room.game) rooms.set(c, game); return c.room?.code; } });
 const slow = (c) => { if ((c.joins = (c.joins || 0) + 1) <= 20 && ++c.n.joins <= 60) return false; tell(c, { t: 'notice', code: 'slow' }); return true; }; // no guessing codes
 
 const on = {
@@ -98,14 +112,15 @@ const on = {
     const id = createHash('sha256').update(m.token).digest('hex').slice(0, 24); if (c.id && c.id !== id) return; // nobody changes who they are half way, for instance to dodge a report
     c.id = id;
     c.profile = cleanProfile(m.profile); people.set(c.id, c); rooms.profile(c); friends.seen(c);
-    tell(c, { t: 'hello', v: send.version }); if (store.d.people?.[c.id]?.q.length) friends.push(c, true);
+    tell(c, { t: 'hello', v: send.version, ...(far.list.length ? { relays: far.list } : {}) }); far.time(c); if (store.d.people?.[c.id]?.q.length) friends.push(c, true);
   },
   ping(c, m) { tell(c, { t: 'pong', c: m.c, s: Date.now() }); },
+  near(c, m) { far.near(c, m.ms); },
   queue(c, m) { if (isGame(m.game)) enqueue(c, m.game); },
   create(c, m) { if (isGame(m.game) && !slow(c)) rooms.create(c, m.game, okSong(m.song)); },
   join(c, m) { if (!slow(c)) rooms.join(c, m.code, m.make === true, isGame(m.game) ? m.game : 'dance', okSong(m.song)); },
   set(c, m) { rooms.set(c, isGame(m.game) ? m.game : undefined, Number.isInteger(m.song) ? okSong(m.song) : undefined); },
-  rdy(c, m) { rooms.ready(c, m.s); },
+  rdy(c, m) { if (!later(c, () => on.rdy(c, m))) rooms.ready(c, m.s); },
   quit(c) { leave(c); rooms.quit(c); },
   // friends: ask by code, by tapping someone in town, or whoever you just played with
   friends(c, m) { c.book = m.open !== false; if (c.book) friends.push(c, true); },
@@ -146,7 +161,7 @@ const on = {
     c.lastEmote = now; tell(to, { t: 'emote', i: m.i });
   },
   again(c) {
-    if (!c.match?.over || !c.rival || c.room) return; c.again = true;
+    if (later(c, () => on.again(c))) return; if (!c.match?.over || !c.rival || c.room) return; c.again = true;
     if (c.rival.again) { const { game } = c.match; pair(c.rival, c, game, game === 'dance' ? undefined : 0); } else tell(c.rival, { t: 'again' });
   },
   block(c, m) { const id = target(c, m); if (id) { block(c, id); leave(c); rooms.quit(c); if (c.square) enterTown(c, c.square); tell(c, { t: 'notice', code: 'blocked' }); } },
@@ -158,7 +173,7 @@ const on = {
 };
 
 // ---------- http ----------
-let vite, closing = false; const send = files(path.join(root, 'dist'), HOST), json = (res, code, o) => res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(JSON.stringify(o));
+let vite, closing = false; const send = files(process.env.DIST_DIR || path.join(root, 'dist'), HOST, far.list.map((r) => r.url)), json = (res, code, o) => res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(JSON.stringify(o));
 const server = http.createServer((req, res) => {
   let p; try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return res.writeHead(400).end(); }
   if (p === '/healthz') return json(res, closing ? 503 : 200, { ok: !closing });
@@ -171,24 +186,18 @@ const server = http.createServer((req, res) => {
 if (dev) { const { createServer } = await import('vite'); vite = await createServer({ root, server: { middlewareMode: true, hmr: { server } }, appType: 'spa' }); }
 
 // ---------- who is calling ----------
-/** Connections are counted by a scrambled form of the address. The address itself is never kept. */
-const nets = new Map();
-function netOf(req) {
-  let a = (PROXY && String(req.headers['x-forwarded-for'] || '').split(',').pop().trim()) || req.socket.remoteAddress || ''; a = a.replace(/^\[(.*)\](:\d+)?$/, '$1').replace(/^::ffff:/, ''); if (/^[\d.]+:\d+$/.test(a)) a = a.split(':')[0]; if (a.includes(':')) a = a.split(':').slice(0, 4).join(':');
-  return createHmac('sha256', store.d.salt).update(a).digest('hex').slice(0, 16);
-}
-const wss = new WebSocketServer({ noServer: true, maxPayload: 2048 }), refuse = (sock, code) => { sock.on('error', () => {}); sock.end(`HTTP/1.1 ${code}\r\nconnection: close\r\ncontent-length: 0\r\n\r\n`); };
+const nets = new Nets({ proxy: PROXY, open: MAX_NET, fresh: NEW_NET, salt: () => store.d.salt });
+const wss = new WebSocketServer({ noServer: true, maxPayload: PAYLOAD });
 server.on('upgrade', (req, sock, head) => {
-  let p = ''; try { p = new URL(req.url, 'http://x').pathname; } catch {} if (p !== '/play') { if (!dev || !p) refuse(sock, '404 Not Found'); return; }
+  let p = ''; try { p = new URL(req.url, 'http://x').pathname; } catch {} if (p === '/relay') return closing ? refuse(sock, '503 Busy') : far.upgrade(req, sock, head); if (p !== '/play') { if (!dev || !p) refuse(sock, '404 Not Found'); return; }
   const o = req.headers.origin; let same = !o; try { same ||= new URL(o).host === req.headers.host; } catch {}
   if (!same) return refuse(sock, '403 Forbidden');
-  const key = netOf(req), n = nets.get(key) || { open: 0, fresh: 0, joins: 0 }; nets.set(key, n); if (closing || clients.size >= MAX_ALL || n.open >= MAX_NET || ++n.fresh > NEW_NET) return refuse(sock, '503 Busy');
+  const n = closing || clients.size >= MAX_ALL ? null : nets.let(req); if (!n) return refuse(sock, '503 Busy');
   wss.handleUpgrade(req, sock, head, (ws) => {
-    const c = { ws, net: key, n, tokens: 80, at: Date.now(), alive: true }; clients.add(c); n.open++; const idle = setTimeout(() => { if (!c.id) ws.terminate(); }, 10000);
-    ws.on('pong', () => { c.alive = true; c.unheard = 0; }); ws.on('error', () => {});
+    const c = { ws, net: n.key, n, meter: new Meter(ws), seenAt: Date.now(), alive: true }; clients.add(c); n.open++; const idle = setTimeout(() => { if (!c.id) ws.terminate(); }, 10000);
+    ws.on('pong', (data) => { c.alive = true; c.unheard = 0; c.seenAt = Date.now(); far.pong(c, data); }); ws.on('error', () => {});
     ws.on('message', (raw) => {
-      const now = Date.now(); c.tokens = Math.min(80, c.tokens + (now - c.at) * 0.04); c.at = now; // 40 msgs/s
-      if (--c.tokens < 0) { if (c.tokens < -400) ws.terminate(); return; }
+      c.seenAt = Date.now(); if (!c.meter.ok()) return;
       let m; try { m = JSON.parse(raw); } catch { return; }
       if (!m || typeof m.t !== 'string' || !Object.hasOwn(on, m.t) || (!c.id && m.t !== 'hello' && m.t !== 'ping')) return;
       try { on[m.t](c, m); } catch (e) { console.error('message failed', m.t, e.message); }
@@ -202,7 +211,6 @@ setInterval(() => {
 }, 20000).unref();
 setInterval(() => { for (const c of clients) if (c.book) friends.push(c); }, 1500).unref(); // an open friends list stays up to date
 setInterval(() => { for (const c of clients) if (c.room) { if ((c.unheard = (c.unheard || 0) + 1) > 2) c.ws.terminate(); else c.ws.ping(); } }, 4000).unref(); // friends should know within seconds if the other one has gone
-setInterval(() => { for (const [k, n] of nets) { n.fresh = n.joins = 0; if (!n.open) nets.delete(k); } }, 60000).unref();
 setInterval(() => { if (clients.size) console.log(JSON.stringify({ people: clients.size, squares: squares.length, playing: [...clients].filter((c) => c.match).length, mb: Math.round(process.memoryUsage().rss / 1048576) })); }, 300000).unref();
 /** A restart must not lose the ranking, and everyone's page is told straight away so it can reconnect. */
 async function goodbye(code) { if (closing) return; closing = true; setTimeout(() => process.exit(code), 4000).unref(); server.close(); for (const c of clients) c.ws.close(1012); await store.close(); process.exit(code); }
