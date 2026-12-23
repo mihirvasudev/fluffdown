@@ -1,6 +1,6 @@
 import '@fontsource/shrikhand'; import '@fontsource-variable/familjen-grotesk'; import './style.css';
 import { World } from './world.js';
-import { Avatar } from './avatar.js';
+import { Avatar, worn } from './avatar.js';
 import { Audio } from './audio.js';
 import { Tracker } from './tracking.js';
 import { Net, LocalLink } from './net.js';
@@ -15,7 +15,7 @@ import { act, picks } from './picks.js';
 import { GAMES, isGame, tale } from '../shared/games.js';
 import { Square } from '../shared/square.js';
 import { isPhone, stayAwake, goFull, handsFree } from './phone.js';
-import { LOOK, LOOK_LABEL, COLORS, COUNTRIES, EMOTES, REPORTS, cleanProfile, nameText, randomLook, randomName, randomProfile } from '../shared/catalog.js';
+import { LOOK, LOOK_LABEL, COLORS, COUNTRIES, EMOTES, REPORTS, FESTIVE, cleanProfile, nameText, randomLook, randomName, randomProfile } from '../shared/catalog.js';
 import { SONGS, shuffled } from '../shared/songs.js';
 import { MOVES, movePose, restPose } from '../shared/pose.js';
 
@@ -33,7 +33,7 @@ const store = (k, v) => { try { localStorage[k] = JSON.stringify(v); } catch {} 
 
 const app = window.__app = {
   world: (() => { try { return new World($('#c')); } catch (e) { document.body.insertAdjacentHTML('beforeend', '<div class="modal"><div class="panel"><h2>No graphics here</h2><p>This browser can’t draw Fluffdown. Update it, turn on hardware acceleration in its settings, or try another browser.</p></div></div>'); throw e; } })(), audio: new Audio(), tracker: new Tracker(), hud: $('#hud'), seat: 0, cam: load('fd_cam'), game: null, link: null, wait: null, choice: 'dance', song: 0, muted: false, mode: 'home',
-  profile: (() => { const p = load('fd_profile'); if (p) return cleanProfile(p); const r = randomProfile(); const c = (navigator.language.split('-')[1] || '').toLowerCase(); if (COUNTRIES.includes(c)) r.country = c; return r; })(),
+  profile: (() => { const p = load('fd_profile'); if (p) return cleanProfile(p); const r = randomProfile(); if (r.look.hat >= FESTIVE) r.look.hat = 0; /* it would still be on in summer; at Christmas a bare head gets a Santa hat anyway */ const c = (navigator.language.split('-')[1] || '').toLowerCase(); if (COUNTRIES.includes(c)) r.country = c; return r; })(),
   heard: (load('fd_heard') || []).filter((i) => SONGS[i]), next() { this.song = shuffled(this.heard); store('fd_heard', this.heard); }, // remembered, so a new visit carries on the shuffle
   save() { store('fd_profile', this.profile); store('fd_cam', this.cam); },
   plate: (i, p) => `<div class="plate${i ? '' : ' you'}"><img class="flag" src="${flag(p.country)}" alt="${land(p.country)}"><span>${i ? '' : '<em>You</em> '}${nameText(p.name)}${p.bot ? ' (robot)' : ''}</span><b>0</b></div>`,
@@ -68,8 +68,8 @@ function dressing() {
   const el = screen(`<div class="home" data-v="look"><section class="panel look"><div class="tabs" role="group" aria-label="Wardrobe">${Object.keys(LOOK).map((k) => `<button data-p="${k}">${LOOK_LABEL[k]}</button>`).join('')}</div><div class="opts"></div><div class="stack row"><button class="btn small" id="rand">Surprise me</button><button class="btn go" id="done">Done</button></div></section></div>`);
   const press = (sel, key, val) => el.querySelectorAll(sel).forEach((b) => b.setAttribute('aria-pressed', b.dataset[key] === String(val)));
   const relook = () => { const c = cast[0]; c.av.setLook(profile.look); c.av.hop(2.8); c.av.setFace('happy', 1); app.save(); };
-  const parts = () => { press('.tabs button', 'p', part); { const t = $(`.tabs [data-p=${part}]`, el), b = t.parentElement; b.scrollTo({ left: t.offsetLeft - b.clientWidth / 2 + t.offsetWidth / 2, behavior: 'smooth' }); } const isC = part[0] === 'c' && part.length === 2, o = $('.opts', el); o.className = `opts${isC ? ' cols' : ''}`; o.innerHTML = LOOK[part].map((v, i) => (isC ? `<button class="opt sw" style="--c:${v}" aria-label="Colour ${i + 1}" data-o="${i}"></button>` : `<button class="opt" data-o="${i}">${v}</button>`)).join(''); press('.opt', 'o', profile.look[part]); homeCam(); if (!isC) sketch(el, part); };
-  el.onclick = (e) => { const d = e.target.closest('button')?.dataset; if (!d) return; if (d.p) { part = d.p; parts(); } if (d.o) { profile.look[part] = +d.o; press('.opt', 'o', d.o); relook(); } };
+  const parts = () => { press('.tabs button', 'p', part); { const t = $(`.tabs [data-p=${part}]`, el), b = t.parentElement; b.scrollTo({ left: t.offsetLeft - b.clientWidth / 2 + t.offsetWidth / 2, behavior: 'smooth' }); } const isC = part[0] === 'c' && part.length === 2, o = $('.opts', el); o.className = `opts${isC ? ' cols' : ''}`; o.innerHTML = LOOK[part].map((v, i) => (isC ? `<button class="opt sw" style="--c:${v}" aria-label="Colour ${i + 1}" data-o="${i}"></button>` : `<button class="opt" data-o="${i}">${v}</button>`)).join(''); press('.opt', 'o', part === 'hat' ? worn(profile.look) : profile.look[part]); homeCam(); if (!isC) sketch(el, part); };
+  el.onclick = (e) => { const d = e.target.closest('button')?.dataset; if (!d) return; if (d.p) { part = d.p; parts(); } if (d.o) { profile.look[part] = +d.o; if (part === 'hat') { if (+d.o) delete profile.look.bare; else profile.look.bare = true; } press('.opt', 'o', d.o); relook(); } };
   $('#rand').onclick = () => { profile.look = randomLook(); parts(); relook(); world.burst(cast[0].av.headWorld(), 1.4); }; $('#done').onclick = () => { sketchId++; home(); };
   drag.y = 0; parts(); homeCam(); world.cut();
 }
@@ -131,9 +131,9 @@ function songs(now, pick, no) {
 }
 // Each wardrobe button gets a small drawing of you wearing it, one per frame so the menu never stalls.
 let model = null, sketchId = 0;
-const VIEW = { species: 'head', pattern: 'head', eyes: 'head', hat: 'head', face: 'head', build: 'body', top: 'top', legs: 'legs', back: 'back' };
+const VIEW = { species: 'head', pattern: 'head', eyes: 'head', hat: 'hat', face: 'head', build: 'body', top: 'top', legs: 'legs', back: 'back' };
 const draw = (look, view, size) => { model ? model.setLook(look) : (model = new Avatar(look)); model.setPose(restPose()); model.root.rotation.y = 0; model.update(0.016, 0.5); return world.portrait(model, view, size); };
-function sketch(el, p) { const id = ++sketchId; let i = 0; const step = () => { if (id !== sketchId || !el.isConnected || app.game || app.wait) return; const b = el.querySelector(`.opts [data-o="${i}"]`); if (!b) return; b.querySelector('canvas')?.remove(); b.prepend(draw({ ...profile.look, ...(p === 'species' ? { hat: 0, face: 0 } : p === 'eyes' ? { face: 0 } : {}), [p]: i }, VIEW[p], 160)); i++; requestAnimationFrame(step); }; requestAnimationFrame(step); }
+function sketch(el, p) { const id = ++sketchId; let i = 0; const step = () => { if (id !== sketchId || !el.isConnected || app.game || app.wait) return; const b = el.querySelector(`.opts [data-o="${i}"]`); if (!b) return; b.querySelector('canvas')?.remove(); b.prepend(draw({ ...profile.look, ...(p === 'species' ? { hat: 0, face: 0 } : p === 'eyes' ? { face: 0 } : {}), [p]: i, bare: true }, VIEW[p], 160)); i++; requestAnimationFrame(step); }; requestAnimationFrame(step); }
 function homeCam() {
   const look = $('.home')?.dataset.v === 'look', close = look && ['hat', 'face', 'eyes', 'species', 'pattern'].includes(part), w = innerWidth, h = innerHeight;
   if (!look) return world.tall ? world.aim([0, 1.2, 7.4], [0, 0.52, 1.6], 4) : world.aim([0, 1.5, 7.2], [0, 1.42, 1.6], 4);

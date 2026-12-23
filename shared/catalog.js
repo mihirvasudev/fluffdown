@@ -1,5 +1,6 @@
 // Everything a stranger can ever see about you is an index into this file.
 // There is no free text anywhere in the game.
+import { isXmas } from './town.js';
 export const ADJ = 'Wobbly,Snazzy,Toasty,Bouncy,Fuzzy,Giggly,Sparkly,Jazzy,Zippy,Cosmic,Peachy,Dizzy,Sunny,Minty,Funky,Cuddly,Twirly,Breezy,Jolly,Velvet,Turbo,Dreamy,Crispy,Bubbly,Plucky,Swirly,Mellow,Zesty,Lucky,Snuggly,Groovy,Marshy,Jumpy,Cloudy,Honey,Pocket,Mighty,Sleepy,Happy,Doodle'.split(',');
 export const NOUN = 'Noodle,Waffle,Pickle,Muffin,Otter,Dumpling,Biscuit,Mango,Penguin,Pancake,Turnip,Koala,Pudding,Comet,Badger,Pretzel,Walrus,Cupcake,Sprout,Yeti,Puffin,Nugget,Teapot,Lemur,Papaya,Bagel,Gecko,Crumpet,Quokka,Radish,Llama,Mochi,Platypus,Kiwi,Toaster,Acorn,Narwhal,Taco,Pebble,Moose'.split(',');
 export const EMOTES = ['Hello!', 'Nice moves!', 'So fun!', 'Wow!', "Let's go!", 'Great shot!', 'Thank you!', 'Again?'];
@@ -13,7 +14,7 @@ export const LOOK = {
   c1: COLORS, c2: COLORS,
   pattern: ['Mask', 'Plain', 'Split', 'Stripes', 'Eye patch', 'Freckles'],
   eyes: ['Classic', 'Unbothered', 'Fierce', 'Dots', 'Starry', 'One big one'],
-  hat: ['None', 'Beanie', 'Backwards cap', 'Bucket hat', 'Headphones', 'Crown', 'Bandana', 'Mohawk'],
+  hat: ['None', 'Beanie', 'Backwards cap', 'Bucket hat', 'Headphones', 'Crown', 'Bandana', 'Mohawk', 'Santa hat', 'Reindeer antlers', 'Snowman head'], // new ones go at the end: a saved look is a number
   face: ['None', 'Visor', 'Round shades', 'Plaster', 'Moustache'],
   top: ['Track jacket', 'Hoodie', 'Varsity jacket', 'Tee', 'Puffer', 'Dungarees'],
   c3: COLORS,
@@ -25,12 +26,17 @@ export const LOOK_LABEL = { species: 'Character', build: 'Build', c1: 'Skin', c2
 
 const int = (v, n) => (Number.isInteger(v) && v >= 0 && v < n ? v : 0);
 const rnd = (n) => Math.floor(Math.random() * n);
-export const cleanLook = (l) => Object.fromEntries(Object.keys(LOOK).map((k) => [k, int(l?.[k], LOOK[k].length)]));
+/** bare: this person chose "None" themselves, so their head stays bare at Christmas too (see worn() in src/avatar.js). */
+export const cleanLook = (l) => { const o = Object.fromEntries(Object.keys(LOOK).map((k) => [k, int(l?.[k], LOOK[k].length)])); if (l?.bare === true && !o.hat) o.bare = true; return o; };
 // Outfits that already work together, as [skin, accent, top, bottoms] colour indexes.
 const SETS = [[1, 10, 6, 13], [10, 0, 13, 0], [5, 10, 2, 7], [13, 2, 0, 10], [9, 10, 4, 7], [2, 13, 8, 13], [14, 15, 0, 7], [0, 10, 10, 13], [15, 13, 5, 1], [3, 10, 8, 7], [6, 15, 1, 10], [8, 10, 2, 13]];
+export const FESTIVE = LOOK.hat.indexOf('Santa hat'); // this hat and the ones after it are the Christmas hats
+/** Is it Christmas? The server goes by its own date. On the page src/avatar.js puts the page's switch in here. */
+export const season = { xmas: () => isXmas() };
 export function randomLook() {
   const l = Object.fromEntries(Object.keys(LOOK).map((k) => [k, rnd(LOOK[k].length)]));
   [l.c1, l.c2, l.c3, l.c4] = SETS[rnd(SETS.length)];
+  l.hat = season.xmas() && Math.random() < 0.5 ? FESTIVE + rnd(LOOK.hat.length - FESTIVE) : rnd(FESTIVE); // the rest of the year only people who pick a Christmas hat wear one
   if (Math.random() < 0.5) l.face = 0; if (Math.random() < 0.4) l.back = 0;
   return l;
 }

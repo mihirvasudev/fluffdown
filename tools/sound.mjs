@@ -5,6 +5,7 @@ import { promisify } from 'node:util';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 const RAW = 'sound-raw', OUT = 'public/audio', SR = 44100;
+// ONLY=tinsel,sleigh npm run sound makes and fits just those and leaves every other file and its place in the list alone, so it also works without the old raw takes.
 const cli = (a) => promisify(execFile)('elevenlabs', a, { maxBuffer: 1e8 });
 const ff = (a, input) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...a], { input, maxBuffer: 1e9 });
 
@@ -96,6 +97,9 @@ const SONGS = {
   court: { bpm: 122, loop: 32, key: 'G major', base: ['upbeat sporty breakbeat funk', 'surf guitar', 'hammond organ', 'driving bass', 'four on the floor kick', 'tambourine', 'handclaps', 'sunny competition'], parts: [part(8, '[Intro]', 'already grooving'), part(40, '[Groove]', 'steady loop', 'constant energy')] },
   fright: { bpm: 126, loop: 64, key: 'E minor', base: ['spooky haunted funfair', 'driving cartoon electro rock', 'creepy fairground organ', 'theremin', 'fuzz bass', 'four on the floor kick', 'big toms', 'mischievous not scary', 'high energy action'], parts: [part(8, '[Intro]', 'already driving'), part(40, '[Chase]', 'organ riff', 'constant energy'), part(32, '[Swarm]', 'theremin melody', 'extra percussion', 'constant energy')] },
   ring: { bpm: 100, loop: 32, key: 'D minor', base: ['heavyweight boxing entrance funk', 'huge brass stabs', 'swaggering hip hop drums', 'steady kick', 'stomps and claps', 'gritty bass', 'cartoon tough guy'], parts: [part(8, '[Intro]', 'already grooving'), part(40, '[Groove]', 'steady loop', 'constant energy')] },
+  // Only at Christmas (`xmas`). It loops after 56 seconds: the cheeky ending falls straight back into the tune, and the last part is only there so the join has something to blend with.
+  tinsel: { bpm: 120, loop: 112, xmas: true, key: 'F major', base: ['original cheerful cartoon winter tune', 'bouncy oom-pah tuba', 'sleigh bells shaking on every beat', 'toy piano melody', 'glockenspiel', 'pizzicato strings', 'soft kick on every beat', 'cosy snowy village square', 'cheeky and playful'], parts: [
+    part(8, '[Intro]', 'already bouncing', 'sleigh bells and tuba'), part(32, '[Tune]', 'catchy bouncy toy piano melody', 'tuba oom-pah'), part(32, '[Second tune]', 'clarinet and glockenspiel take the melody', 'pizzicato answers', 'a little fuller'), part(16, '[Break]', 'toy piano and sleigh bells only', 'sneaky tiptoe feel'), part(24, '[Tune again]', 'the first melody again with everybody', 'jolly brass', 'full energy'), part(8, '[Cheeky ending]', 'comic tuba tumble', 'wink of toy piano', 'still in tempo'), part(8, '[Tune]', 'the first bouncy toy piano melody starts again', 'tuba oom-pah')] },
 };
 // name: [what it is, seconds, loudness]. A letter at the end is another take of the same moment; the game shuffles them.
 // Hits happen sixty times a match, so nothing here may ring: people, claps, thumps and scratches, no bells or boings.
@@ -119,6 +123,10 @@ const FX = {
   fireball: ['flaming tennis ball struck, one hard thwack then a roaring fire whoosh', 1.1, 0.85], tidal: ['ocean wave crashing with a deep splash, sudden start', 1.5, 0.75], thunder: ['one enormous lightning crack with rolling boom, sudden start', 1.8, 0.85], slowmo: ['time slowing down, deep pitched-down cinematic whoosh', 1.2, 0.65], gasp: ['stadium crowd gasping together in shock, sudden start, no words', 1.2, 0.6], windy: ['fierce tornado gust sweeping past, short', 1.2, 0.65],
   kicka: ['anime martial arts kick landing, one heavy thud with a sharp crack' + DRY, 0.6, 0.8], kickb: ['martial arts roundhouse kick hit, one fast whoosh and meaty slap' + DRY, 0.6, 0.8], charge: ['anime energy charging up, rising electric hum with crackles', 2.2, 0.65], beam: ['enormous anime energy beam blast, explosive release and long roar', 2.4, 0.95], aura: ['anime aura bursting alive, one fiery explosive whoosh', 1.2, 0.8], clash: ['two huge energy blasts colliding, crackling shockwave', 1.5, 0.9], teleport: ['ninja vanishing, one very quick airy zip' + DRY, 0.5, 0.5], quake: ['body slammed into the ground, cracking stone, deep boom', 1.3, 0.9],
   bonka: ['big boxing glove punch landing, cartoon, one meaty smack' + DRY, 0.5, 0.75], bonkb: ['comic book punch impact, one deep thud with a smack' + DRY, 0.5, 0.75], mega: ['colossal cartoon punch, whoosh then gigantic impact and crowd OHHH', 1.6, 0.95], parry: ['boxing glove blocked by another glove, dull leather pat' + DRY, 0.5, 0.5], bell: ['boxing ring bell struck twice, ding ding', 1.2, 0.5],
+};
+// Christmas effects. They are listed with the songs, not with the effects: a song has a file of its own and is fetched only when the game asks for it, so nobody downloads these outside Christmas.
+const FESTIVE = {
+  snowthrow: ['light quick throw of a small snowball, one soft airy whoosh with a little cloth rustle' + DRY, 0.5, 0.45], snowsplat: ['soft snowball hitting a woolly coat, one powdery muffled splat, crumbly snow' + DRY, 0.5, 0.55], sleigh: ['small sleigh bells shaken once, bright sparkling jingle, magical, short', 1.2, 0.4],
 };
 // The announcer: a stock ElevenLabs voice, nobody's clone.
 const HOST = 'IKne3meq5aSn9XLyUdCD';
@@ -154,23 +162,24 @@ export function loopOf(x, bpm, beats, from = 8) { const L = Math.round(beats * 6
 
 async function main() {
   const redo = process.argv.slice(2); fs.mkdirSync(RAW, { recursive: true }); fs.mkdirSync(OUT, { recursive: true });
-  const failed = [], man = { songs: {}, fx: {} }, jobs = [], want = (name, args) => { if (!fs.existsSync(`${RAW}/${name}.mp3`) || redo.includes(name)) jobs.push([name, args]); }, get = (name) => fs.existsSync(`${RAW}/${name}.mp3`) ? `${RAW}/${name}.mp3` : null;
+  const only = process.env.ONLY?.split(','), mine = (l) => Object.entries(l).filter(([k]) => !only || only.includes(k)), failed = [], man = only ? JSON.parse(fs.readFileSync(`${OUT}/manifest.json`, 'utf8')) : { songs: {}, fx: {} }, jobs = [], want = (name, args) => { if (!fs.existsSync(`${RAW}/${name}.mp3`) || redo.includes(name)) jobs.push([name, args]); }, get = (name) => fs.existsSync(`${RAW}/${name}.mp3`) ? `${RAW}/${name}.mp3` : null;
   const make = async ([name, args]) => { const f = `${RAW}/${name}.mp3`, tmp = `${RAW}/${name}.part.mp3`; try { await cli([...args, '-o', tmp]); fs.renameSync(tmp, f); console.log(`made ${name}`); } catch (e) { fs.rmSync(tmp, { force: true }); failed.push(name); console.log(`failed ${name}\n  ${String(e.stderr || e.stdout || e.message).trim().slice(0, 400)}`); } };
   for (const [id, s] of Object.entries(SONGS)) want(id, ['music', 'compose', '--output-format', 'mp3_44100_128', '--json', JSON.stringify({ model_id: 'music_v2_5', music_prompt: null, composition_plan: { chunks: s.parts.map((p) => ({ text: p.text, duration_ms: Math.max(3000, Math.round(p.beats * 60000 / s.bpm)), positive_styles: ['instrumental', `exactly ${s.bpm} bpm`, 'steady metronomic tempo', s.key, ...s.base, ...p.styles], negative_styles: NO })) } })]);
-  for (const [id, [text, secs]] of Object.entries(FX)) want(id, ['text-to-sound-effects', 'convert', '--text', text, '--duration-seconds', String(secs), '--prompt-influence', '0.6', '--output-format', 'mp3_44100_128']);
+  for (const [id, [text, secs]] of Object.entries({ ...FX, ...FESTIVE })) want(id, ['text-to-sound-effects', 'convert', '--text', text, '--duration-seconds', String(secs), '--prompt-influence', '0.6', '--output-format', 'mp3_44100_128']);
   for (const [id, line] of Object.entries(LINES)) want(`v_${id}`, ['text-to-speech', 'convert', '--voice-id', HOST, '--model-id', 'eleven_v3', '--text', `[shouting] [excited] ${line}`, '--output-format', 'mp3_44100_128']);
-  const only = process.env.ONLY?.split(','); let queue = only ? jobs.filter((j) => only.includes(j[0])) : jobs;
+  let queue = only ? jobs.filter((j) => only.includes(j[0])) : jobs;
+  if (queue.length) await make(queue.shift()); // the first one goes alone: three at once would all try to renew an old login, and only one can
   await Promise.all([0, 1, 2].map(async () => { while (queue.length) await make(queue.shift()); }));
-  for (const [id, s] of Object.entries(SONGS)) {
+  for (const [id, s] of mine(SONGS)) {
     const f = get(id); if (!f) continue;
-    const { x, m, again } = fit(f, s.bpm), y = level(s.loop ? loopOf(x, s.bpm, s.loop) : x); save(y, `${OUT}/${id}.mp3`); man.songs[id] = { secs: y.length / 2 / SR, loop: !!s.loop };
+    const { x, m, again } = fit(f, s.bpm), y = level(s.loop ? loopOf(x, s.bpm, s.loop) : x); save(y, `${OUT}/${id}.mp3`); man.songs[id] = { secs: y.length / 2 / SR, loop: !!s.loop, ...(s.xmas && { xmas: true }) };
     console.log(`  ${id}: came back at ${m.bpm.toFixed(2)} bpm, wanted ${s.bpm}; beat strength ${again.sure.toFixed(1)}x, worst drift ${again.drift.toFixed(0)} ms${again.sure < 1.5 || again.drift > 45 ? `  <- shaky, try: npm run sound -- ${id}` : ''}`);
   }
-  for (const [id, [, , vol]] of [...Object.entries(FX), ...Object.keys(LINES).map((k) => [`v_${k}`, [0, 0, 0.8]])]) {
+  for (const [id, [, , vol]] of mine({ ...FX, ...FESTIVE, ...Object.fromEntries(Object.keys(LINES).map((k) => [`v_${k}`, [0, 0, 0.8]])) })) {
     const f = get(id); if (!f) continue;
-    let x = pcm(f), pk = 0; for (const v of x) pk = Math.max(pk, Math.abs(v)); let i = 0; while (i < x.length && Math.abs(x[i]) < pk * 0.06) i++; let e = x.length - 1; while (e > i && Math.abs(x[e]) < pk * 0.01) e--; x = gain(x.slice(Math.max(0, (i >> 1) - 60) * 2, Math.min(x.length, ((e >> 1) + 1200) * 2)), vol); save(x, `${OUT}/${id}.mp3`, '96k'); man.fx[id] = { secs: x.length / 2 / SR };
+    let x = pcm(f), pk = 0; for (const v of x) pk = Math.max(pk, Math.abs(v)); let i = 0; while (i < x.length && Math.abs(x[i]) < pk * 0.06) i++; let e = x.length - 1; while (e > i && Math.abs(x[e]) < pk * 0.01) e--; x = gain(x.slice(Math.max(0, (i >> 1) - 60) * 2, Math.min(x.length, ((e >> 1) + 1200) * 2)), vol); save(x, `${OUT}/${id}.mp3`, '96k'); const secs = x.length / 2 / SR; if (FESTIVE[id]) man.songs[id] = { secs, loop: false, xmas: true }; else man.fx[id] = { secs };
   }
-  for (const f of fs.readdirSync(OUT)) if (f.endsWith('.mp3') && !man.songs[f.slice(0, -4)] && !man.fx[f.slice(0, -4)]) fs.rmSync(`${OUT}/${f}`); // sounds the game no longer uses
-  fs.writeFileSync(`${OUT}/manifest.json`, JSON.stringify(man)); console.log(`\n${Object.keys(man.songs).length} of ${Object.keys(SONGS).length} songs and ${Object.keys(man.fx).length} of ${Object.keys(FX).length + Object.keys(LINES).length} effects are in the game.${failed.length ? ` Could not make: ${failed.join(', ')}.` : ''}`); if (failed.length) process.exitCode = 1;
+  if (!only) for (const f of fs.readdirSync(OUT)) if (f.endsWith('.mp3') && !man.songs[f.slice(0, -4)] && !man.fx[f.slice(0, -4)]) fs.rmSync(`${OUT}/${f}`); // sounds the game no longer uses
+  fs.writeFileSync(`${OUT}/manifest.json`, JSON.stringify(man)); console.log(`\n${Object.keys(man.songs).length} of ${Object.keys(SONGS).length + Object.keys(FESTIVE).length} songs and ${Object.keys(man.fx).length} of ${Object.keys(FX).length + Object.keys(LINES).length} effects are in the game.${failed.length ? ` Could not make: ${failed.join(', ')}.` : ''}`); if (failed.length) process.exitCode = 1;
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) main();

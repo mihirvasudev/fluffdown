@@ -14,7 +14,19 @@ export const PLACES = {
   fight: { at: [18, -2.6], r: 2.8, say: 'Super fight!' },
 };
 export const SAY = ['Hello!', 'Dance battle?', 'Tennis?', 'Follow me!', 'Yes!', 'No thanks', 'Love your outfit!', 'Nice moves!', 'Haha!', 'Wow!', 'Good game!', 'Thank you!', 'Sorry!', 'So fun!', 'Over here!', 'See you later!', 'Zombies?', 'Blaster duel?', 'Super fight?'];
-export const ACTS = ['Wave', 'Dance', 'Cheer', 'Flop'];
+export const ACTS = ['Wave', 'Dance', 'Cheer', 'Flop', 'Snowball!']; // new ones go at the end: the number is what travels
+/** Christmas: 1 December to 6 January by the calendar of whoever asks. */
+export const isXmas = (d = new Date()) => d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6);
+/** Snowballs: which action it is, and how far one flies at whoever is nearest. */
+export const SNOWBALL = 4, REACH = 9;
+/** Nobody is pelted without end: after a hit a person is left alone for a while, by whoever threw it for longer, and by everybody for longer each time (4, 10, then 20 seconds) until they throw one back. Robots love it. `spare` keeps the page a little stricter than the server. */
+export const canHit = (q, by, now, spare = 0) => now - (q.snowed ?? -1e9) > (q.bot ? 1200 : Math.max(q.by === by ? 10000 : 0, q.hits > 2 ? 20000 : q.hits > 1 ? 10000 : 4000)) + spare;
+/** Who gets it: the chosen person, or the nearest one who may be hit. Null means it comes down on the thrower's own head. */
+export function aimAt(p, folk, now, to, spare) {
+  let best = null, bd = to === undefined ? REACH : REACH * 2; for (const q of folk) { if (q === p || (to !== undefined && q.id !== to)) continue; const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd && canHit(q, p.id, now, spare)) { bd = d; best = q; } } return best;
+}
+/** Remember a hit. Throwing one yourself means you are playing along. */
+export function hit(p, q, now) { p.by = p.hits = 0; q.snowed = now; q.by = p.id; q.hits = (q.hits || 0) + 1; }
 export const placeAt = (x, z) => Object.keys(PLACES).find((k) => Math.hypot(x - PLACES[k].at[0], z - PLACES[k].at[1]) < PLACES[k].r);
 
 /** The nearest spot a person can really stand on. */
@@ -24,18 +36,22 @@ export function stand(x, z) {
   for (const [ox, oz, r] of SOLID) { const dx = x - ox, dz = z - oz, d = Math.hypot(dx, dz), R = r + BODY; if (d < R) { const u = d > 1e-4 ? 1 / d : 0; x = ox + (u ? dx * u : 0) * R; z = oz + (u ? dz * u : 1) * R; } }
   return [x, z];
 }
-/** Walk p towards p.tx, p.tz for dt seconds, sliding round anything solid. Returns true while moving. */
+/** Which way to walk from x, z: straight there, or past the side of whatever is in between, on the shorter side. */
+function heading(x, z, tx, tz) {
+  const d = Math.hypot(tx - x, tz - z); let gx = (tx - x) / d, gz = (tz - z) / d, far = d;
+  for (let i = 0; i < 2; i++) { // a second look, because the way past one thing can lead into the next
+    let hit = null, near = far; for (const s of SOLID) { const cx = s[0] - x, cz = s[1] - z, on = cx * gx + cz * gz, R = s[2] + BODY; if (on > 0 && on < near && Math.abs(cx * gz - cz * gx) < R - 0.01) { near = on; hit = s; } }
+    if (!hit) break; const cx = hit[0] - x, cz = hit[1] - z, n = Math.hypot(cx, cz), side = cx * (tz - hit[1]) - cz * (tx - hit[0]) >= 0 ? 1 : -1, a = Math.asin(Math.min(1, (hit[2] + BODY) / n)) * side, c = Math.cos(a), q = Math.sin(a);
+    gx = (cx * c - cz * q) / n; gz = (cx * q + cz * c) / n; far = n;
+  }
+  return [gx, gz];
+}
+/** Walk p towards p.tx, p.tz for dt seconds, round anything solid. Returns true while moving. */
 export function step(p, dt) {
   let left = Math.min(dt, 1) * SPEED;
   while (left > 0) {
-    let dx = p.tx - p.x, dz = p.tz - p.z; const d = Math.hypot(dx, dz); if (d < 0.02) { p.x = p.tx; p.z = p.tz; return false; }
-    const go = Math.min(left, d, 0.15); left -= Math.max(go, 1e-3); dx /= d; dz /= d;
-    for (const [ox, oz, r] of SOLID) {
-      const nx = p.x - ox, nz = p.z - oz, n = Math.hypot(nx, nz); if (n > r + BODY + 0.12 || n < 1e-4) continue;
-      const into = (dx * nx + dz * nz) / n; if (into >= 0) continue;
-      let sx = dx - nx / n * into, sz = dz - nz / n * into; const s = Math.hypot(sx, sz); if (s < 0.05) { sx = -nz / n; sz = nx / n; } else { sx /= s; sz /= s; } dx = sx; dz = sz;
-    }
-    const q = stand(p.x + dx * go, p.z + dz * go); p.x = q[0]; p.z = q[1];
+    const d = Math.hypot(p.tx - p.x, p.tz - p.z); if (d < 0.02) { p.x = p.tx; p.z = p.tz; return false; }
+    const go = Math.min(left, d, 0.15), [gx, gz] = heading(p.x, p.z, p.tx, p.tz); left -= Math.max(go, 1e-3); [p.x, p.z] = stand(p.x + gx * go, p.z + gz * go);
   }
   return true;
 }

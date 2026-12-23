@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { ink, outline, Limb, hull } from './ink.js';
 import { drawFace } from './face.js';
-import { COLORS } from '../shared/catalog.js';
+import { COLORS, FESTIVE, season } from '../shared/catalog.js';
+import { XMAS } from './xmas.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { restPose, sanitize, RIG, N } from '../shared/pose.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), lerp = (a, b, t) => a + (b - a) * t, cl = (v, a, b) => Math.max(a, Math.min(b, v)), ss = (a, b, v) => { const t = cl((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -13,11 +15,18 @@ const grp = (...c) => { const g = new THREE.Group(); g.add(...c); return g; };
 const ball = (r = 1, a = 24, b = 16) => new THREE.SphereGeometry(r, a, b), box = (x, y, z, r = 0.03) => new RoundedBoxGeometry(x, y, z, 4, r), tor = (r, t, a = 40, arc) => new THREE.TorusGeometry(r, t, 12, a, arc);
 const lathe = (pts, n = 36) => new THREE.LatheGeometry(new THREE.SplineCurve(pts.map((p) => new THREE.Vector2(...p))).getPoints(26), n);
 const shape = (pts, d = 0.03, bev = 0.012) => { const s = new THREE.Shape(); pts.forEach((p, i) => (p.length === 2 ? s[i ? 'lineTo' : 'moveTo'](...p) : s.quadraticCurveTo(...p))); return new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: bev > 0, bevelSize: bev, bevelThickness: bev, bevelSegments: 2, curveSegments: 14 }).translate(0, 0, -d / 2); };
-const INK = '#241c2b', PAPER = '#fff1d6';
+const INK = '#241c2b', PAPER = '#fff1d6', RED = '#f4402c', FUR = '#fffaf0', SNOW = '#f6fbff', GOLD = '#ffc91f', CARROT = '#ff8a1f';
+season.xmas = () => XMAS;
+/** What is on the head right now. At Christmas a bare head gets a Santa hat, for looking at only: the saved look, and everything worked out from it, stays as it was. `bare` says no thanks: whoever picks "None" gets it, and so do the wardrobe pictures. */
+export const worn = (look, xmas = XMAS) => (xmas && !look.hat && !look.bare ? FESTIVE : look.hat);
+/** Woolly: the same shape with lumps, so its ink line wobbles like fur. */
+const wool = (g, k = 0.02) => { const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), d = k * (Math.sin(Math.atan2(z, x) * 9) + Math.sin(x * 31 + 1) * Math.sin(y * 29 + 2)); p.setXYZ(i, x + n.getX(i) * d, y + n.getY(i) * d, z + n.getZ(i) * d); } return g; };
+/** Several bent sticks as one piece: [thickness, start, elbow, end]. */
+const twigs = (l) => mergeGeometries(l.map(([r, ...q]) => { const a = new Limb(null, (t) => r * (1 - 0.35 * t) * (t > 0.88 ? Math.sqrt(1 - ((t - 0.88) / 0.12) ** 2 * 0.9) : 1), { n: 12, m: 10 }); a.update(...q.map((v) => V(...v))); return a.geo; }));
 const hex = (i) => COLORS[i];
 
-function head(look, face) {
-  const sp = look.species, c1 = hex(look.c1), c2 = hex(look.c2), g = new THREE.Group(), springs = [], skin = flat(c1), acc = flat(c2);
+function head(look, face, hat) {
+  const sp = look.species, snow = hat === 10, c1 = snow ? SNOW : hex(look.c1), c2 = hex(look.c2), g = new THREE.Group(), springs = [], skin = flat(c1), acc = flat(c2), beak = snow ? flat(CARROT) : acc;
   const spring = (o, k) => { springs.push({ g: o, x: o.rotation.x, z: o.rotation.z, k, a: 0, v: 0, b: 0, w: 0 }); return o; };
   const front = ink('#ffffff', { key: 'face', uniforms: { uFace: { value: face } }, decl: 'uniform sampler2D uFace;', paint: 'if(vRest.z>-.02)base=texture2D(uFace,vRest.xy+.5).rgb;else base=texture2D(uFace,vec2(.03,.97)).rgb;' });
   let hg; if (sp === 6) { hg = box(0.92, 0.74, 0.6, 0.12); const fm = ink('#ffffff', { key: 'tv', uniforms: { uFace: { value: face }, uCase: { value: new THREE.Color(c1) } }, decl: 'uniform sampler2D uFace;uniform vec3 uCase;', paint: 'vec2 q=abs(vRest.xy/vec2(.37,.29));float sd=pow(q.x,5.)+pow(q.y,5.);if(vRest.z>.25&&sd<1.){base=texture2D(uFace,vRest.xy*vec2(1.12,1.12)+.5+vec2(0.,.02)).rgb;flatten_=1.;}else if(vRest.z>.25&&sd<1.25)base=uInk;else base=uCase;' }); g.add(mesh(hg, fm)); }
@@ -31,25 +40,40 @@ function head(look, face) {
     if (sp === 7) { const a = new Limb(acc, (t) => 0.075 * (1 - t) + 0.008), e = grp(a.mesh); a.update(V(), V(s * 0.2, 0.16, 0), V(s * 0.1, 0.42, 0)); e.position.set(s * 0.24, 0.27, 0); const er = mesh(new THREE.ConeGeometry(0.07, 0.3, 12).scale(1, 1, 0.5).translate(0, 0.1, 0), skin); er.rotation.z = -s * 1.35; er.position.set(s * 0.42, 0, 0); g.add(e, spring(er, 0.4)); }
     if (sp === 6) { const a = grp(mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.42).translate(0, 0.2, 0), INK), mesh(ball(0.055, 14, 10), acc, 0, 0.42)); a.position.set(s * 0.06, 0.36, 0); a.rotation.z = -s * 0.5; g.add(spring(a, 1)); }
   }
-  if (sp === 1) g.add(mesh(new THREE.ConeGeometry(0.15, 0.32, 24).rotateX(Math.PI / 2).scale(1, 0.72, 1), acc, 0, -0.13, 0.44), mesh(ball(0.05, 16, 12), INK, 0, -0.12, 0.6));
-  if (sp === 5) { g.add(mesh(new THREE.ConeGeometry(0.14, 0.44, 5).rotateX(Math.PI / 2).scale(1, 0.8, 1), acc, 0, -0.1, 0.5)); for (const k of [-1, 0, 1]) { const f = mesh(shape([[-0.06, 0], [-0.08, 0.2, 0.05 + k * 0.04, 0.4], [0.1, 0.16, 0.06, 0]]), skin, k * 0.09, 0.3, -0.02 - Math.abs(k) * 0.05); f.rotation.z = -k * 0.5; g.add(spring(f, 0.8)); } }
+  if (sp === 1) g.add(mesh(new THREE.ConeGeometry(0.15, 0.32, 24).rotateX(Math.PI / 2).scale(1, 0.72, 1), snow ? skin : acc, 0, -0.13, 0.44)); if (sp === 1 && hat < 9) g.add(mesh(ball(0.05, 16, 12), INK, 0, -0.12, 0.6));
+  if (sp === 5) { g.add(mesh(new THREE.ConeGeometry(0.14, 0.44, 5).rotateX(Math.PI / 2).scale(1, 0.8, 1), beak, 0, -0.1, 0.5)); for (const k of [-1, 0, 1]) { const f = mesh(shape([[-0.06, 0], [-0.08, 0.2, 0.05 + k * 0.04, 0.4], [0.1, 0.16, 0.06, 0]]), skin, k * 0.09, 0.3, -0.02 - Math.abs(k) * 0.05); f.rotation.z = -k * 0.5; g.add(spring(f, 0.8)); } }
   if (sp === 4) { const f = mesh(shape([[-0.2, 0], [-0.02, 0.18, 0.22, 0.42], [0.16, 0.14, 0.22, 0]], 0.05), skin, 0, 0.3, -0.06); f.rotation.y = Math.PI / 2; g.add(spring(f, 0.3)); }
   // ---- hats and specs ----
   const h = new THREE.Group(), hc = c2, y0 = sp === 6 ? 0.34 : 0.2; h.position.y = y0;
-  if (look.hat === 1) h.add(mesh(lathe([[0.42, 0], [0.415, 0.12], [0.3, 0.29], [0.001, 0.34]]), hc), mesh(tor(0.41, 0.055).rotateX(Math.PI / 2), hc === PAPER ? INK : PAPER));
-  if (look.hat === 2) { const c = grp(mesh(lathe([[0.425, 0], [0.42, 0.12], [0.28, 0.26], [0.001, 0.29]]), hc), mesh(ball(0.035, 10, 8), PAPER, 0, 0.29)); const b = mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.035, 32, 1, false, -1.35, 2.7), hc, 0, 0.02, -0.24, [1, 1, 1.15]); b.rotation.y = Math.PI; b.rotation.x = -0.15; h.add(c, b); }
-  if (look.hat === 3) h.position.y += 0.12, h.add(mesh(lathe([[0.62, -0.13], [0.6, -0.11], [0.41, 0.03], [0.36, 0.27], [0.001, 0.29]]), flat(hc, { side: 2, key: 'd' })), mesh(new THREE.CylinderGeometry(0.4, 0.415, 0.07, 36, 1, true), INK, 0, 0.06));
-  if (look.hat === 4) { h.position.y = 0; h.add(mesh(tor(0.49, 0.04, 40, Math.PI), INK, 0, 0.02)); for (const s of [-1, 1]) h.add(mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.12, 28).rotateZ(1.5708), hc, s * 0.49), mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 24).rotateZ(1.5708), PAPER, s * 0.565)); }
-  if (look.hat === 5) { const c = []; for (let i = 0; i <= 10; i++) c.push([(i - 5) * 0.075, i % 2 ? 0.12 : 0.28]); const m = mesh(shape([[-0.375, 0], ...c, [0.375, 0]], 0.06), '#ffc91f', 0, 0.17, 0.05); m.rotation.z = -0.22; h.add(m); }
-  if (look.hat === 6) { h.add(mesh(new THREE.CylinderGeometry(0.4, 0.435, 0.11, 40, 1, true), flat(hc, { side: 2, key: 'd' }), 0, 0.01)); for (const s of [0, 1]) { const t = mesh(shape([[0, 0.04], [0.14, 0.02, 0.32, -0.1 - s * 0.14], [0.2, -0.16, 0, -0.04]], 0.02), hc, 0.1, 0, -0.42); t.rotation.y = 2.2; h.add(spring(t, 1)); } }
-  if (look.hat === 7) for (let i = 0; i < 6; i++) { const a = -0.75 + i * 0.36, f = mesh(new THREE.ConeGeometry(0.075, 0.34, 4).translate(0, 0.14, 0), hc, 0, -y0 + Math.cos(a) * 0.36, -Math.sin(a) * 0.36); f.rotation.x = -a; h.add(spring(f, 0.35)); }
+  if (hat === 1) h.add(mesh(lathe([[0.42, 0], [0.415, 0.12], [0.3, 0.29], [0.001, 0.34]]), hc), mesh(tor(0.41, 0.055).rotateX(Math.PI / 2), hc === PAPER ? INK : PAPER));
+  if (hat === 2) { const c = grp(mesh(lathe([[0.425, 0], [0.42, 0.12], [0.28, 0.26], [0.001, 0.29]]), hc), mesh(ball(0.035, 10, 8), PAPER, 0, 0.29)); const b = mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.035, 32, 1, false, -1.35, 2.7), hc, 0, 0.02, -0.24, [1, 1, 1.15]); b.rotation.y = Math.PI; b.rotation.x = -0.15; h.add(c, b); }
+  if (hat === 3) h.position.y += 0.12, h.add(mesh(lathe([[0.62, -0.13], [0.6, -0.11], [0.41, 0.03], [0.36, 0.27], [0.001, 0.29]]), flat(hc, { side: 2, key: 'd' })), mesh(new THREE.CylinderGeometry(0.4, 0.415, 0.07, 36, 1, true), INK, 0, 0.06));
+  if (hat === 4) { h.position.y = 0; h.add(mesh(tor(0.49, 0.04, 40, Math.PI), INK, 0, 0.02)); for (const s of [-1, 1]) h.add(mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.12, 28).rotateZ(1.5708), hc, s * 0.49), mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 24).rotateZ(1.5708), PAPER, s * 0.565)); }
+  if (hat === 5) { const c = []; for (let i = 0; i <= 10; i++) c.push([(i - 5) * 0.075, i % 2 ? 0.12 : 0.28]); const m = mesh(shape([[-0.375, 0], ...c, [0.375, 0]], 0.06), '#ffc91f', 0, 0.17, 0.05); m.rotation.z = -0.22; h.add(m); }
+  if (hat === 6) { h.add(mesh(new THREE.CylinderGeometry(0.4, 0.435, 0.11, 40, 1, true), flat(hc, { side: 2, key: 'd' }), 0, 0.01)); for (const s of [0, 1]) { const t = mesh(shape([[0, 0.04], [0.14, 0.02, 0.32, -0.1 - s * 0.14], [0.2, -0.16, 0, -0.04]], 0.02), hc, 0.1, 0, -0.42); t.rotation.y = 2.2; h.add(spring(t, 1)); } }
+  if (hat === 7) for (let i = 0; i < 6; i++) { const a = -0.75 + i * 0.36, f = mesh(new THREE.ConeGeometry(0.075, 0.34, 4).translate(0, 0.14, 0), hc, 0, -y0 + Math.cos(a) * 0.36, -Math.sin(a) * 0.36); f.rotation.x = -a; h.add(spring(f, 0.35)); }
+  if (hat === 8) { // Santa hat: the long end flops over and drags its pompom about
+    const f = new Limb(flat(RED), (t) => 0.3 * (1 - t) ** 0.85 + 0.05), tip = V(0.45, 0.06, 0.05), flop = grp(f.mesh), pom = grp(mesh(wool(ball(0.115, 22, 16), 0.012), FUR, 0.05, -0.05, 0)); f.update(V(), V(0.14, 0.2, -0.02), tip); flop.position.set(0, 0.15, 0); h.position.y += 0.045; pom.position.copy(tip); flop.add(spring(pom, 1.5));
+    h.add(mesh(lathe([[0.43, 0], [0.42, 0.09], [0.35, 0.19], [0.2, 0.26], [0.001, 0.28]]), RED), mesh(wool(new THREE.TorusGeometry(0.425, 0.074, 14, 72).rotateX(Math.PI / 2)), FUR, 0, 0.01), spring(flop, 0.45)); h.rotation.z = 0.07; h.rotation.x = -0.05;
+  }
+  const nose = sp === 1 ? [0.6, -0.12] : sp === 5 ? [0.7, -0.1] : [sp === 6 ? 0.33 : 0.4, look.eyes === 5 ? -0.14 : -0.09];
+  if (hat === 9) { // antlers on a headband, a bell on each, and the nose that goes with them
+    h.position.y = 0; const x = sp === 2 ? 0.31 : sp === 6 ? 0.24 : 0.12, y = sp === 2 ? 0.24 : 0.35; if (sp !== 6) h.add(mesh(tor(0.445, 0.032, 40, Math.PI).scale(1, 0.9, 1.5), RED, 0, 0));
+    for (const s of [-1, 1]) { const a = grp(mesh(twigs([[0.058, [0, -0.04, 0], [s * 0.2, 0.13, 0], [s * 0.18, 0.41, 0]], [0.045, [s * 0.1, 0.1, 0], [s * 0.02, 0.14, 0.02], [s * 0.03, 0.27, 0.03]], [0.045, [s * 0.17, 0.18, 0], [s * 0.3, 0.2, 0], [s * 0.34, 0.33, 0]]]), '#c98b5a')), b = grp(mesh(ball(0.066, 18, 12), GOLD, 0, -0.085), mesh(tor(0.064, 0.012, 20).rotateX(Math.PI / 2), INK, 0, -0.09), mesh(ball(0.02, 8, 6), INK, 0, -0.15)); b.position.set(s * 0.335, 0.28, 0); a.add(spring(b, 2)); a.position.set(s * x, y, -0.03); a.rotation.z = -s * (sp === 2 ? 0.35 : 0.08); h.add(spring(a, 0.35)); }
+    g.add(mesh(ball(0.078, 20, 14), RED, 0, nose[1], nose[0]));
+  }
+  if (snow) { // the whole head has turned to snow: carrot, coal smile (face.js), a scarf and a top hat that will not sit still
+    if (sp !== 5) { const c = mesh(wool(new THREE.ConeGeometry(0.072, 0.44, 14, 5).translate(0, 0.18, 0), 0.004).rotateX(Math.PI / 2), CARROT, 0, nose[1], nose[0] - 0.02); c.rotation.set(-0.12, 0.42, 0); g.add(c); } const y = sp === 6 ? 0.03 : 0.15;
+    const t = grp(mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.045, 34), INK), mesh(new THREE.CylinderGeometry(0.24, 0.205, 0.28, 30), INK, 0, 0.15), mesh(new THREE.CylinderGeometry(0.218, 0.214, 0.085, 30), c2 === INK ? RED : c2, 0, 0.07), mesh(ball(0.035, 12, 8), GOLD, 0.02, 0.07, 0.21)); t.position.set(0.04, y, 0); t.rotation.z = -0.16; h.add(spring(t, 0.5));
+    if (look.back !== 1) { const e = grp(mesh(box(0.13, 0.3, 0.05, 0.02), c2, 0, -0.14)); e.position.set(0.13, -0.4, 0.2); e.rotation.z = 0.14; g.add(mesh(tor(0.19, 0.075, 30).rotateX(1.5), c2, 0, -0.38, 0), spring(e, 1.2)); }
+  }
   g.add(h); const z = sp === 6 ? 0.33 : 0.38, w = new THREE.Group(); w.position.set(0, 0.06, z);
   if (look.face === 1) w.add(mesh(shape([[-0.38, 0.08], [0, 0.13, 0.38, 0.08], [0.36, -0.06, 0.2, -0.08], [0, -0.05, -0.2, -0.08], [-0.36, -0.06, -0.38, 0.08]], 0.05), INK), mesh(shape([[-0.22, 0.05], [-0.1, 0.065], [-0.17, -0.03], [-0.26, -0.02]], 0.01, 0), PAPER, 0, 0, 0.05));
   if (look.face === 2) for (const s of [-1, 1]) w.add(mesh(new THREE.CylinderGeometry(0.125, 0.125, 0.04, 32).rotateX(1.5708), INK, s * 0.15, -0.01, 0.03), mesh(tor(0.125, 0.018, 30), '#ffc91f', s * 0.15, -0.01, 0.04));
   if (look.face === 2) w.add(mesh(new THREE.CapsuleGeometry(0.012, 0.06).rotateZ(1.5708), '#ffc91f', 0, 0.02, 0.05));
   if (look.face === 3) { const p = mesh(box(0.2, 0.08, 0.03, 0.014), '#f5c79a', 0.2, -0.16, -0.05); p.rotation.set(0, 0.5, 0.4); w.add(p); }
   if (look.face === 4) for (const s of [-1, 1]) w.add(mesh(shape([[0, 0.02], [0.1, 0.08, 0.24, 0.05], [0.16, -0.06, 0, -0.05]]), INK, 0, -0.17, 0.03, [s, 1, 1]));
-  g.add(w); return { g, springs };
+  g.add(w); return { g, springs, top: hat > 7 ? 0.66 : 0.5 };
 }
 
 function torso(look) {
@@ -83,7 +107,7 @@ export class Avatar {
     this.look = look; this.root.traverse((o) => { if (o.isMesh && !o.userData.hull) o.geometry.dispose(); }); this.root.clear(); this.key = ''; const c1 = hex(look.c1), c2 = hex(look.c2), c3 = hex(look.c3), c4 = hex(look.c4), t = look.top;
     this.bd = [[1, 1, 1], [1.22, 0.96, 1.02], [0.98, 0.8, 1.16]][look.build]; const wide = [1, 1.25, 1.04][look.build];
     const body = this.body = new THREE.Group(); this.root.add(body); this.torso = new THREE.Group(); body.add(this.torso); this.shell = torso(look); this.shell.scale.set(wide, 1, wide); this.torso.add(this.shell, mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.16, 16), c1, 0, NECK, 0));
-    this.head = new THREE.Group(); this.torso.add(this.head); const h = head(look, this.tex); h.g.position.y = 0.36; this.head.add(h.g); this.head.position.y = NECK; this.springs = h.springs;
+    this.head = new THREE.Group(); this.torso.add(this.head); const h = head(look, this.tex, worn(look)); this.top = h.top; h.g.position.y = 0.36; this.head.add(h.g); this.head.position.y = NECK; this.springs = h.springs;
     const sleeve = t === 3 || t === 5 ? 0.42 : 0.9, sc = t === 2 ? c2 === c3 ? PAPER : c2 : t === 5 ? PAPER : c3, puff = t === 4, armPaint = [`if(vRest.y>.9)base=uC2;if(abs(vRest.x)<.2)base=uC2;`, 'if(vRest.y>.88)base*=.72;', 'if(vRest.y>.88&&mod(floor(vRest.y*50.),2.)<1.)base=uC2;', 'if(vRest.y>.9)base=uC2;', '', ''][t];
     const sm = ink(sc, { key: 'slv' + t, rest: true, uniforms: { uC2: { value: new THREE.Color(t === 2 ? c3 : c2) } }, decl: 'uniform vec3 uC2;', paint: armPaint }), skin = ink(c1, { rest: true, key: 'sk' });
     this.arms = [1, -1].map((s, k) => {
@@ -152,7 +176,7 @@ export class Avatar {
     if (this.tum) { const u = this.tum, T = (u.t += dt), i = Math.min(1, T / 0.16), o = Math.max(0, T - u.secs + 0.28) / 0.28, a = o >= 1 ? 0 : (i * i + Math.sin(Math.min(1, Math.max(0, T - 0.16) / 0.2) * 3.14) * -0.14) * (1 - o * o); this.body.rotation.set(u.flat ? -1.42 * a : 0, 0, u.flat ? 0 : u.s * 1.05 * a); this.body.position.y = (u.flat ? 0.2 : 0.06) * a; if (o >= 1) { this.tum = null; this.land = 1; } }
     this.root.rotation.y = lerp(this.root.rotation.y, this.yaw, k(9)); this.root.updateMatrixWorld(true); this.arms.forEach((a, i) => a.hand.localToWorld(this.handW[i].set(0, 0.08, 0)));
   }
-  headWorld(out = V()) { return this.head.localToWorld(out.set(0, 0.5, 0)); }
+  headWorld(out = V()) { return this.head.localToWorld(out.set(0, this.top, 0)); }
   dispose() { this.root.traverse((o) => { if (o.isMesh && !o.userData.hull) o.geometry.dispose(); }); this.tex.dispose(); }
 }
 export { mesh, grp, ball, box, tor, shape, lathe, flat, hull, PAPER, INK };

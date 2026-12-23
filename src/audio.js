@@ -21,8 +21,12 @@ const LAYERS = { // which instruments play in each part of a song
   intro: 'hat chord', groove: 'kick clap hat bass chord lead', build: 'roll clap chord arp rise', drop: 'kick clap hat bass chord hook arp', solo0: 'kick clap hat bass wah', solo1: 'kick clap hat bass wah chord', final: 'kick clap hat bass chord hook arp', end: 'chord',
   lounge: 'softkick hat bass chord', court: 'kick clap hat bass chord',
 };
+TRACKS.tinsel = { ...TRACKS.peach, bpm: 120, swing: 0.18 }; // only while its recording is missing
 import { sectionAt } from '../shared/songs.js';
+import { XMAS } from './xmas.js';
 
+/** The Christmas sounds in the list, effects before the tune. They sit with the songs because a song has its own file and comes only when asked for: outside Christmas nobody downloads them. */
+export const festive = (man) => Object.keys(man?.songs || {}).filter((k) => man.songs[k].xmas).sort((a, b) => man.songs[a].loop - man.songs[b].loop);
 /** What each piece of music says about the game being played. Any song at all means dancing. */
 const GAME_OF = { lounge: 'menu', court: 'tennis', fright: 'arena', ring: 'fight' };
 /**
@@ -58,11 +62,19 @@ export class Audio {
   async get(url, low) { for (let i = 0; ; i++) { try { const r = await fetch(url, { priority: low ? 'low' : 'high' }); if (!r.ok) throw new Error(r.status); return await r.arrayBuffer(); } catch (e) { if (i > 1) throw e; await new Promise((ok) => setTimeout(ok, 400 * 3 ** i)); } } }
   /** One short sound, cut out of its pack (or, while developing, from its own file). */
   async raw(k) { const x = this.man.fx[k]; return this.man.packs?.[x.pack] ? (await this.pack(x.pack)).slice(x.at, x.at + x.len) : this.get(`/audio/${k}.mp3`, true); }
+  /** Christmas: once the town is up and its own sounds are in, the bells and snowballs come over one by one, then the tune. It takes over from the usual one by itself. */
+  async xmas() {
+    if (!XMAS || this.elf || !this.on || navigator.connection?.saveData) return; this.elf = true; let bad = false; const town = () => this.playing?.mode === 'lounge';
+    for (const k of festive(this.man)) { if (!town()) break; const s = this.man.songs[k]; if (s.loop) { await this.load(k); if (this.songs[k]?.buf) this.lounge(); else bad = true; } else if (!this.shots[k]) try { this.shots[k] = await this.clip(await this.get(s.file || `/audio/${k}.mp3`, true), s.secs); } catch { bad = true; } }
+    if (bad && (this.elves = (this.elves || 0) + 1) < 4) setTimeout(() => { this.elf = false; this.xmas(); }, 4000); else this.elf = bad; // four tries, then the usual tune will do
+  }
+  /** The usual town tune is playing and the Christmas one is ready: swap them. */
+  lounge() { const p = this.playing; if (p?.mode === 'lounge' && p.id === 'lounge' && this.songs.tinsel?.buf) this.play('lounge', performance.now() + 180, 'lounge'); }
   /** Fill the shelf a few at a time, most needed first. In the middle of a match nothing is fetched that the match does not use, so the line stays clear for the rival's moves. */
   more() {
     const m = this.man; if (!m) return; const calm = !this.playing || this.playing.mode === 'lounge', all = this.on && calm && !navigator.connection?.saveData, o = { game: this.on ? this.want : 'menu', missed: this.missed }; let k;
     while (this.busy < 6 && (k = nextSound(m, this.have, { ...o, all }))) { const id = k; this.have.add(id); this.missed = o.missed = this.missed.filter((v) => v !== id); this.busy++; this.raw(id).then((b) => this.clip(b, m.fx[id].secs)).then((b) => { if (this.have.has(id)) this.shots[id] = b; }, () => { if ((this.tries[id] = (this.tries[id] || 0) + 1) < 3) this.have.delete(id); }).finally(() => { this.busy--; nextSound(m, this.have, { ...o, all: false }) ? this.more() : soon(() => this.more()); }); }
-    if (all && !k && !this.busy && m.packs) { const p = Object.keys(m.packs).find((x) => !this.packs.has(x)); if (p) { this.busy++; this.pack(p).catch(() => {}).finally(() => { this.busy--; setTimeout(() => this.more(), 300); }); } } // everything is quiet: bring the other games' packs over too, still wrapped
+    if (all && !k && !this.busy) this.xmas(); if (all && !k && !this.busy && m.packs) { const p = Object.keys(m.packs).find((x) => !this.packs.has(x)); if (p) { this.busy++; this.pack(p).catch(() => {}).finally(() => { this.busy--; setTimeout(() => this.more(), 300); }); } } // everything is quiet: bring the other games' packs over too, still wrapped
   }
   pack(x) { if (!this.packs.has(x)) { const p = this.get(this.man.packs[x], true); this.packs.set(x, p); p.catch(() => setTimeout(() => this.packs.delete(x), 5000)); } return this.packs.get(x); }
   /** Tell the shelf which game is coming (dance, tennis, arena or fight): its sounds jump the queue, and the last game's are put away to save memory. */
@@ -73,14 +85,14 @@ export class Audio {
   async clip(bytes, secs) { const b = await this.decode(bytes); b.lead = b.duration - secs > 0.012 ? 1105 / 44100 : 0; b.secs = secs; return b; }
   /** Fetch a song early. Decoded songs are big, so phones keep only the last two. */
   async load(id) {
-    if (id !== 'lounge') this.need(GAME_OF[id] || 'dance'); const m = await this.library(), s = m?.songs[id]; if (!s) return null;
+    if (id !== 'lounge' && id !== 'tinsel') this.need(GAME_OF[id] || 'dance'); const m = await this.library(), s = m?.songs[id]; if (!s) return null;
     if (!this.songs[id]) { const old = Object.keys(this.songs).filter((k) => k !== this.playing?.id && k !== 'lounge'); if (old.length > 1) delete this.songs[old[0]]; const p = this.songs[id] = this.get(s.file || `/audio/${id}.mp3`, !this.on || id === 'lounge').then((b) => this.clip(b, s.secs)).then((b) => { b.loops = s.loop; p.buf = b; return b; }).catch(() => { delete this.songs[id]; }); } return this.songs[id];
   }
   setVolume(v) { this.vol = v; if (this.on) this.out.gain.value = 0.8 * v; }
   /** startPerf: performance.now() time of beat 0 */
-  play(id, startPerf = performance.now() + 100, mode) { if (!this.on) return; this.stop(); const T = TRACKS[id], c = this.c; this.playing = { T, id, t0: c.currentTime + (startPerf - performance.now()) / 1000, step: 0, mode }; const p = this.playing, buf = this.songs?.[id]?.buf; if (buf) this.attach(p, buf); else this.load(id).then((b) => { if (b && this.playing === p) this.attach(p, b); }); this.dly.delayTime.value = 60 / T.bpm * 0.75; this.duck.gain.cancelScheduledValues(0); this.duck.gain.value = 1; this.more(); }
+  play(id, startPerf = performance.now() + 100, mode) { if (!this.on) return; if (id === 'lounge' && XMAS && this.songs.tinsel?.buf) id = 'tinsel'; this.stop(); const T = TRACKS[id], c = this.c; this.playing = { T, id, t0: c.currentTime + (startPerf - performance.now()) / 1000, step: 0, mode }; const p = this.playing, buf = this.songs?.[id]?.buf; if (buf) this.attach(p, buf); else this.load(id).then((b) => { if (b && this.playing === p) this.attach(p, b); }); this.dly.delayTime.value = 60 / T.bpm * 0.75; this.duck.gain.cancelScheduledValues(0); this.duck.gain.value = 1; this.more(); }
   /** Start a recording exactly where the beat clock says it should be. If it arrives late the built-in band has already started, and hands over on the next bar line so nobody hears a join. */
-  attach(p, buf) { const c = this.c, s = p.src = c.createBufferSource(), g = p.g = c.createGain(), bar = 240 / p.T.bpm, now = c.currentTime + 0.03, late = now > p.t0 && p.step > 0, at = late ? p.t0 + Math.ceil((now - p.t0) / bar) * bar : Math.max(now, p.t0), into = at - p.t0; p.at = late ? at : -1; if (!buf.loops && into >= buf.secs) return void (p.src = null); s.buffer = buf; if (buf.loops) { s.loop = true; s.loopStart = buf.lead; s.loopEnd = buf.lead + buf.secs; } g.gain.value = p.mode === 'lounge' ? 0.7 : 1; s.connect(g).connect(this.music); s.start(at, buf.lead + (buf.loops ? into % buf.secs : into)); }
+  attach(p, buf) { const c = this.c, s = p.src = c.createBufferSource(), g = p.g = c.createGain(), bar = 240 / p.T.bpm, now = c.currentTime + 0.03, late = now > p.t0 && p.step > 0, at = late ? p.t0 + Math.ceil((now - p.t0) / bar) * bar : Math.max(now, p.t0), into = at - p.t0; p.at = late ? at : -1; if (!buf.loops && into >= buf.secs) return void (p.src = null); s.buffer = buf; if (buf.loops) { s.loop = true; s.loopStart = buf.lead; s.loopEnd = buf.lead + buf.secs; } g.gain.value = p.id === 'tinsel' ? 0.56 : p.mode === 'lounge' ? 0.7 : 1; /* bells carry further, so a little softer */ s.connect(g).connect(this.music); s.start(at, buf.lead + (buf.loops ? into % buf.secs : into)); }
   /** A taste of a song: straight to the good bit. */
   async preview(id) { if (!this.on) return; const n = this.tasting = {}; const b = await this.load(id); if (!b || this.tasting !== n) return; const T = TRACKS[id], from = 60 / T.bpm * 64000; this.play(id, performance.now() + 60 - from, 'preview'); const p = this.playing; setTimeout(() => { if (this.playing === p) this.play('lounge', undefined, 'lounge'); }, 9000); }
   /** The music itself flinches when you mess up. */
@@ -128,8 +140,8 @@ export class Audio {
   // ---- one-shots ----
   fx(n, x = 0) {
     if (!this.on) return; const file = { grade: `grade${x}`, count: x ? 'count' : 'go', hit: x > 0.8 ? 'smash' : 'hit', pop: 'tap', back: 'shut', emote: 'chat' }[n] || n, shot = this.take(file);
-    if (shot) return void this.shoot(shot, n === 'cheer' ? 0.35 + x * 0.65 : 1, /^(tap|shut|chat|whoosh|hit|bounce|grade[012])/.test(file) ? 0.93 + Math.random() * 0.14 : 1);
-    n = { aww: 'back', lose: 'back', roll: 'count', point: 'win', lead: 'pop' }[n] || n; // built-in stand-ins
+    if (shot) return void this.shoot(shot, n === 'cheer' ? 0.35 + x * 0.65 : 1, /^(tap|shut|chat|whoosh|hit|bounce|snow|grade[012])/.test(file) ? 0.93 + Math.random() * 0.14 : 1);
+    n = { aww: 'back', lose: 'back', roll: 'count', point: 'win', lead: 'pop', snowthrow: 'whoosh', snowsplat: 'bounce' }[n] || n; // built-in stand-ins
     const t = this.c.currentTime, S = this.sfx, tone = (f, d, v, type = 'triangle', at = 0) => this.osc(type, f, t + at, d, S, v), k = hz((this.playing?.T.root ?? 60) + 12);
     if (n === 'pop') { const o = tone(420, 0.09, 0.22, 'sine'); o.frequency.exponentialRampToValueAtTime(980, t + 0.07); }
     if (n === 'back') { const o = tone(700, 0.1, 0.18, 'sine'); o.frequency.exponentialRampToValueAtTime(330, t + 0.08); }
@@ -141,6 +153,7 @@ export class Audio {
     if (n === 'bounce') { const o = tone(240, 0.09, 0.28, 'sine'); o.frequency.exponentialRampToValueAtTime(120, t + 0.07); }
     if (n === 'cheer') { const v = 0.12 + x * 0.16; for (const F of [900, 1500, 2300]) { const { b, g } = this.nz(t, 1.6 + x, v, 'bandpass', F, 1.6, S); g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(v, t + 0.25); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6 + x); b.frequency.linearRampToValueAtTime(F * 1.15, t + 0.4); } }
     if (n === 'win') [0, 4, 7, 12, 7, 12, 16, 19].forEach((s, i) => tone(k * 2 ** (s / 12), 0.4, 0.16, 'square', i * 0.1));
+    if (n === 'sleigh') for (let i = 0; i < 9; i++) tone(3100 + (i * 7 % 5) * 420, 0.22, 0.05, 'sine', (i >> 1) * 0.09 + (i % 2) * 0.03);
     if (n === 'emote') [1, 1.5].forEach((r, i) => tone(k * r, 0.12, 0.14, 'sine', i * 0.07));
   }
   levels() { if (this.on) { this.an.getByteFrequencyData(this.fft); for (let i = 0; i < 16; i++) { const v = this.fft[2 + Math.floor(i * i * 0.36)] / 255; this.bands[i] = v; } } return this.bands; }
