@@ -1,0 +1,8 @@
+node_modules
+dist
+data
+sound-raw
+.azure-pack
+.claude
+.env*
+.DS_Store
