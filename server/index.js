@@ -13,7 +13,9 @@ import { Square, ROOM } from '../shared/square.js';
 import { Board } from './board.js';
 import { Store } from './store.js';
 import { files } from './files.js';
-import { randomProfile, cleanProfile, EMOTES, REPORTS, NOUN } from '../shared/catalog.js';
+import { Rooms } from './rooms.js';
+import { Friends } from './friends.js';
+import { randomProfile, cleanProfile, EMOTES, REPORTS} from '../shared/catalog.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = +process.env.PORT || 5190, dev = process.argv.includes('--dev');
@@ -23,15 +25,15 @@ const HOST = process.env.PUBLIC_HOST || '', PROXY = !!(process.env.WEBSITE_SITE_
 const MAX_ALL = +process.env.MAX_PEOPLE || 3000, MAX_NET = +process.env.MAX_PER_NET || 80, NEW_NET = +process.env.MAX_NEW_PER_NET || 240; // open at once; open at once from one connection; new per minute from one connection
 
 // ---------- moderation memory: hashed anonymous ids only ----------
-const store = new Store(DATA), board = new Board(store.d.board); store.onload = (d) => { board.d = d.board; }; board.change = (fn) => store.change((d) => fn(d.board));
+const store = new Store(DATA), board = new Board(store.d.board); store.onload = (d) => { board.d = d.board; friends.index(); }; board.change = (fn) => store.change((d) => fn(d.board));
 const blocked = (a, b) => store.d.blocks[a.id]?.includes(b.id) || store.d.blocks[b.id]?.includes(a.id);
-const block = (a, id) => store.change((d) => { const l = (d.blocks[a.id] ||= []); if (!l.includes(id)) l.push(id); if (l.length > 500) l.shift(); });
+const block = (a, id) => { friends.part(a.id, id); store.change((d) => { const l = (d.blocks[a.id] ||= []); if (!l.includes(id)) l.push(id); if (l.length > 500) l.shift(); }); };
 const DAY = 864e5;
 const reporters = (id) => new Set((store.d.reports[id] || []).filter((r) => Date.now() - r.at < 7 * DAY).map((r) => r.net || r.by)).size; // several reports from one connection count once, so nobody can gang up alone
 const timedOut = (id) => reporters(id) >= 5; // five different people in a week = friends-only for now
 
 // ---------- lobby ----------
-const queues = { dance: [], tennis: [] }, rooms = new Map(), clients = new Set();
+const queues = { dance: [], tennis: [] }, clients = new Set();
 const tell = (c, m) => { if (c?.ws.readyState !== 1) return; if (c.ws.bufferedAmount > 5e5) return c.ws.terminate(); c.ws.send(JSON.stringify(m)); }; // never pile up news for someone who has stopped listening
 const isGame = (g) => typeof g === 'string' && Object.hasOwn(queues, g), okSong = (i) => (Number.isInteger(i) && SONGS[i] ? i : 0), has = (list, i) => Number.isInteger(i) && i >= 0 && i < list.length;
 const unqueue = (c) => { for (const g in queues) queues[g] = queues[g].filter((x) => x !== c); };
@@ -42,18 +44,21 @@ function award(m, ps, bot) {
   ps.forEach((p, i) => { if (!p || m.p[i].best < (m.game === 'dance' ? 3 : 1)) return; const pts = timedOut(p.id) ? 0 : board.add(p.id, p.flag, s[i] === s[1 - i] ? 'tie' : s[i] > s[1 - i] ? 'win' : 'lose', bot, Date.now(), p.net); tell(p, { t: 'ranks', pts, bot, country: p.flag, place: board.place(p.flag) }); });
 }
 function robotMatch(c, game, song, rival = randomProfile()) {
-  leave(c); exitTown(c); let r; const m = new Match({ game, song, send: (i, msg) => (i ? r?.hear(msg) : tell(c, msg)), onEnd: () => award(m, [c], true) });
+  leave(c); exitTown(c); rooms.quit(c); let r; const m = new Match({ game, song, send: (i, msg) => (i ? r?.hear(msg) : tell(c, msg)), onEnd: () => award(m, [c], true) });
   c.match = m; c.seat = 0; c.rival = null; c.lastRival = null; c.flag = c.profile.country; r = c.robot = new Robot(m); tell(c, { t: 'match', game, song, you: 0, rival: { ...rival, bot: true } });
 }
-function pair(a, b, game, song, wait) {
-  unqueue(a); unqueue(b); exitTown(a); exitTown(b);
+function pair(a, b, game, song, wait, room) {
+  if (!room) { rooms.quit(a); rooms.quit(b); } unqueue(a); unqueue(b); exitTown(a); exitTown(b);
   const ps = [a, b];
-  const m = new Match({ game, wait, song: song ?? randomInt(SONGS.length), send: (i, msg) => tell(ps[i], msg), onEnd: () => ps.forEach((p) => { p.lastRival = ps[1 - p.seat]?.id; }) || award(m, ps, false) });
+  const m = new Match({ game, wait, song: song ?? randomInt(SONGS.length), send: (i, msg) => tell(ps[i], msg), onEnd: () => {
+    ps.forEach((p, i) => { p.lastRival = ps[1 - i]?.id; if (room) p.match = p.rival = null; }); award(m, ps, false); // friends simply go back to their room
+    if (room) { const [x, y] = m.p.map((p) => p.score); if (x !== y) rooms.won(room, ps[x > y ? 0 : 1]); }
+  } });
   ps.forEach((p, i) => { p.match = m; p.seat = i; p.rival = ps[1 - i]; p.lastRival = ps[1 - i].id; p.again = false; p.flag = p.profile.country; });
-  ps.forEach((p, i) => tell(p, { t: 'match', game, song: m.song, you: i, rival: ps[1 - i].profile }));
+  ps.forEach((p, i) => tell(p, { t: 'match', game, song: m.song, you: i, rival: ps[1 - i].profile, friend: friends.are(p.id, ps[1 - i].id) }));
 }
 function enqueue(c, game) {
-  leave(c);
+  leave(c); rooms.quit(c);
   if (timedOut(c.id)) return tell(c, { t: 'notice', code: 'timeout' });
   const other = queues[game].find((o) => o !== c && o.id !== c.id && !blocked(o, c));
   if (other) return pair(other, c, game);
@@ -61,50 +66,55 @@ function enqueue(c, game) {
 }
 function leave(c) {
   unqueue(c);
-  if (c.room) { const r = rooms.get(c.room); if (r?.host === c && !r.guest) rooms.delete(c.room); c.room = null; }
   c.robot?.stop(); c.robot = null;
   if (c.match) {
     const r = c.rival; c.match.stop(); c.match = null; c.rival = null;
     if (r) { r.match = null; r.rival = null; tell(r, { t: 'left' }); }
+    if (c.room) rooms.show(c.room);
   }
 }
 // ---------- town squares ----------
 let squares = [];
 function exitTown(c) { if (!c.square) return; c.spot = [c.me.x, c.me.z]; c.square.leave(c.me); c.square = c.me = c.ask = null; squares = squares.filter((s) => s.people.length); }
+/** A square holds sixteen people and six robots, then the next one opens. You land with your friends if they are out, else wherever it is busiest. */
 function enterTown(c, away) {
   exitTown(c); const solo = timedOut(c.id), ok = (s) => !solo && !s.solo && s !== away && s.people.length < ROOM - 6 && !s.people.some((p) => p.c.id === c.id || blocked(p.c, c));
-  let s = squares.filter(ok).sort((a, b) => b.people.length - a.people.length)[0]; if (!s) { s = new Square({ solo }); squares.push(s); } // reported players get a town of robots
+  const pals = (s) => s.people.filter((p) => p.c && friends.are(c.id, p.c.id)).length; let s = squares.filter(ok).sort((a, b) => pals(b) - pals(a) || b.people.length - a.people.length)[0]; if (!s) { s = new Square({ solo }); squares.push(s); } // reported players get a town of robots
   c.square = s; c.me = s.join(c.profile, (m) => tell(c, m), c.spot); c.me.c = c;
 }
 const neighbour = (c, id) => (c.square && Number.isInteger(id) ? c.square.who.get(id) : null);
-/** Who a block or report is about: a person in the same square, or the match rival. */
-const target = (c, m) => (m.id === undefined ? c.rival?.id || c.lastRival : neighbour(c, m.id)?.c?.id);
-const newCode = () => { let k; do k = `${NOUN[randomInt(NOUN.length)]}-${NOUN[randomInt(NOUN.length)]}-${randomInt(10, 100)}`.toUpperCase(); while (rooms.has(k)); return k; };
+/** Who a block or report is about: a person in the same square, the match rival, or the friend in the room. */
+const target = (c, m) => (m.id === undefined ? c.rival?.id || rooms.other(c)?.id || c.lastRival : neighbour(c, m.id)?.c?.id);
+const rooms = new Rooms({ tell, blocked, begin: (a, b, r) => pair(a, b, r.game, r.song, 25000, r), free: (c) => { leave(c); exitTown(c); }, friend: (a, b) => friends.are(a, b) });
+const people = new Map(); // who is connected right now
+const friends = new Friends({ store, tell, blocked, find: (id) => people.get(id), invite: (c, game) => { if (!c.room) { leave(c); rooms.create(c, isGame(game) ? game : 'dance', 0); } return c.room?.code; } });
+const slow = (c) => { if ((c.joins = (c.joins || 0) + 1) <= 20 && ++c.n.joins <= 60) return false; tell(c, { t: 'notice', code: 'slow' }); return true; }; // no guessing codes
 
 const on = {
   hello(c, m) {
     if (typeof m.token !== 'string' || !/^[\w-]{16,64}$/.test(m.token)) return;
     const id = createHash('sha256').update(m.token).digest('hex').slice(0, 24); if (c.id && c.id !== id) return; // nobody changes who they are half way, for instance to dodge a report
     c.id = id;
-    c.profile = cleanProfile(m.profile);
-    tell(c, { t: 'hello', v: send.version });
+    c.profile = cleanProfile(m.profile); people.set(c.id, c); rooms.profile(c); friends.seen(c);
+    tell(c, { t: 'hello', v: send.version }); if (store.d.people?.[c.id]?.q.length) friends.push(c, true);
   },
   ping(c, m) { tell(c, { t: 'pong', c: m.c, s: Date.now() }); },
   queue(c, m) { if (isGame(m.game)) enqueue(c, m.game); },
-  create(c, m) {
-    if (!isGame(m.game)) return; leave(c);
-    const code = newCode(); rooms.set(code, { host: c, game: m.game, song: okSong(m.song), at: Date.now() });
-    c.room = code; tell(c, { t: 'room', code });
-  },
-  join(c, m) {
-    if ((c.joins = (c.joins || 0) + 1) > 20 || ++c.n.joins > 60) return tell(c, { t: 'notice', code: 'slow' }); // no guessing codes
-    const r = rooms.get(String(m.code || '').toUpperCase().trim());
-    if (!r || r.host === c || r.host.id === c.id || blocked(r.host, c)) return tell(c, { t: 'notice', code: 'noroom' });
-    leave(c); rooms.delete(r.host.room); r.host.room = null; pair(r.host, c, r.game, r.song, 120000); // friends may still be propping up a phone
-  },
+  create(c, m) { if (isGame(m.game) && !slow(c)) rooms.create(c, m.game, okSong(m.song)); },
+  join(c, m) { if (!slow(c)) rooms.join(c, m.code, m.make === true, isGame(m.game) ? m.game : 'dance', okSong(m.song)); },
+  set(c, m) { rooms.set(c, isGame(m.game) ? m.game : undefined, Number.isInteger(m.song) ? okSong(m.song) : undefined); },
+  rdy(c, m) { rooms.ready(c, m.s); },
+  quit(c) { leave(c); rooms.quit(c); },
+  // friends: ask by code, by tapping someone in town, or whoever you just played with
+  friends(c, m) { c.book = m.open !== false; if (c.book) friends.push(c, true); },
+  befriend(c, m) { if (timedOut(c.id)) return tell(c, { t: 'friended', state: 'full' }); if (slow(c)) return; if (m.code !== undefined) friends.byCode(c, m.code); else friends.ask(c, target(c, m)); },
+  accept(c, m) { friends.accept(c, m.code, m.yes === true); },
+  unfriend(c, m) { friends.remove(c, m.code); },
+  call(c, m) { friends.call(c, m.code, m.game); },
+  nope(c, m) { friends.nope(c, m.code); },
   robot(c, m) { if (isGame(m.game)) robotMatch(c, m.game, okSong(m.song)); },
   leave,
-  town(c) { leave(c); enterTown(c); },
+  town(c) { leave(c); rooms.quit(c); enterTown(c); },
   untown: exitTown,
   walk(c, m) { if (c.square) c.square.walk(c.me, m.x, m.z); },
   say(c, m) { if (c.square) c.square.say(c.me, m.i); },
@@ -130,18 +140,18 @@ const on = {
   },
   ev(c, m) { c.match?.event(c.seat, m.e); },
   emote(c, m) {
-    const now = Date.now(); if (!c.rival || !has(EMOTES, m.i) || now - (c.lastEmote || 0) < 2000) return;
-    c.lastEmote = now; tell(c.rival, { t: 'emote', i: m.i });
+    const now = Date.now(); const to = c.rival || rooms.other(c)?.c; if (!to || !has(EMOTES, m.i) || now - (c.lastEmote || 0) < 2000) return;
+    c.lastEmote = now; tell(to, { t: 'emote', i: m.i });
   },
   again(c) {
-    if (!c.match?.over || !c.rival) return; c.again = true;
+    if (!c.match?.over || !c.rival || c.room) return; c.again = true;
     if (c.rival.again) { const { game, song } = c.match; pair(c.rival, c, game, game === 'dance' ? (song + 1) % SONGS.length : 0); } else tell(c.rival, { t: 'again' });
   },
-  block(c, m) { const id = target(c, m); if (id) { block(c, id); leave(c); if (c.square) enterTown(c, c.square); tell(c, { t: 'notice', code: 'blocked' }); } },
+  block(c, m) { const id = target(c, m); if (id) { block(c, id); leave(c); rooms.quit(c); if (c.square) enterTown(c, c.square); tell(c, { t: 'notice', code: 'blocked' }); } },
   report(c, m) {
     const id = target(c, m); if (!id || !has(REPORTS, m.reason)) return;
     const r = { by: c.id, net: c.net, reason: m.reason, at: Date.now() }; store.change((d) => { const l = (d.reports[id] ||= []); if (!l.some((o) => o.by === r.by && r.at - o.at < DAY)) l.push(r); if (l.length > 100) l.shift(); });
-    block(c, id); leave(c); if (c.square) enterTown(c, c.square); tell(c, { t: 'notice', code: 'reported' });
+    block(c, id); leave(c); rooms.quit(c); if (c.square) enterTown(c, c.square); tell(c, { t: 'notice', code: 'reported' });
   },
 };
 
@@ -173,7 +183,7 @@ server.on('upgrade', (req, sock, head) => {
   const key = netOf(req), n = nets.get(key) || { open: 0, fresh: 0, joins: 0 }; nets.set(key, n); if (closing || clients.size >= MAX_ALL || n.open >= MAX_NET || ++n.fresh > NEW_NET) return refuse(sock, '503 Busy');
   wss.handleUpgrade(req, sock, head, (ws) => {
     const c = { ws, net: key, n, tokens: 80, at: Date.now(), alive: true }; clients.add(c); n.open++; const idle = setTimeout(() => { if (!c.id) ws.terminate(); }, 10000);
-    ws.on('pong', () => { c.alive = true; }); ws.on('error', () => {});
+    ws.on('pong', () => { c.alive = true; c.unheard = 0; }); ws.on('error', () => {});
     ws.on('message', (raw) => {
       const now = Date.now(); c.tokens = Math.min(80, c.tokens + (now - c.at) * 0.04); c.at = now; // 40 msgs/s
       if (--c.tokens < 0) { if (c.tokens < -400) ws.terminate(); return; }
@@ -181,13 +191,15 @@ server.on('upgrade', (req, sock, head) => {
       if (!m || typeof m.t !== 'string' || !Object.hasOwn(on, m.t) || (!c.id && m.t !== 'hello' && m.t !== 'ping')) return;
       try { on[m.t](c, m); } catch (e) { console.error('message failed', m.t, e.message); }
     });
-    ws.on('close', () => { clearTimeout(idle); clients.delete(c); n.open--; try { leave(c); exitTown(c); } catch (e) { console.error('goodbye failed', e.message); } });
+    ws.on('close', () => { clearTimeout(idle); clients.delete(c); if (people.get(c.id) === c) people.delete(c.id); n.open--; try { leave(c); rooms.drop(c); exitTown(c); } catch (e) { console.error('goodbye failed', e.message); } });
   });
 });
 setInterval(() => {
   for (const c of clients) { if (!c.alive) { c.ws.terminate(); continue; } c.alive = false; c.ws.ping(); c.joins = 0; }
-  for (const [k, r] of rooms) if (Date.now() - r.at > 36e5) rooms.delete(k);
+  rooms.sweep();
 }, 20000).unref();
+setInterval(() => { for (const c of clients) if (c.book) friends.push(c); }, 1500).unref(); // an open friends list stays up to date
+setInterval(() => { for (const c of clients) if (c.room) { if ((c.unheard = (c.unheard || 0) + 1) > 2) c.ws.terminate(); else c.ws.ping(); } }, 4000).unref(); // friends should know within seconds if the other one has gone
 setInterval(() => { for (const [k, n] of nets) { n.fresh = n.joins = 0; if (!n.open) nets.delete(k); } }, 60000).unref();
 setInterval(() => { if (clients.size) console.log(JSON.stringify({ people: clients.size, squares: squares.length, playing: [...clients].filter((c) => c.match).length, mb: Math.round(process.memoryUsage().rss / 1048576) })); }, 300000).unref();
 /** A restart must not lose the ranking, and everyone's page is told straight away so it can reconnect. */

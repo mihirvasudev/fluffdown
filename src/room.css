@@ -1,0 +1,17 @@
+/* a room with a friend */
+.room{position:absolute;inset:0;pointer-events:none!important}.room button,.room .code{pointer-events:auto}
+.rbar{position:absolute;left:calc(14px + var(--sl));right:calc(14px + var(--sr));top:calc(14px + var(--st));display:flex;align-items:center;justify-content:space-between;gap:12px}.rtag{background:var(--ink);color:var(--paper);font-weight:700;padding:.35em .8em;font-size:.95rem}.rtag:empty{display:none}
+.rwho{position:absolute;left:4vw;top:calc(84px + var(--st));width:52vw;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.rp{justify-self:center;text-align:center;background:var(--paper);border:4px solid var(--ink);border-radius:16px 24px 14px 26px;padding:.5em .9em .6em;min-width:170px}.rp b{display:block;font:400 1.35rem/1.1 var(--disp)}.rp i{font-style:normal;font-weight:700;display:flex;gap:.35em;align-items:center;justify-content:center;margin-top:.25em}.rp svg{width:1.1em;height:1.1em}.rp span{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:4px}.rp .flag{width:30px;height:22px;border-width:2px}.rp em{font-style:normal;font-weight:700}
+.rp.you{background:#ffd21f}.rp.them{background:#35c8ff}.rp.ok{background:#4be08c}.rp.away,.rwho .rp:not(:has(.flag)){background:var(--wash);border-style:dashed}
+.rpanel{position:absolute;right:calc(3vw + var(--sr));top:50%;translate:0 -50%;width:min(430px,40vw);padding:26px 24px;text-align:center;max-height:calc(100% - 24px);overflow:auto}.rpanel h2{font-size:clamp(1.8rem,3vw,2.4rem);margin-bottom:12px}.rpanel p{margin:0 auto 10px;max-width:36ch}.rpanel .soft{margin:0 auto}.rpanel .acts{margin:6px 0 14px}.rpanel .acts .btn.go{font-size:1.8rem;width:100%}
+.rgo{font-size:2.1rem;width:100%;margin:4px 0 14px}.rcount{font:400 7rem/1 var(--disp);color:var(--b2);-webkit-text-stroke:.12em var(--ink);paint-order:stroke fill;margin:4px 0 12px}.rcount.bump{animation:slap .3s steps(5,end)}
+.rset .seg button{min-height:46px}.rsay{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin-top:12px}.rsay button{background:#fffaf0;border:3px solid var(--ink);font-weight:700;padding:.45em .7em;min-height:44px}
+.vnote{position:absolute;left:16px;right:16px;bottom:calc(18px + var(--sb));margin:0 auto;max-width:34em;text-align:center;background:var(--ink);color:var(--paper);font-weight:600;padding:.5em 1em;z-index:3}.set small{display:block;margin:-4px 0 12px;text-align:left}
+/* the camera can see all of you: arrows step aside */
+.dg.body .pad,.dg.body .mv em{display:none}
+@media (max-width:980px) and (min-height:561px){
+.rwho{left:8px;right:8px;width:auto;top:calc(70px + var(--st));gap:8px}.rp{min-width:0;width:100%;padding:.3em .5em .35em;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 7px}.rp b{font-size:1rem;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rp i,.rp span{margin-top:2px;font-size:.92rem}.rsay{flex-wrap:nowrap;gap:5px}.rsay button{flex:1;padding:.3em .2em;font-size:.88rem;white-space:nowrap}
+.rpanel{left:10px;right:10px;top:auto;bottom:calc(10px + var(--sb));translate:0;width:auto;padding:20px 16px 18px;max-height:58vh;max-height:58dvh}.rcount{font-size:6rem}
+}
+@media (max-height:560px){.rwho{top:calc(8px + var(--st));left:120px;width:42vw}.rp{min-width:0;padding:.3em .6em}.rp b{font-size:1rem}.rtag{display:none}.rpanel{padding:14px 18px;width:44vw}.rpanel h2{font-size:1.5rem;margin-bottom:6px}.rgo{font-size:1.6rem;margin:2px 0 8px}.rcount{font-size:4rem}.rpanel .soft{display:none}}

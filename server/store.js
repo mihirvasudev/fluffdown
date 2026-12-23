@@ -23,6 +23,7 @@ export class Store {
     try { await fs.promises.writeFile(tmp, text); await fs.promises.rename(tmp, this.file); if (this.day !== day) { await fs.promises.writeFile(`${this.file}.day${day % 7}`, text); this.day = day; } }
     catch (e) { console.error('could not save', e.message); this.steps = [...steps, ...this.steps]; this.T ||= setTimeout(() => { this.T = null; this.flush(); }, 5000); }
   }
-  prune() { const old = this.now() - 7 * DAY, { reports, blocks } = this.d; for (const k in reports) if (!(reports[k] = reports[k].filter((r) => r.at > old)).length) delete reports[k]; const k = Object.keys(blocks); for (let i = 0; i < k.length - 20000; i++) delete blocks[k[i]]; }
+  prune() { const long = this.now() - 200 * DAY; for (const [k, p] of Object.entries(this.d.people || {})) if (!p.f.length && !p.q.length && p.at < long) delete this.d.people[k];
+    const old = this.now() - 7 * DAY, { reports, blocks } = this.d; for (const k in reports) if (!(reports[k] = reports[k].filter((r) => r.at > old)).length) delete reports[k]; const k = Object.keys(blocks); for (let i = 0; i < k.length - 20000; i++) delete blocks[k[i]]; }
   async close() { clearTimeout(this.T); this.T = null; await this.flush(); clearTimeout(this.T); }
 }

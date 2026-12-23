@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Avatar } from './avatar.js';
 import { Ribbon } from './fx.js';
-import { glyphImg } from './glyph.js';
+import { Lane, HUE } from './lane.js';
 import { buzz, isPhone } from './phone.js';
 import { verdict, edge } from './drama.js';
 import { SONGS, sectionAt, END } from '../shared/songs.js';
@@ -25,17 +25,17 @@ export class DanceGame {
     this.spot = [-1, 1].map((s) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 1.35, 9, 40, 1, true).translate(0, 4.5, 0), new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color('#fff4cf') }, a: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.BackSide, vertexShader: 'varying float h;varying vec3 n,w;void main(){h=position.y/9.;n=normalMatrix*normal;vec4 m=modelViewMatrix*vec4(position,1.);w=normalize(-m.xyz);gl_Position=projectionMatrix*m;}', fragmentShader: 'uniform vec3 c;uniform float a;varying float h;varying vec3 n,w;void main(){if(h>.02+a*.98)discard;gl_FragColor=vec4(c,.3*step(.02,a));}' })); this.g.add(m); return m; });
     this.score = [0, 0]; this.shown = [0, 0]; this.combo = [0, 0]; this.charge = [0, 0]; this.next = 0; this.bestS = 0; this.free = -1; this.sec = ''; this.sendT = 0; this.sent = this.cand = this.rivalMove = 0; this.want = ''; this.upT = 0; this.keyPose = null; this.hist = [];
     this.hud(); link.send({ t: 'ready' }); this.beat = -99; W.aim([0, 2.4, 9.4], [0, 1.7, 0], 2.2);
-    this.onKey = (e) => { if (e.repeat || app.input === 'camera') return; if (KEYS.includes(e.key)) { e.preventDefault(); this.press(e.key); } if (e.key === ' ') { e.preventDefault(); this.superMe(); } }; addEventListener('keydown', this.onKey);
+    this.onKey = (e) => { if (e.repeat) return; if (KEYS.includes(e.key)) { e.preventDefault(); this.press(e.key); } if (e.key === ' ') { e.preventDefault(); this.superMe(); } }; addEventListener('keydown', this.onKey);
   }
   /** You are always in front and big; your rival is always behind you on the right. The places never change. */
   at(i) { return this.W.tall ? (i ? [0.98, -1.5] : [-0.6, 1.5]) : i ? [3, -1.3] : [0.35, 1.7]; }
   hud() {
     const h = this.app.hud; h.innerHTML = `<div class="top">${this.app.plate(0, this.app.profile)}<div class="mid"><div class="tug"><i></i></div><div class="sect"></div></div>${this.app.plate(1, this.rivalP)}</div>
-      <div class="lane"><div class="now"><i class="ring"></i><div class="cards"></div></div><div class="then"></div></div><div class="who me">You</div><div class="who them">Rival</div><div class="bigmsg"></div>
-      <div class="charge"><i></i><span>Super</span></div><div class="tip"></div>${this.app.input === 'camera' ? '' : `<div class="pad">${['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'].map((k) => `<button data-k="${k}" aria-label="${k.slice(5)}">${arrowSvg(k)}</button>`).join('')}</div>`}`;
-    this.$ = Object.fromEntries(['tug i', 'sect', 'now', 'ring', 'then', 'cards', 'bigmsg', 'charge', 'tip', 'lane'].map((k) => [k.split(' ')[0], h.querySelector('.' + k)])); this.sc = [...h.querySelectorAll('.plate b')]; this.who = [...h.querySelectorAll('.who')]; this.keys = Object.fromEntries([...h.querySelectorAll('.pad button')].map((b) => [b.dataset.k, b]));
+      <div class="lane hide"></div><div class="who me">You</div><div class="who them">Rival</div><div class="bigmsg"></div>
+      <div class="charge"><i></i><span>Super</span></div><div class="tip"></div><div class="pad">${['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'].map((k) => `<button data-k="${k}" aria-label="${k.slice(5)}" style="--c:${HUE[k]}"><i></i>${arrowSvg(k)}</button>`).join('')}</div>`;
+    this.$ = Object.fromEntries(['tug i', 'sect', 'bigmsg', 'charge', 'tip', 'lane'].map((k) => [k.split(' ')[0], h.querySelector('.' + k)])); this.sc = [...h.querySelectorAll('.plate b')]; this.who = [...h.querySelectorAll('.who')]; this.keys = Object.fromEntries([...h.querySelectorAll('.pad button')].map((b) => [b.dataset.k, b]));
     h.querySelectorAll('.pad button').forEach((b) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); this.press(b.dataset.k); })); this.$.charge.addEventListener('click', () => this.superMe());
-    this.cards = this.S.chart.map(([b, m], i) => { const d = document.createElement('div'); d.className = 'card'; d.append(glyphImg(m, '#f4402c')); const n = document.createElement('span'); n.textContent = MOVES[m][0]; d.append(n); if (this.app.input !== 'camera') d.insertAdjacentHTML('beforeend', `<em>${arrowSvg(keyOf(i, m))}</em>`); return { b, m, i, d }; });
+    this.cards = this.S.chart.map(([b, m], i) => ({ b, m, i, k: keyOf(i, m) })); this.parade = new Lane(this.app, this.$.lane, this.cards, arrowSvg);
   }
   say(t, cls = '', ms = 1300) { const b = this.$.bigmsg; b.textContent = t; b.className = 'bigmsg'; void b.offsetWidth; b.className = `bigmsg show ${cls}`; clearTimeout(this.sayT); this.sayT = setTimeout(() => { b.className = 'bigmsg'; }, ms); }
   msg(m) {
@@ -51,7 +51,7 @@ export class DanceGame {
   }
   time() { return (performance.now() - this.t0) / 1000; }
   press(k) {
-    this.app.audio.unlock(); const s = 60 / this.S.bpm; if (this.sec.startsWith('solo')) { const ks = Object.keys(MOVES); this.strike(ks[Math.floor(Math.random() * ks.length)], 0.7); return; }
+    this.tapAt = performance.now(); this.app.audio.unlock(); const s = 60 / this.S.bpm; if (this.sec.startsWith('solo')) { const ks = Object.keys(MOVES); this.strike(ks[Math.floor(Math.random() * ks.length)], 0.7); return; }
     const c = this.S.chart[this.next]; if (!c || this.over) return; const err = Math.abs(this.time() - c[0] * s); if (err > 0.36) return;
     const right = keyOf(this.next, c[1]) === k; this.strike(right ? c[1] : 'noodle', 1.1); this.grade(right ? (err < 0.09 ? 3 : err < 0.18 ? 2 : 1) : 0);
   }
@@ -61,9 +61,9 @@ export class DanceGame {
   /** Judged here and shown at once; the referee's score follows a moment later. */
   grade(q) {
     const { app, W } = this, c = this.cards[this.next], had = this.combo[0], n = this.combo[0] = q ? had + 1 : 0, pts = Math.round([0, 100, 200, 300][q] * (c.b >= 128 ? 2 : 1) * (1 + Math.min(n, 20) * 0.05));
-    c.d.classList.remove('in'); c.d.classList.add('done', `d${q}`); setTimeout(() => c.d.remove(), 330); this.link.send({ t: 'ev', e: { k: 'g', i: this.next, q } }); this.next++; this.bestS = 0; this.react(0, q); app.audio.fx('grade', q);
+    this.parade.hit(this.next, q, n); this.link.send({ t: 'ev', e: { k: 'g', i: this.next, q } }); this.next++; this.bestS = this.bestA = 0; this.react(0, q); app.audio.fx('grade', q);
     verdict(q, q ? `+${pts}` : '', q === 3 && n > 9 ? 'Unreal!' : '');
-    if (app.input !== 'camera') buzz(q ? (q === 3 ? 25 : 10) : 90); if (!q) { app.audio.flinch(); W.shake = 1.1; if (had > 4) { app.audio.fx('aww'); app.audio.say('miss', true); } else if (Math.random() < 0.35) app.audio.say('miss'); } else if (q === 3 && Math.random() < 0.5) app.audio.say('perfect');
+    if (app.tracker.see !== 'body') buzz(q ? (q === 3 ? 25 : 10) : 90); if (!q) { app.audio.flinch(); W.shake = 1.1; if (had > 4) { app.audio.fx('aww'); app.audio.say('miss', true); } else if (Math.random() < 0.35) app.audio.say('miss'); } else if (q === 3 && Math.random() < 0.5) app.audio.say('perfect');
     if (n && n % 10 === 0) { this.say(['', 'On fire!', 'Unstoppable!', 'Legendary!'][Math.min(3, n / 10)], 'hot'); W.cannon(-5); W.cannon(5); app.audio.fx('cheer', 0.6); app.audio.say(n >= 30 ? 'legend' : 'fire', true); }
   }
   /** Who is ahead is always on screen, and taking or losing the lead is an event. */
@@ -75,21 +75,21 @@ export class DanceGame {
   superMe() { if (this.charge[0] >= 1 && this.beat < 159) { this.charge[0] = 0; this.link.send({ t: 'ev', e: { k: 'super' } }); } }
   pose(beat, dt) {
     const app = this.app, me = this.av[0]; let p;
-    if (app.input === 'camera') p = app.tracker.ok ? app.tracker.pose : groove(beat); else p = this.keyPose && beat < this.keyPose.until ? this.keyPose.p : groove(beat);
+    const T = app.tracker, see = T.see; if (this.keyPose && beat < this.keyPose.until) p = this.keyPose.p; else if (see === 'body' && T.ok) p = T.pose; else { p = groove(beat); if (see === 'arm' && !this.tapping()) for (const s of [0, 1]) if (T.act[s] > 0.6) for (let k = 0; k < (T.fore[s] ? 6 : 3); k++) p[s * 6 + k] = T.pose[s * 6 + k]; } // one free arm moves your character's arm, and the rest of it grooves
     me.setPose(p); if (!this.link.bot) this.share(p, beat, dt);
     return p;
   }
+  /** Someone who is tapping is not judged by the camera as well. */
+  tapping() { return performance.now() - (this.tapAt || -9e9) < 6000; }
   /** Your rival is told the number of a library move, never how your body really moves. It must be held a moment to count. */
   share(p, beat, dt) {
-    const i = this.app.input === 'camera' ? (this.app.tracker.ok ? nearestMove(p, this.sent) : 0) : this.keyPose && beat < this.keyPose.until ? this.keyPose.i : 0;
+    const T = this.app.tracker, i = this.keyPose && beat < this.keyPose.until ? this.keyPose.i : T.see === 'body' && T.ok ? nearestMove(p, this.sent) : 0;
     if (i !== this.cand) { this.cand = i; this.sendT = 0; } else this.sendT += dt; if (i !== this.sent && this.sendT > 0.1) { this.sent = i; this.link.send({ t: 'pose', m: i }); }
   }
-  /** The next move: one big card with a frame that closes on it, and a small one for what follows. */
+  /** The parade of moves, and the button to press for it filling up until the beat. */
   lane(beat, live) {
-    const $ = this.$, c = live ? this.cards[this.next] : null, d = c ? c.b - beat : 9, show = c && d < 4.4 ? c : null, n = show && this.cards[this.next + 1], nx = n && n.b - beat < 6.4 ? n : null;
-    if (show !== this.cNow) { this.cNow = show; if (show) { $.cards.prepend(show.d); show.d.classList.add('in'); } } if (nx !== this.cNext) { this.cNext = nx; $.then.replaceChildren(...(nx ? [nx.d] : [])); }
-    $.lane.classList.toggle('hide', !show && !$.cards.firstChild); $.now.classList.toggle('empty', !show); const hot = d < 0.3; $.now.classList.toggle('hot', !!show && hot); $.ring.style.transform = `scale(${1 + Math.max(0, Math.min(2, d)) * 0.13})`; $.ring.style.opacity = show && d < 2.2 ? 1 : 0;
-    const k = show && this.app.input !== 'camera' && d < 1.6 ? keyOf(show.i, show.m) : ''; if (k !== this.want) { this.keys[this.want]?.classList.remove('want'); this.keys[k]?.classList.add('want'); this.want = k; }
+    this.parade.update(beat, live, this.next); const c = live ? this.cards[this.next] : null, d = c ? c.b - beat : 9, k = c && d < 1.9 ? c.k : '';
+    if (k !== this.want) { this.keys[this.want]?.classList.remove('want'); this.keys[k]?.classList.add('want'); this.want = k; } this.keys[k]?.style.setProperty('--p', Math.max(0, Math.min(1, 1 - d / 1.9)).toFixed(3));
   }
   tags() { this.av.forEach((a, i) => { const [x, y] = this.W.project(a.headWorld()); const up = this.W.tall ? 34 : 26, dy = a.look.species === 6 || a.look.species === 2 || a.look.hat === 7 ? up + 16 : up; this.who[i].style.transform = `translate(${x.toFixed(1)}px,${(y - dy).toFixed(1)}px) translate(-50%,-100%)`; }); }
   update(dt) {
@@ -97,11 +97,14 @@ export class DanceGame {
     if (this.counts?.length && beat >= -this.counts[0]) { const c = this.counts.shift(); if (c) { this.say(String(c), 'count', 420); app.audio.fx('count', c); } else { this.say('Dance!', 'hot'); app.audio.say('dance', true); W.rain(160); app.audio.fx('cheer', 0.4); } }
     this.av.forEach((a, i) => { const [x, z] = this.at(i); a.root.position.set(x, 0, z); this.spot[i].position.set(x, 0, z); this.pads[i].position.set(x, 0.02, z); });
     const sec = beat < 0 ? 'intro' : sectionAt(beat); if (sec !== this.sec) this.section(sec);
-    const p = this.pose(dance, dt), lag = app.input === 'camera' ? 0.1 : 0;
-    // ---- judge ----
-    const c = this.over ? null : this.S.chart[this.next]; if (c && this.t0) { const d = t - lag - c[0] * spb; if (app.input === 'camera') { if (d > -0.24) this.bestS = Math.max(this.bestS, app.tracker.ok ? matchPose(app.tracker.pose, c[1]) : 0); if ((d > 0.02 && this.bestS > 0.86) || d > 0.34) this.grade(gradeOf(this.bestS)); } else if (d > 0.37) this.grade(0); }
+    const p = this.pose(dance, dt), T = app.tracker, body = T.see === 'body', arm = T.see === 'arm' && !this.tapping(); if (body !== this.body) { this.body = body; document.body.classList.toggle('cammode', body); app.hud.classList.toggle('body', body); this.parade.layout(); }
+    // ---- judge ---- Everything counts at once: a tap or key (in press), your whole body, or whatever one free arm manages.
+    const c = this.over ? null : this.S.chart[this.next]; if (c && this.t0) { const d = t - c[0] * spb, seen = d - 0.1; // the camera sees you a moment late
+      if (body && !this.tapping()) { if (seen > -0.24) this.bestS = Math.max(this.bestS, T.ok ? matchPose(T.pose, c[1]) : 0); if ((seen > 0.02 && this.bestS > 0.86) || seen > 0.34) this.grade(gradeOf(this.bestS)); }
+      else if (arm) { if (seen > -0.26) this.bestA = Math.max(this.bestA || 0, T.arm(c[1])); if ((seen > 0.02 && this.bestA === 3) || seen > 0.3) { if (this.bestA) this.strike(c[1], 1.1); this.grade(this.bestA || 0); } }
+      else if (d > 0.37) this.grade(0); }
     if (sec === `solo${app.seat}`) { const b = Math.floor(beat); if (b > this.free) { if (this.free > 0) { const old = this.hist[0], me = this.av[0]; let va = 0; if (old) for (let i = 0; i < 12; i++) va += Math.abs(old[i] - p[i]); const v = Math.min(1, me.energy * 0.85 + Math.min(0.35, va * 0.05)); this.link.send({ t: 'ev', e: { k: 'f', b: b - 1, v } }); } this.free = b; this.hist.push(Float32Array.from(p)); if (this.hist.length > 3) this.hist.shift(); } }
-    if (this.charge[0] >= 1 && app.input === 'camera' && p[1] > 0.6 && p[4] > 0.7 && p[7] > 0.6 && p[10] > 0.7) { if ((this.upT += dt) > 0.3) this.superMe(); } else this.upT = 0;
+    if (this.charge[0] >= 1 && body && p[1] > 0.6 && p[4] > 0.7 && p[7] > 0.6 && p[10] > 0.7) { if ((this.upT += dt) > 0.3) this.superMe(); } else this.upT = 0;
     // ---- robots follow the chart; people show the library move they were nearest to ----
     const lead = (off) => { let k = null; for (const x of this.S.chart) if (beat > x[0] - off && beat < x[0] + 1.1) k = x[1]; return k; };
     if (this.over && this.party !== undefined) { const b = Math.floor(dance), ks = MOVE_KEYS; this.av[this.party].setPose(movePose(ks[(b * 7) % ks.length])); } else if (this.link.bot) { const k = sec === 'solo1' ? Object.keys(MOVES)[(Math.floor(beat) * 7) % 20] : lead(0.35); this.av[1].setPose(k ? movePose(k) : groove(dance)); if (k) for (let i = 0; i < 12; i++) this.av[1].target[i] += Math.sin(beat * 3 + i) * 0.1; } else this.av[1].setPose(this.rivalMove ? movePose(MOVE_KEYS[this.rivalMove - 1]) : groove(dance));
@@ -114,11 +117,11 @@ export class DanceGame {
     this.lane(beat, !this.over && beat > -1 && !sec.startsWith('solo') && sec !== 'end');
     for (const i of [0, 1]) { this.shown[i] += (this.score[i] - this.shown[i]) * Math.min(1, dt * 9); const v = Math.round(this.shown[i]).toLocaleString(); if (this.sc[i].textContent !== v) this.sc[i].textContent = v; }
     this.standing(beat); const sum = this.shown[0] + this.shown[1]; this.$.tug.style.width = `${sum < 1 ? 50 : 50 + Math.max(-38, Math.min(38, (this.shown[0] - this.shown[1]) / (sum * 0.5 + 900) * 60))}%`;
-    this.$.charge.style.setProperty('--c', this.charge[0]); this.$.charge.classList.toggle('full', this.charge[0] >= 1); this.$.charge.lastElementChild.textContent = this.charge[0] >= 1 ? (app.input === 'camera' ? 'Hands up!' : isPhone ? 'Tap me!' : 'Press space!') : 'Super';
-    const tip = app.input === 'camera' && !app.tracker.ok && beat > 0 && beat < END ? 'Step back into view so your avatar can copy you' : ''; if (this.$.tip.textContent !== tip) this.$.tip.textContent = tip;
+    this.$.charge.style.setProperty('--c', this.charge[0]); this.$.charge.classList.toggle('full', this.charge[0] >= 1); this.$.charge.lastElementChild.textContent = this.charge[0] >= 1 ? (body ? 'Hands up!' : isPhone ? 'Tap me!' : 'Press space!') : 'Super';
+    const tip = beat > 1 && beat < 15.5 && !this.over ? (T.state === 'on' ? `Strike the pose, or ${isPhone ? 'tap' : 'press'} the arrow` : `${isPhone ? 'Tap' : 'Press'} the arrow when you land!`) : ''; if (this.$.tip.textContent !== tip) this.$.tip.textContent = tip;
   }
   section(s) {
-    this.sec = s; const { W, app } = this, mine = s === `solo${app.seat}`, L = { groove: app.input === 'camera' ? 'Copy the card!' : 'Hit the arrow!', final: 'Double points!' }[s];
+    this.sec = s; const { W, app } = this, mine = s === `solo${app.seat}`, L = { groove: 'Copy mini you!', final: 'Double points!' }[s];
     if (L) this.say(L, s === 'final' ? 'hot' : ''); if (s.startsWith('solo')) this.say(mine ? 'Your solo: freestyle!' : 'Their solo!', mine ? 'hot' : '', 1900); const V = mine && s.startsWith('solo') ? 'solo' : { drop: 'drop', final: 'final' }[s]; if (V) app.audio.say(V, true);
     if (s === 'drop' || s === 'final') { W.flash(); W.shake = 2; W.punch = 2.4; W.cannon(-5); W.cannon(5); app.audio.fx('cheer', 1); }
     if (s === 'end') { this.say('And the winner is…', '', 1600); app.audio.say('who', true); app.audio.fx('roll'); }
@@ -129,6 +132,6 @@ export class DanceGame {
     if (W.tall) W.aim([end ? 0 : 0.2, 2.1, 9.3 - in_], [0.2, end ? 0.6 : 0.24, 0], 2, 42); else W.aim([0.7, 2.1, 9 - in_], [0.7, 1.35, 0], 2, 42);
   }
   finish(win) { this.over = true; this.av.forEach((a, i) => { const w = win === -1 || (win === app0(this) ? i === 0 : i === 1); a.setFace(w ? 'happy' : 'oops', 99); if (w) { a.hop(4.4); this.party = i; } else a.tumble(9, true); }); }
-  dispose() { removeEventListener('keydown', this.onKey); this.W.scene.remove(this.g); this.av.forEach((a) => a.dispose()); this.W.calmStage(false); this.app.hud.classList.remove('dg'); this.rib.flat().forEach((r) => r.g.dispose()); this.app.audio.stop(); this.app.hud.innerHTML = ''; this.W.lines = 0; clearTimeout(this.sayT); }
+  dispose() { removeEventListener('keydown', this.onKey); this.parade.dispose(); this.W.scene.remove(this.g); this.av.forEach((a) => a.dispose()); this.W.calmStage(false); this.app.hud.classList.remove('dg'); this.rib.flat().forEach((r) => r.g.dispose()); this.app.audio.stop(); this.app.hud.innerHTML = ''; this.W.lines = 0; clearTimeout(this.sayT); }
 }
 const app0 = (g) => g.app.seat;

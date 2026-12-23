@@ -25,8 +25,8 @@ test('strangers are paired, see only public fields, and exchange only library mo
   b.send({ t: 'report', reason: 0 }); await b.wait('notice', (x) => x.code === 'reported'); await a.wait('left');
   a.send({ t: 'queue', game: 'dance' }); await a.wait('queued'); b.send({ t: 'queue', game: 'dance' }); await b.wait('queued'); await nap(150); assert.ok(!a.log.some((x) => x.t === 'match'), 'never re-matched after a report'); a.ws.close(); b.ws.close();
 });
-test('friend rooms work once, and other sites cannot connect', async () => {
-  const a = await client(), b = await client(), c = await client(); a.send({ t: 'create', game: 'tennis' }); const { code } = await a.wait('room'); b.send({ t: 'join', code: code.toLowerCase() }); assert.equal((await b.wait('match')).game, 'tennis'); c.send({ t: 'join', code }); assert.equal((await c.wait('notice')).code, 'noroom');
+test('friends play from a room, and other sites cannot connect', async () => {
+  const a = await client(), b = await client(), c = await client(); a.send({ t: 'create', game: 'tennis' }); const { code } = await a.wait('room'); b.send({ t: 'join', code: code.toLowerCase() }); await b.wait('room'); c.send({ t: 'join', code }); assert.equal((await c.wait('notice')).code, 'full'); a.send({ t: 'rdy', s: 2 }); b.send({ t: 'rdy', s: 2 }); assert.equal((await b.wait('match')).game, 'tennis');
   a.send({ t: 'pose', m: 3 }); a.send({ t: 'ready' }); b.send({ t: 'ready' }); const s = await a.wait('ev', (x) => x.k === 'serve'); const [h, o, seat] = s.who === 0 ? [a, b, 0] : [b, a, 1]; o.send({ t: 'ev', e: { k: 'hit', x: 0, style: 0, q: 1, at: Date.now() } }); h.send({ t: 'ev', e: { k: 'hit', x: 0.5, style: 1, q: 1, at: Date.now() } }); assert.equal((await o.wait('ev', (x) => x.k === 'shot')).by, seat); assert.equal(b.log.some((x) => x.t === 'pose'), false, 'tennis shares no pose at all');
   await assert.rejects(client('https://evil.example')); for (const x of [a, b, c]) x.ws.close();
 });

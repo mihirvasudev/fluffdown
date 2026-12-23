@@ -13,6 +13,7 @@ const TRACKS = {
     lead: seq('0 . 0 2 . 4 . . 4 . 2 . 0 . . .  0 . 0 2 . 4 . 6 . 4 . . 2 . . .  3 . 3 5 . 7 . . 7 . 5 . 3 . . .  4 . 4 6 . 8 . 6 . 4 . 3 . 2 . .'),
     hook: seq('7 . . 7 . . 9 . 7 . 6 . 4 . 6 .  7 . . 7 . . 9 . 11 . 9 . 7 . . .  10 . . 10 . . 12 . 10 . 9 . 7 . 9 .  8 . . 8 . 9 . 11 . . 8 . 6 . 4 .') },
 };
+for (const [id, bpm, root, scale, from] of [['mango', 106, 50, 'min', 'sauce'], ['bubble', 126, 52, 'maj', 'peach'], ['sunny', 112, 55, 'maj', 'peach'], ['potato', 98, 57, 'min', 'sauce'], ['sock', 102, 48, 'min', 'sauce'], ['neon', 120, 53, 'min', 'moon'], ['pixel', 128, 48, 'maj', 'peach'], ['coconut', 110, 50, 'maj', 'sauce'], ['chai', 118, 52, 'min', 'moon'], ['glow', 130, 57, 'min', 'moon'], ['barn', 116, 55, 'maj', 'peach'], ['goat', 122, 50, 'min', 'sauce'], ['twist', 120, 57, 'maj', 'peach'], ['banana', 128, 53, 'min', 'sauce'], ['lantern', 112, 52, 'maj', 'moon']]) TRACKS[id] = { ...TRACKS[from], bpm, root, scale };
 TRACKS.lounge = { ...TRACKS.peach, bpm: 96, swing: 0.18 };
 TRACKS.court = { ...TRACKS.peach, bpm: 122, root: 55 };
 const LAYERS = { // which instruments play in each part of a song
@@ -43,6 +44,8 @@ export class Audio {
   play(id, startPerf = performance.now() + 100, mode) { if (!this.on) return; this.stop(); const T = TRACKS[id], c = this.c; this.playing = { T, id, t0: c.currentTime + (startPerf - performance.now()) / 1000, step: 0, mode }; const p = this.playing, buf = this.songs?.[id]?.buf; if (buf) this.attach(p, buf); else this.load(id).then((b) => { if (b && this.playing === p) this.attach(p, b); }); this.dly.delayTime.value = 60 / T.bpm * 0.75; this.duck.gain.cancelScheduledValues(0); this.duck.gain.value = 1; }
   /** Start a recording exactly where the beat clock says it should be, even if it arrived late. */
   attach(p, buf) { const c = this.c, s = p.src = c.createBufferSource(), g = p.g = c.createGain(), at = Math.max(c.currentTime + 0.03, p.t0), into = at - p.t0; s.buffer = buf; if (buf.loops) { s.loop = true; s.loopStart = buf.lead; s.loopEnd = buf.lead + buf.secs; } g.gain.value = p.mode === 'lounge' ? 0.7 : 1; s.connect(g).connect(this.music); s.start(at, buf.lead + (buf.loops ? into % buf.secs : into)); }
+  /** A taste of a song: straight to the good bit. */
+  async preview(id) { if (!this.on) return; const n = this.tasting = {}; const b = await this.load(id); if (!b || this.tasting !== n) return; const T = TRACKS[id], from = 60 / T.bpm * 64000; this.play(id, performance.now() + 60 - from, 'preview'); const p = this.playing; setTimeout(() => { if (this.playing === p) this.play('lounge', undefined, 'lounge'); }, 9000); }
   /** The music itself flinches when you mess up. */
   flinch() { if (!this.on) return; const g = this.music.gain, t = this.c.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(0.14, t, 0.012); g.setTargetAtTime(0.62, t + 0.3, 0.07); }
   stop() { const p = this.playing; this.playing = null; if (p?.src) { p.g.gain.setTargetAtTime(0, this.c.currentTime, 0.05); p.src.stop(this.c.currentTime + 0.3); } }

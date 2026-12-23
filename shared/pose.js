@@ -66,6 +66,12 @@ export function matchPose(p, key) {
   }
   return sum / 4;
 }
+/** One free arm against a move: either of the move's arms will do, mirrored if need be. o: 0 right, 6 left. fore: is the forearm in view too? */
+export function matchArm(p, key, o, fore = true) {
+  const t = movePose(key, matchArm.tmp ||= restPose()); let best = 0;
+  for (const q of [0, 6]) { let sum = 0; const m = q === o ? 1 : -1, segs = fore ? [0, 3] : [0]; for (const k of segs) { const x = t[q + k] * m, y = t[q + k + 1], l = Math.hypot(p[o + k], p[o + k + 1]) || 1e-6, tl = Math.hypot(x, y) || 1e-6, deg = Math.acos(Math.max(-1, Math.min(1, (p[o + k] * x + p[o + k + 1] * y) / (l * tl)))) / D; sum += Math.max(0, 1 - Math.max(0, deg - 18) / 72) * Math.min(1, 0.4 + l); } best = Math.max(best, sum / segs.length); }
+  return best;
+}
 export const gradeOf = (s) => (s > 0.8 ? 3 : s > 0.62 ? 2 : s > 0.42 ? 1 : 0);
 
 const LIMITS = { 24: 0.6, 25: 0.25, 26: 0.7, 27: 0.6, 28: 0.8, 29: 0.4, 30: 1, 31: 1 };

@@ -19,8 +19,10 @@ Cameras need `https` (or localhost), so host it behind TLS. The server needs Web
 
 ## How it fits together
 - `shared/` rules used by both sides: move charts, referee (`match.js`), poses and the list of moves others can see (`pose.js`), town map, walking and phrases (`town.js`), one town square with its robot locals (`square.js`), name/outfit catalogue.
-- `server/` matchmaking, friend rooms, town squares (up to 16 people each, blocked players never share one), moderation.
+- `server/` matchmaking, friend rooms (`rooms.js`: they stay open through dropped lines and refreshes), friends (`friends.js`: both have to agree, and codes come from the word list), town squares (up to 16 people each, blocked players never share one), moderation.
 - `src/town.js`, `src/townworld.js`, `src/people.js` the town on screen. Each person is drawn once from the 3D character into a sheet of frames, so a crowd stays cheap on a phone.
+- Nobody picks a way to play. Keys, taps and swipes always work; if the camera is allowed, `src/tracking.js` works out whether it sees a whole body, one free arm (the other holds the phone) or just a hand, and the games judge accordingly.
+- `src/lane.js` the move cards. `shared/songs.js` eighteen songs and their moves; `npm run sound` makes the recordings with ElevenLabs.
 - `src/` Three.js world, ink-and-flat-colour cartoon shader (`ink.js`), drawn faces (`face.js`), characters, phone helpers (`phone.js`), camera tracking (MediaPipe in a worker).
 - `tools/sound.mjs` asks ElevenLabs for each song in sections that match the dance chart, measures the real tempo, then stretches and shifts it so beats land on the judged beats. Raw takes stay in `sound-raw/`, so reruns only make what is missing; `npm run sound -- moon hit` redoes those two. Any missing file falls back to live-synthesised sound.
 - ElevenLabs music rights depend on your plan. Check their music terms before charging for the game or growing it.

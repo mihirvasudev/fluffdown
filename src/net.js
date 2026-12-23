@@ -14,6 +14,8 @@ export class Net {
     }));
   }
   now() { return performance.now() + this.off; }
+  /** Back from another app: is the line still alive? Find out now, not in ten seconds. */
+  poke() { const ws = this.ws; if (!this.up || ws?.readyState !== 1) return; this.quiet = 1; this.send({ t: 'ping', c: performance.now() }); setTimeout(() => { if (this.ws === ws && this.up && this.quiet > 0) ws.onclose?.(); }, 2500); }
   send(m) { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(m)); }
 }
 /** Same referee, running in the page, for when the server cannot be reached. Nothing here counts for the ranking. */
