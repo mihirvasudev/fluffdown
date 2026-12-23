@@ -92,8 +92,8 @@ export function sanitize(p) {
   for (const k in LIMITS) p[k] = clamp(p[k], -LIMITS[k], LIMITS[k]); // no turning round, no bending over
   for (const k of [32, 33]) p[k] = p[k] === 1 || p[k] === 2 ? p[k] : 0; // hand SHAPES only: single fingers can't exist
   p[34] = p[34] ? 1 : 0;
-  salute(p, 0, 6); salute(p, 6, 0);
   handZone(p, 0); handZone(p, 6);
+  salute(p, 0, 6); salute(p, 6, 0); // last, because lowering one arm can leave the other looking like one
   return p;
 }
 // One stiff raised arm with the other hanging down melts into a friendly wave.

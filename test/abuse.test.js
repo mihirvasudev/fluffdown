@@ -32,3 +32,9 @@ test('the save file survives overlap, damage and restarts', async () => {
   const f = path.join(dir, 's.json'), pt = (s, c) => s.change((d) => { d.board.all[c] = (d.board.all[c] || 0) + 1; }); const a = new Store(f, { wait: 5 }); pt(a, 'gb'); await a.close(); const b = new Store(f, { wait: 5 }); pt(b, 'in'); await b.flush(); pt(a, 'gb'); await a.close(); pt(b, 'in'); await b.close(); assert.deepEqual(new Store(f).d.board.all, { gb: 2, in: 2 }, 'old and new version both keep their points');
   fs.writeFileSync(f, '{"half'); const c = new Store(f); assert.ok(c.d.board.all.gb >= 1, 'a damaged file falls back to the daily copy'); assert.ok(fs.readdirSync(dir).some((x) => x.startsWith('s.json.bad-'))); clearTimeout(c.T);
 });
+test('old reports leave the save file and its copies by themselves, and unused friend codes cannot pile up', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fd-sweep-')), f = path.join(dir, 's.json'); let t = Date.UTC(2026, 11, 1); const DAY = 864e5, a = new Store(f, { wait: 5, now: () => t });
+  a.change((d) => { d.reports.x = [{ by: 'a', net: 'n', reason: 1, at: t }]; d.people = {}; for (let i = 0; i < 5200; i++) d.people[`p${i}`] = { code: `C-${i}`, f: i === 0 ? ['p1'] : [], q: [], at: t - i }; }); await a.flush();
+  assert.equal(Object.keys(a.d.people).length, 5001, 'the newest unused ones, and everybody who has a friend'); assert.ok(a.d.people.p0); assert.deepEqual(JSON.parse(fs.readFileSync(`${f}.day${Math.floor(t / DAY) % 7}`, 'utf8')).reports, {}); assert.ok(JSON.parse(fs.readFileSync(f, 'utf8')).reports.x); await a.close();
+  fs.writeFileSync(`${f}.bad-${t}`, 'x'); t += 8 * DAY; const b = new Store(f, { wait: 5, now: () => t }); assert.deepEqual(b.d.reports, {}); b.change(() => {}); await b.close(); assert.deepEqual(JSON.parse(fs.readFileSync(f, 'utf8')).reports, {}); assert.ok(!fs.readdirSync(dir).some((x) => x.includes('.bad-')));
+});

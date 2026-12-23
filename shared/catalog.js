@@ -34,8 +34,9 @@ export function randomLook() {
   if (Math.random() < 0.5) l.face = 0; if (Math.random() < 0.4) l.back = 0;
   return l;
 }
-export const cleanName = (n) => [int(n?.[0], ADJ.length), int(n?.[1], NOUN.length), int(n?.[2], 100)];
-export const randomName = () => [rnd(ADJ.length), rnd(NOUN.length), rnd(100)];
+const nice = (n) => ([14, 18, 69, 88].includes(n) ? n + 1 : n); // numbers some people use as a rude or hateful code
+export const cleanName = (n) => [int(n?.[0], ADJ.length), int(n?.[1], NOUN.length), nice(int(n?.[2], 100))];
+export const randomName = () => [rnd(ADJ.length), rnd(NOUN.length), nice(rnd(100))];
 export const nameText = (n) => `${ADJ[n[0]]} ${NOUN[n[1]]} ${n[2]}`;
 export const cleanCountry = (c) => (COUNTRIES.includes(c) ? c : 'earth');
 export const cleanProfile = (p) => ({ name: cleanName(p?.name), country: cleanCountry(p?.country), look: cleanLook(p?.look) });
