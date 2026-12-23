@@ -25,7 +25,7 @@
 @media (pointer:coarse){.dg .pad{display:grid}}
 @media (max-width:980px) and (min-height:561px){
 .dg .lane{left:14px;bottom:calc(114px + var(--sb));--k:min(46vw,24vh)}.cammode .dg .lane{left:14px;bottom:calc(20px + var(--sb));scale:1;--k:min(58vw,31vh)}
-.dg .then{left:calc(100% + 34px)}.who{font-size:1.35rem}.dg .charge{top:auto;left:auto;right:12px;bottom:calc(128px + var(--sb));width:112px;height:112px}.cammode .dg .charge{bottom:calc(24px + var(--sb))}
+.dg .then{left:calc(100% + 34px)}.who{font-size:1.35rem}.dg .charge{top:auto;left:auto;right:12px;bottom:calc(158px + min(46vw,24vh)*.52 + var(--sb));width:112px;height:112px}.cammode .dg .charge{bottom:calc(64px + min(58vw,31vh)*.52 + var(--sb))}
 .dg .sect{text-align:left;padding:0 0 0 8px;font-size:1.1rem}
 }
 @media (max-height:560px){.dg .lane,.cammode .dg .lane{left:calc(16px + var(--sl));bottom:calc(16px + var(--sb));scale:1;--k:min(25vw,50vh)}.dg .charge{right:auto;left:50%;bottom:calc(8px + var(--sb));width:92px;height:92px}.dg .then{left:calc(100% + 34px)}.who{font-size:1.15rem;border-width:3px}.who.them{font-size:.9rem}}
