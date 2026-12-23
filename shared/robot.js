@@ -2,7 +2,7 @@ import { SONGS } from './songs.js';
 /** The robot in the other seat. Lives beside the referee: on the server normally, in the page when offline. */
 export class Robot {
   constructor(match) { this.m = match; this.T = new Set(); match.setReady(1); }
-  at(ms, fn) { const t = setTimeout(() => { this.T.delete(t); fn(); }, Math.max(0, ms)); this.T.add(t); }
+  at(ms, fn) { const t = setTimeout(() => { this.T.delete(t); try { fn(); } catch (err) { console.error('robot step failed', err); } }, Math.max(0, ms)); this.T.add(t); }
   stop() { for (const t of this.T) clearTimeout(t); this.T.clear(); }
   hear(x) {
     const ev = (e) => this.m.event(1, e);

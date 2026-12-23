@@ -14,7 +14,7 @@ export class Tracker {
   async _start() {
     this.state = 'camera';
     if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('insecure'), { name: 'Insecure' });
-    this.stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 }, facingMode: 'user' }, audio: false });
+    this.stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 }, facingMode: 'user' }, audio: false }); this.stream.getTracks().forEach((t) => { t.onended = () => this.stop(); }); // unplugged, or taken back by the phone
     const v = this.video = document.createElement('video'); v.playsInline = v.muted = true; v.srcObject = this.stream; await v.play(); this.state = 'model';
     if (!this.w) {
       this.w = new Worker(new URL('./track-worker.js', import.meta.url), { type: 'module' });

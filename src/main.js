@@ -24,7 +24,7 @@ const $ = (s, r = document) => r.querySelector(s), ui = $('#ui');
 const store = (k, v) => { try { localStorage[k] = JSON.stringify(v); } catch {} }, load = (k) => { try { return JSON.parse(localStorage[k]); } catch { return null; } };
 
 const app = window.__app = {
-  world: new World($('#c')), audio: new Audio(), tracker: new Tracker(), hud: $('#hud'), seat: 0, input: load('fd_input') || 'camera', game: null, choice: 'dance', song: 0, muted: false, mode: 'home',
+  world: (() => { try { return new World($('#c')); } catch (e) { document.body.insertAdjacentHTML('beforeend', '<div class="modal"><div class="panel"><h2>No graphics here</h2><p>This browser can’t draw Fluffdown. Update it, turn on hardware acceleration in its settings, or try another browser.</p></div></div>'); throw e; } })(), audio: new Audio(), tracker: new Tracker(), hud: $('#hud'), seat: 0, input: load('fd_input') || 'camera', game: null, choice: 'dance', song: 0, muted: false, mode: 'home',
   profile: (() => { const p = load('fd_profile'); if (p) return cleanProfile(p); const r = randomProfile(); const c = (navigator.language.split('-')[1] || '').toLowerCase(); if (COUNTRIES.includes(c)) r.country = c; return r; })(),
   save() { store('fd_profile', this.profile); store('fd_input', this.input); },
   plate: (i, p) => `<div class="plate${i ? '' : ' you'}"><img class="flag" src="${flag(p.country)}" alt="${land(p.country)}"><span>${i ? '' : '<em>You</em> '}${nameText(p.name)}${p.bot ? ' (robot)' : ''}</span><b>0</b></div>`,
@@ -65,11 +65,13 @@ function closeTown() { if (!app.town) return; app.town.dispose(); app.town = nul
 /** Everything is here: two enormous buttons that start a game, and a town full of people to challenge. Without the server you still get the town, with its robots. */
 async function home() {
   if (app.town) { closeDialog(); return; } app.game?.dispose(); app.game = null; app.rival = null; app.pending = null; app.seeking = false; app.placed = false; setCast([]); ui.innerHTML = ''; $('#hud').innerHTML = $('#pops').innerHTML = ''; app.mode = 'town'; stayAwake(false); document.body.classList.remove('playing', 'cammode'); $('#hud').classList.remove('done'); lounge(); if (audio.on) audio.load(SONGS[app.song].id);
-  let sq, me; const T = app.town = new Town(app, { flag, land, toast, report, settings, friend, go, LOGO, invite: invite && (() => { const k = invite; invite = null; goFull(); joinRoom(k); }),
+  let sq, me, tries = 0; const T = app.town = new Town(app, { flag, land, toast, report, settings, friend, go, LOGO, invite: invite && (() => { const k = invite; invite = null; goFull(); joinRoom(k); }),
     send: (m) => { if (!sq) return net.send(m); if (m.t === 'walk') sq.walk(me, m.x, m.z); if (m.t === 'say') sq.say(me, m.i); if (m.t === 'act') sq.act(me, m.i); if (m.t === 'lolly') sq.lolly(me); },
     robot: (g, p) => setTimeout(() => { if (app.town !== T) return; app.choice = g; withInput(() => robot(true, p)); }, 900), use: (k) => (k === 'ranks' ? ranking() : dressing()) }); app.tag = T.tag; T.tag();
-  const up = await online(true); if (app.town !== T) return;
-  if (up) net.send({ t: 'town' }); else { sq = T.local = new Square({ now: () => performance.now() }); me = sq.join({ ...profile }, (m) => T.msg(m)); toast('Can’t reach other players right now, so it’s you and the robots.'); }
+  // The town is never empty: on a slow line the robots come out first, and real people join as soon as the server answers.
+  const alone = () => { if (sq || app.town !== T) return; sq = T.local = new Square({ now: () => performance.now() }); me = sq.join({ ...profile }, (m) => T.msg(m)); }, early = net.up ? 0 : setTimeout(alone, 600);
+  const reach = async () => { const ok = await online(true); clearTimeout(early); if (app.town !== T) return ok; if (ok) { sq?.stop(); sq = T.local = null; net.send({ t: 'town' }); if (tries) toast('You’re back online!'); } else { alone(); if (!tries++) toast('Can’t reach other players right now, so it’s you and the robots.'); setTimeout(() => app.town === T && reach(), Math.min(30000, 1500 * 1.5 ** tries) * (0.7 + Math.random() * 0.6)); } return ok; };
+  const up = await reach(); if (app.town !== T) return;
   if (!app.warmed) { app.warmed = true; if (up) toast(isPhone ? 'Tap to walk. Tap someone to challenge them!' : 'Click or use the arrow keys to walk. Click someone to challenge them!'); setTimeout(() => { if (!app.game) world.warm([0, 1, 2, 3, 4, 5].map((i) => new Avatar({ ...randomLook(), species: i, top: i, legs: i % 4, back: i })), [new Ribbon('#fff').mesh]).catch(() => {}); draw(profile.look, 'hero', 900); }, 1600); }
 }
 const back = home;
@@ -77,7 +79,7 @@ const back = home;
 function go(g) { app.choice = g; goFull(); if (audio.on) audio.load(g === 'dance' ? SONGS[app.song].id : 'court'); withInput(findSomeone); }
 function settings() {
   const opts = [...COUNTRIES].sort((a, b) => land(a).localeCompare(land(b))), seg = (l, k, v, cur) => `<label>${l}</label><div class="seg">${v.map(([id, t]) => `<button data-${k}="${id}" aria-pressed="${String(id) === String(cur)}">${t}</button>`).join('')}</div>`;
-  const d = dialog(`<h2 id="nm">${nameText(profile.name)}</h2><button class="btn small sun" id="reroll">New name</button><div class="set"><label for="ctry">Flag other players see</label><select id="ctry"><option value="earth">Planet Earth (private)</option>${opts.map((c) => `<option value="${c}">${land(c)}</option>`).join('')}</select>${seg('Next song', 's', SONGS.map((s, i) => [i, s.title]), app.song)}${seg('Play with', 'i', [['camera', 'Your body'], ['keys', isPhone ? 'Buttons' : 'Keyboard']], app.input)}</div><div class="acts"><button class="btn small" id="sd">Dress up</button><button class="btn small" id="sr">Ranking</button><button class="btn go" id="n">Done</button></div>`), was = JSON.stringify(profile);
+  const d = dialog(`<h2 id="nm">${nameText(profile.name)}</h2><button class="btn small sun" id="reroll">New name</button><div class="set"><label for="ctry">Flag other players see</label><select id="ctry"><option value="earth">Planet Earth (private)</option>${opts.map((c) => `<option value="${c}">${land(c)}</option>`).join('')}</select>${seg('Next song', 's', SONGS.map((s, i) => [i, s.title]), app.song)}${seg('Play with', 'i', [['camera', 'Your body'], ['keys', isPhone ? 'Buttons' : 'Keyboard']], app.input)}</div><div class="acts"><button class="btn small" id="sd">Dress up</button><button class="btn small" id="sr">Ranking</button><button class="btn go" id="n">Done</button></div><a class="link" href="/privacy.html" target="_blank" rel="noopener">Privacy and safety</a>`), was = JSON.stringify(profile);
   $('#sd', d).onclick = dressing; $('#sr', d).onclick = ranking; $('#ctry', d).value = profile.country; $('#ctry', d).onchange = (e) => { profile.country = e.target.value; app.tag(); }; $('#reroll', d).onclick = () => { profile.name = randomName(); $('#nm').textContent = nameText(profile.name); app.tag(); }; $('#n', d).onclick = () => { closeDialog(); if (JSON.stringify(profile) !== was && app.town && !app.town.local) { net.connect(profile).then(() => net.send({ t: 'town' })).catch(() => {}); } };
   d.addEventListener('click', (e) => { const b = e.target.closest('.seg button'); if (!b) return; b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b)); if (b.dataset.s) { app.song = +b.dataset.s; if (audio.on) audio.load(SONGS[app.song].id); } else { app.input = b.dataset.i; app.save(); if (app.input === 'keys') tracker.stop(); } });
 }
@@ -120,10 +122,10 @@ async function online(quiet) { try { await net.connect(profile); net.send({ t: '
 const dots = '<div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>';
 /** Look for a person, but never leave anyone waiting: a robot steps in after a few seconds. */
 async function findSomeone() {
-  closeDialog(); if (!(await online(true))) { robot(true); return toast('Can’t reach other players right now, so here’s a robot!'); } app.seeking = true; net.send({ t: 'queue', game: app.choice });
-  const m = dialog(`<h2>Finding someone…</h2>${dots}<p id="cd">Robot steps in after 8 seconds</p><div class="acts"><button class="btn go" id="r">Play a robot now</button><button class="btn" id="n" data-back>Cancel</button></div>`), quit = () => { app.seeking = false; clearInterval(t); net.send({ t: 'leave' }); }; let left = 8;
-  const t = setInterval(() => { if (!m.isConnected || !app.seeking) return clearInterval(t); if (--left <= 0) { quit(); robot(); } else $('#cd', m).textContent = `Robot steps in after ${left} second${left > 1 ? 's' : ''}`; }, 1000);
+  app.seeking = true; const m = dialog(`<h2>Finding someone…</h2>${dots}<p id="cd">Robot steps in after 8 seconds</p><div class="acts"><button class="btn go" id="r">Play a robot now</button><button class="btn" id="n" data-back>Cancel</button></div>`), quit = () => { app.seeking = false; clearInterval(t); net.send({ t: 'leave' }); }; let left = 8, t = 0;
   $('#r', m).onclick = () => { quit(); robot(); }; $('#n', m).onclick = () => { quit(); closeDialog(); };
+  const ok = await online(true); if (!m.isConnected || !app.seeking) return; if (!ok) { quit(); robot(true); return toast('Can’t reach other players right now, so here’s a robot!'); } net.send({ t: 'queue', game: app.choice });
+  t = setInterval(() => { if (!m.isConnected || !app.seeking) return clearInterval(t); if (--left <= 0) { quit(); robot(); } else $('#cd', m).textContent = `Robot steps in after ${left} second${left > 1 ? 's' : ''}`; }, 1000);
 }
 async function friend() {
   if (!(await online())) return;
@@ -134,7 +136,7 @@ async function joinRoom(code) { if (await online()) net.send({ t: 'join', code }
 /** Robots are refereed by the server too, so beating one counts for your country. Offline, the page referees and nothing counts. */
 async function robot(offline, who) {
   closeDialog(); if (offline !== true && (await online(true))) return net.send({ t: 'robot', game: app.choice, song: app.song });
-  const link = new LocalLink(app.choice, app.song, (m) => app.game?.link === link && play(m)); begin({ game: app.choice, song: app.song, you: 0, rival: { ...(who || randomProfile()), bot: true } }, link);
+  net.send({ t: 'untown' }); const link = new LocalLink(app.choice, app.song, (m) => app.game?.link === link && play(m)); begin({ game: app.choice, song: app.song, you: 0, rival: { ...(who || randomProfile()), bot: true } }, link);
 }
 /** The world table: this week and all time. */
 async function ranking() {
@@ -145,7 +147,8 @@ async function ranking() {
 }
 
 function onNet(m) {
-  if (app.town && !app.town.local) { if (app.town.msg(m)) return; if (m.t === 'offline') { closeTown(); home(); return; } if (m.t === 'notice' && ['blocked', 'reported'].includes(m.code)) return toast('Done. You won’t see them again.'); }
+  if (m.t === 'hello') { if (m.v && app.build && m.v !== app.build && !app.game && !$('.modal')) return location.reload(); app.build ||= m.v; return; } // a newer version went live: pick it up while nobody is mid-match
+  if (app.town && !app.town.local) { if (app.town.msg(m)) return; if (m.t === 'offline') { closeTown(); home(); return toast('Connection lost. Reconnecting…'); } if (m.t === 'notice' && ['blocked', 'reported'].includes(m.code)) return toast('Done. You won’t see them again.'); }
   if (m.t === 'ranks') { app.award = m; return; }
   if (m.t === 'match') { if (app.game?.link.local) return net.send({ t: 'leave' }); app.seeking = false; app.choice = m.game; const link = { send: (x) => net.send(x), now: () => net.now(), bot: !!m.rival.bot }; if (app.input === 'keys' || (tracker.state === 'on' && (!isPhone || app.placed))) return begin(m, link); app.pending = []; audio.fx('super'); return withInput(() => { const q = app.pending || []; app.pending = null; begin(m, link); q.forEach(play); }, () => { net.send({ t: 'leave' }); if (!app.town) return back(); closeDialog(); app.pending = null; net.send({ t: 'town' }); }); }
   if (app.pending && !app.game) { if (m.t === 'left' || m.t === 'offline') { if (m.t === 'left' && app.town) { closeDialog(); app.pending = null; net.send({ t: 'town' }); } else home(); toast(m.t === 'left' ? 'They had to go.' : 'Connection lost.'); } else if (m.t === 'start') app.pending.push(m); return; }
@@ -197,4 +200,6 @@ function frame(now) {
 }
 const drag = { y: 0 }; let dx = null, tap = 0; $('#c').addEventListener('pointerdown', (e) => { dx = tap = e.clientX; }); addEventListener('pointermove', (e) => { if (dx !== null && app.mode === 'home') { drag.y += (e.clientX - dx) * 0.011; dx = e.clientX; } }); addEventListener('pointerup', (e) => { if (dx !== null && app.mode === 'home' && Math.abs(e.clientX - tap) < 8) app.dress?.(); dx = null; }); // tapping your character opens the wardrobe
 document.addEventListener('visibilitychange', () => { if (document.hidden && app.mode !== 'game') { tracker.stop(); audio.stop(); } else if (app.mode !== 'game') lounge(); });
+// Phones sometimes take the graphics away from a page in the background. If they don't come back, start again.
+$('#c').addEventListener('webglcontextlost', () => { const check = () => { if (document.hidden) return setTimeout(check, 1000); setTimeout(() => { if (world.r?.getContext().isContextLost()) location.reload(); }, 2500); }; check(); });
 home(); requestAnimationFrame(frame);

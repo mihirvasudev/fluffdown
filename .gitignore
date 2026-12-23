@@ -6,3 +6,4 @@ sound-raw
 .claude
 .env*
 .DS_Store
+.azure-last

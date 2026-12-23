@@ -1,0 +1,9 @@
+// npm run check [address]: is the live game really playable? Loads the page, joins the town, and starts a match with a robot.
+import WebSocket from 'ws';
+const url = (process.argv[2] || 'https://fluffdown.com').replace(/\/$/, ''), bad = (m) => { console.error(`FAILED: ${m}`); process.exit(1); }; setTimeout(() => bad('took longer than 40 seconds'), 40000).unref();
+const r = await fetch(url, { signal: AbortSignal.timeout(15000) }).catch((e) => bad(e.message)), html = await r.text(); if (!r.ok || !html.includes('<title>Fluffdown')) bad(`page answered ${r.status}`);
+const js = html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1]; const s = await fetch(url + js); if (!s.ok || !/javascript/.test(s.headers.get('content-type'))) bad('the game code is missing'); if (!/frame-ancestors 'none'/.test(r.headers.get('content-security-policy') || '')) bad('security headers are missing'); if (r.headers.get('set-cookie')) bad('a cookie was set');
+const h = await fetch(`${url}/healthz`); if (!h.ok) bad('health check'); const k = await (await fetch(`${url}/ranks`)).json(); if (!Array.isArray(k.now)) bad('ranking');
+const ws = new WebSocket(`${url.replace(/^http/, 'ws')}/play`, { origin: url }), t0 = Date.now(), send = (m) => ws.send(JSON.stringify(m)); ws.on('error', (e) => bad(`game connection: ${e.message}`)); ws.on('open', () => send({ t: 'hello', token: `uptime-check-${crypto.randomUUID()}` }));
+await new Promise((ok) => ws.on('message', (d) => { const m = JSON.parse(d); if (m.t === 'hello') send({ t: 'town' }); if (m.t === 'town') { if (m.all.length < 7) bad('the town is empty'); send({ t: 'robot', game: 'tennis' }); } if (m.t === 'match') send({ t: 'ready' }); if (m.t === 'start') ok(); })); ws.close();
+console.log(`OK: page, town, ranking and a match all work at ${url} (${Date.now() - t0} ms)`); process.exit();

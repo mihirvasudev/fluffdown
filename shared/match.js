@@ -16,7 +16,7 @@ export class Match {
     this.p = [0, 1].map(() => ({ score: 0, combo: 0, charge: 0, last: -1, best: 0, perfect: 0, free: -1, supers: 0 }));
     this.after(wait, () => this.start());
   }
-  after(ms, fn) { const t = setTimeout(() => { this.timers.delete(t); if (!this.over) fn(); }, ms); this.timers.add(t); return t; }
+  after(ms, fn) { const t = setTimeout(() => { this.timers.delete(t); try { if (!this.over) fn(); } catch (err) { console.error('match step failed', err); this.stop(); } }, ms); this.timers.add(t); return t; }
   all(m) { this.send(0, m); this.send(1, m); }
   setReady(i) { this.ready[i] = true; if (this.ready[0] && this.ready[1]) this.start(); }
   start() {
@@ -36,8 +36,8 @@ export class Match {
   dance(i, e) {
     const me = this.p[i], beat = (this.now() - this.t0) / this.beatMs;
     if (e.k === 'g') {
-      const c = this.s.chart[e.i];
-      if (!c || e.i <= me.last || Math.abs(beat - c[0]) > 4 || !(e.q in PTS)) return;
+      if (!Number.isInteger(e.i) || ![0, 1, 2, 3].includes(e.q)) return; const c = this.s.chart[e.i];
+      if (!c || e.i <= me.last || Math.abs(beat - c[0]) > 4) return;
       me.last = e.i;
       me.combo = e.q ? me.combo + 1 : 0; me.best = Math.max(me.best, me.combo); if (e.q === 3) me.perfect++;
       const pts = Math.round(PTS[e.q] * (c[0] >= 128 ? 2 : 1) * (1 + Math.min(me.combo, 20) * 0.05));

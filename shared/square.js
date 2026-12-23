@@ -16,22 +16,24 @@ export class Square {
   local() { const at = pick(Object.values(PLACES)).at; return this.put(randomProfile(), [at[0] + Math.random() * 3 - 1.5, at[1] + Math.random() * 3 - 1.5], { bot: true, next: this.now() + 1000 + Math.random() * 5000 }); }
   join(profile, send, at) {
     const p = this.put(profile, at || [Math.random() * 5 - 2.5, 5 + Math.random() * 3], { send }); send({ t: 'town', you: p.id, all: [...this.who.values()].map((q) => this.card(q)), ball: this.ball });
-    this.timer ||= setInterval(() => this.tick(), TICK); this.last = this.now(); return p;
+    this.timer ||= setInterval(() => { try { this.tick(); } catch (err) { console.error('square step failed', err); } }, TICK); this.last = this.now(); return p;
   }
   leave(p) { if (!this.who.delete(p.id)) return; this.all({ t: 'out', id: p.id }); if (!this.people.length) this.stop(); }
   stop() { clearInterval(this.timer); this.timer = null; }
-  walk(p, x, z) { [p.tx, p.tz] = stand(+x, +z); const { id, tx, tz } = this.card(p); this.all({ t: 'walk', id, x: +p.x.toFixed(2), z: +p.z.toFixed(2), tx, tz }, p); }
+  /** Only the newest step counts, and the others hear it on the next tick, so nobody can flood the square by tapping fast. */
+  walk(p, x, z) { [p.tx, p.tz] = stand(+x, +z); p.turned = true; }
+  tellWalk(p) { p.turned = false; const { id, x, z, tx, tz } = this.card(p); this.all({ t: 'walk', id, x, z, tx, tz }, p); }
   say(p, i) {
     const now = this.now(); if (!Number.isInteger(i) || !SAY[i] || now - p.said < 1200) return; p.said = now; this.all({ t: 'say', id: p.id, i }, p);
     if (p.bot || !REPLY[i]) return; const near = [...this.who.values()].filter((q) => q.bot && Math.hypot(q.x - p.x, q.z - p.z) < 5).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
     if (near) { near.next = now + 4000; near.answer = { at: now + 900, i: pick(REPLY[i]) }; }
   }
   act(p, i) { const now = this.now(); if (!Number.isInteger(i) || !ACTS[i] || now - p.acted < 900) return; p.acted = now; this.all({ t: 'act', id: p.id, i }, p); }
-  lolly(p) { if (placeAt(p.x, p.z) !== 'lolly') return; p.lolly = 1 + Math.floor(Math.random() * 3); this.all({ t: 'lolly', id: p.id, i: p.lolly }); }
+  lolly(p) { const at = this.now(); if (placeAt(p.x, p.z) !== 'lolly' || at - (p.fed || 0) < 600) return; p.fed = at; p.lolly = 1 + Math.floor(Math.random() * 3); this.all({ t: 'lolly', id: p.id, i: p.lolly }); }
   tick() {
     const now = this.now(), dt = Math.min(1, (now - this.last) / 1000), b = this.ball; this.last = now; let kick = false;
     for (const p of this.who.values()) {
-      const moving = step(p, dt), dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz) || 1;
+      if (p.turned) this.tellWalk(p); const moving = step(p, dt), dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz) || 1;
       if (moving && d < 1.05) { const v = 7.5 + Math.random() * 1.5; b.vx = dx / d * v; b.vz = dz / d * v; kick = true; }
       if (p.bot) this.think(p, now, moving);
     }

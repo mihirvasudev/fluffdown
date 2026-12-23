@@ -1,0 +1,15 @@
+# Plays a few seconds of the live game every half hour. GitHub emails the owner when it fails.
+name: live site
+on: { schedule: [{ cron: '7,37 * * * *' }], workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  check:
+    if: github.repository == 'mihirvasudev/fluffdown'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --ignore-scripts --omit=dev
+      - run: npm run check || (sleep 60 && npm run check)

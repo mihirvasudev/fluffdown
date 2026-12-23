@@ -38,3 +38,10 @@ Cameras need `https` (or localhost), so host it behind TLS. The server needs Web
 
 ## Licence
 The code is MIT, see `LICENSE`. The music, effects and announcer in `public/audio` were made for Fluffdown with ElevenLabs and saved as files; the game never calls ElevenLabs while it runs. They are here so the game sounds right when you run it. If you want to use them in something else, check the ElevenLabs terms first. `npm run sound` makes a new set with your own account.
+
+## Running it for real
+- `AZ_NAME=fluffdown AZ_HOST=fluffdown.com npm run azure` builds and puts it live. `npm run azure -- --back` (same settings) puts the previous package back.
+- `npm run check` plays a few seconds of the live game. GitHub runs it every half hour and emails the owner if it fails.
+- The save file is written safely, copied once a day for 7 days (`moderation.json.day0` to `day6`), and restored by itself if damaged.
+- Limits, changeable as settings: `MAX_PEOPLE` 3000, `MAX_PER_NET` 80 open from one internet connection, `MAX_NEW_PER_NET` 240 new a minute. The lobby lives in one server's memory, so run exactly one.
+- Known limit: a dance player's own device judges their timing. The server checks that moves exist and come at the right moment, and caps ranking points per player and per connection, but a determined cheat can still claim perfect timing.
