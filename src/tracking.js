@@ -1,5 +1,6 @@
 import { restPose, matchArm } from '../shared/pose.js';
 import { Hand } from '../shared/hand.js';
+import { Hands } from '../shared/hands.js';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 class Euro { // smooth when still, instant when fast
   constructor(min = 1.6, beta = 0.5) { this.m = min; this.b = beta; this.d = 0; }
@@ -7,7 +8,9 @@ class Euro { // smooth when still, instant when fast
 }
 /** Webcam -> avatar pose. The video element never leaves this page; nothing here records or uploads. */
 export class Tracker {
-  constructor() { this.pose = restPose(); this.state = 'off'; this.ok = false; this.lm = null; this.onSwing = null; this.base = null; this.cool = [0, 0]; this.last = [null, null]; this.fps = 0; this.hand = new Hand(); this.see = ''; this.cand = ''; this.act = [0, 0, 0]; this.fore = [false, false]; }
+  constructor() { this.pose = restPose(); this.state = 'off'; this.ok = false; this.lm = null; this.onSwing = null; this.base = null; this.cool = [0, 0]; this.last = [null, null]; this.fps = 0; this.hand = new Hand(); this.see = ''; this.cand = ''; this.act = [0, 0, 0]; this.fore = [false, false]; this.hands = new Hands(); this.bare = false; this.onHand = null; }
+  /** Bare hands only (blasters and boxing), or the whole body (dance and tennis). */
+  hold(on) { this.bare = on; this.hands.reset(); this.hand.reset(); this.see = this.cand = ''; this.ok = false; this.lm = null; }
   start() { if (this.state === 'on') return Promise.resolve(); return (this.starting ||= this._start().finally(() => { this.starting = null; })); }
   async _start() {
     this.state = 'camera';
@@ -21,10 +24,10 @@ export class Tracker {
     this.w.onmessage = ({ data }) => { this.busy = false; if (data.t && !data.soft && this.state === 'on') this.result(data); };
     if (this.state === 'off') return; this.hand.reset(); this.state = 'on'; this.busy = false; this.pump(this.run = {});
   }
-  stop() { this.stream?.getTracks().forEach((t) => t.stop()); this.state = 'off'; this.ok = false; this.lm = null; this.base = null; this.see = this.cand = ''; this.act.fill(0); this.hand.reset(); }
+  stop() { this.stream?.getTracks().forEach((t) => t.stop()); this.state = 'off'; this.ok = false; this.lm = null; this.base = null; this.see = this.cand = ''; this.act.fill(0); this.hand.reset(); this.hands.reset(); }
   async pump(run) {
     if (this.state !== 'on' || run !== this.run) return;
-    const v = this.video; if (!this.busy && v.readyState >= 2 && v.currentTime !== this.vt) { this.vt = v.currentTime; this.busy = true; try { const frame = await createImageBitmap(v); this.w.postMessage({ frame, t: performance.now() }, [frame]); } catch { this.busy = false; } }
+    const v = this.video; if (!this.busy && v.readyState >= 2 && v.currentTime !== this.vt) { this.vt = v.currentTime; this.busy = true; try { const frame = await createImageBitmap(v); this.w.postMessage({ frame, hands: this.bare, t: performance.now() }, [frame]); } catch { this.busy = false; } }
     setTimeout(() => this.pump(run), 8);
   }
   /**
@@ -36,7 +39,14 @@ export class Tracker {
   arm(key) { let q = 0; for (const s of [0, 1]) if (this.act[s] > 1.1) { const m = matchArm(this.pose, key, s * 6, this.fore[s]); q = Math.max(q, m > 0.78 ? 3 : m > 0.58 ? 2 : 1); } return q || (this.act[2] > 5 ? 2 : this.act[2] > 2.2 ? 1 : 0); }
   /** Only a hand in view: the one nearest to where it was. Mirrored, so your right is the screen's right. */
   palm(t, hands) { const v = this.video, a = v.videoWidth / v.videoHeight, H = this.hand, l = (hands || []).map((h) => ({ x: (1 - h.x) * a, y: 1 - h.y, s: h.s })).sort((p, q) => (H.p ? Math.hypot(p.x - H.p[0], p.y - H.p[1]) - Math.hypot(q.x - H.p[0], q.y - H.p[1]) : q.s - p.s)), w = H.see(l[0] || null, t); if (w) this.onSwing?.(w); this.act[2] = Math.max(this.act[2], H.v); return !!H.p; }
-  result({ t, lm, wl, hands }) {
+  /** Bare hands. From too far away to see fingers, the wrists still point. */
+  bareHands({ t, lm, hands, only }) {
+    const v = this.video, a = v.videoWidth / v.videoHeight, dt = cl((t - (this.t || t - 33)) / 1000, 0.008, 0.2); this.t = t; this.fps += (1 / dt - this.fps) * 0.1; let l = (only ? hands : []).map((h) => ({ x: (1 - h.px) * a, y: 1 - h.py, s: h.s, open: h.open })); this.ok = false; this.lm = null;
+    if (!only && lm) { const sw = Math.max(0.08, Math.hypot((lm[11].x - lm[12].x) * a, lm[11].y - lm[12].y)); l = [16, 15].filter((i) => (lm[i].visibility ?? 1) > 0.5 && lm[i].y < Math.max(lm[23].y, lm[24].y) - 0.03 && lm[i].y < 1 && lm[i].x > 0 && lm[i].x < 1).map((i) => ({ x: (1 - lm[i].x) * a, y: 1 - lm[i].y, s: sw * 0.5, open: null })); }
+    for (const g of this.hands.see(l, t)) this.onHand?.(g); this.watch(this.hands.lost ? '' : 'hand', dt);
+  }
+  result({ t, lm, wl, hands, only }) {
+    if (this.bare) return this.bareHands({ t, lm, hands, only }); if (only) return;
     const dt = cl((t - (this.t || t - 33)) / 1000, 0.008, 0.2); this.t = t; this.fps += (1 / dt - this.fps) * 0.1; for (let i = 0; i < 3; i++) this.act[i] *= Math.exp(-dt / 0.3);
     if (!lm) { this.ok = false; this.lm = null; this.last = [null, null]; this.watch(this.palm(t, hands) ? 'arm' : '', dt); return; }
     this.F ||= Array.from({ length: 33 * 3 }, () => new Euro()); this.G ||= Array.from({ length: 66 }, () => new Euro(1.8, 1.2));
@@ -74,6 +84,7 @@ export class Tracker {
     const g = cv.getContext('2d'), w = cv.width, h = cv.height; g.save(); g.fillStyle = '#26202f'; g.fillRect(0, 0, w, h); g.translate(w, 0); g.scale(-1, 1);
     const v = this.video; if (!v?.videoWidth) { g.restore(); return; } const s = Math.max(w / v.videoWidth, h / v.videoHeight), vw = v.videoWidth * s, vh = v.videoHeight * s, ox = (w - vw) / 2, oy = (h - vh) / 2;
     if (showVideo) { g.globalAlpha = 0.55; g.drawImage(v, ox, oy, vw, vh); g.globalAlpha = 1; }
+    if (this.bare) for (const q of this.hands.all) { g.fillStyle = q.fist ? '#ff6f59' : '#4be08c'; g.beginPath(); g.arc(ox + (1 - q.x / (v.videoWidth / v.videoHeight)) * vw, oy + (1 - q.y) * vh, w * (q.fist ? 0.075 : 0.11), 0, 7); g.fill(); }
     { const H = this.hand; if (H.p && this.see === 'arm') { g.fillStyle = '#4be08c'; g.beginPath(); g.arc(ox + (1 - H.p[0] / (v.videoWidth / v.videoHeight)) * vw, oy + (1 - H.p[1]) * vh, w * 0.08, 0, 7); g.fill(); } }
     const l = this.lm; if (l) { g.lineCap = 'round'; g.lineWidth = w * 0.028; const P = (i) => [ox + l[i].x * vw, oy + l[i].y * vh]; for (const [c, ...k] of [['#ffd23f', 11, 12, 24, 23, 11], ['#ff6f59', 12, 14, 16], ['#2fd6c3', 11, 13, 15], ['#fff3dc', 24, 26, 28], ['#fff3dc', 23, 25, 27]]) { g.strokeStyle = c; g.beginPath(); k.filter((i) => (l[i].visibility ?? 1) > 0.4).forEach((i, n) => g[n ? 'lineTo' : 'moveTo'](...P(i))); g.stroke(); } const [x, y] = P(0); g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(x, y, w * 0.05, 0, 7); g.fill(); }
     g.restore();

@@ -1,7 +1,7 @@
 import { SONGS } from './songs.js';
 /** The robot in the other seat. Lives beside the referee: on the server normally, in the page when offline. */
 export class Robot {
-  constructor(match) { this.m = match; this.T = new Set(); match.setReady(1); }
+  constructor(match) { this.m = match; this.T = new Set(); match.bot?.(1); match.setReady(1); } // the newer games play their own robots
   at(ms, fn) { const t = setTimeout(() => { this.T.delete(t); try { fn(); } catch (err) { console.error('robot step failed', err); } }, Math.max(0, ms)); this.T.add(t); }
   stop() { for (const t of this.T) clearTimeout(t); this.T.clear(); }
   hear(x) {

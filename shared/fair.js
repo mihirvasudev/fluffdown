@@ -1,0 +1,76 @@
+// The fairground: walls, gates, machines and spawn holes. The server and the page walk by exactly the same map.
+export const R = 21, BODY = 0.42; // half the fairground's width; how fat a player is
+/** [x, z, width, depth, what] */
+export const BOXES = [
+  [-15.5, -1, 11, 1, 'wall'], [-4, -1, 8, 1, 'wall'], [4, -1, 8, 1, 'wall'], [15.5, -1, 11, 1, 'wall'], [0, -18.5, 1, 5, 'wall'], [0, -6.5, 1, 11, 'wall'],
+  [-12.5, 15, 5, 3, 'stall'], [12.5, 15, 5, 3, 'stall2'], [-15, 5, 3, 5, 'stall3'], [15, 5, 3, 5, 'stall4'], [-6.5, 4, 2, 2, 'crate'], [6.5, 4, 2, 2, 'crate'],
+  [-17, -15, 3, 3, 'crate'], [-5, -17, 4, 2, 'stall'], [-17, -5.5, 2, 3, 'crate'], [8, -8, 7, 2.4, 'train'], [14.5, -15.5, 7, 2.4, 'train2'], [18, -6, 3, 3, 'hut'], [5, -16.5, 2, 2, 'crate'],
+];
+export const ROUND = [[0, 10, 3.7, 'carousel'], [-10.5, -10.5, 2.4, 'cannon']];
+/** Boarded-up ways through. Closed until somebody pays, and always open in a duel. */
+export const GATES = [{ x: -9, z: -1, w: 2, d: 1, cost: 750, name: 'the Big Top' }, { x: 9, z: -1, w: 2, d: 1, cost: 1000, name: 'the Ghost Train' }];
+/** Blasters. rate = shots a second, near/far = metres where the punch starts to fade, splash = metres. */
+export const GUNS = [
+  { id: 'popper', name: 'Cork Popper', dmg: 26, head: 2, rate: 5, mag: 12, load: 1.1, far: 34, col: '#ffc91f', auto: false },
+  { id: 'sprayer', name: 'Bubble Sprayer', dmg: 19, head: 1.6, rate: 11, mag: 36, load: 1.6, far: 26, col: '#37c8f0', auto: true },
+  { id: 'custard', name: 'Custard Cannon', dmg: 120, head: 1.3, rate: 1.5, mag: 6, load: 2, far: 9, col: '#ffe14a', wide: 2.2, pierce: 3, auto: false },
+  { id: 'zapper', name: 'Star Zapper', dmg: 46, head: 2, rate: 7, mag: 28, load: 1.7, far: 40, col: '#7dff5a', auto: true },
+  { id: 'cake', name: 'Cake Launcher', dmg: 230, head: 1, rate: 1.3, mag: 5, load: 2.3, far: 30, col: '#ff8fb8', splash: 3.4, auto: false },
+  { id: 'rainbow', name: 'Rainbow Ray', dmg: 210, head: 1.5, rate: 2.6, mag: 14, load: 2.1, far: 45, col: '#ff5af0', pierce: 9, auto: true },
+];
+export const PERKS = [{ id: 'heart', name: 'Heart Pop', say: 'Take twice the hits', col: '#f4402c' }, { id: 'feet', name: 'Fizzy Feet', say: 'Run faster', col: '#37c8f0' }, { id: 'quick', name: 'Quick Slurp', say: 'Reload twice as fast', col: '#7dff5a' }];
+/** Everything you can walk up to and use. y is which way it faces. */
+export const SPOTS = [
+  { k: 'gun', g: 1, x: -20.2, z: 10, y: Math.PI / 2, cost: 600 }, { k: 'gun', g: 2, x: 20.2, z: 10, y: -Math.PI / 2, cost: 900 },
+  { k: 'gun', g: 3, x: -10.5, z: -20.2, y: 0, cost: 1600 }, { k: 'gun', g: 4, x: 20.2, z: -11, y: -Math.PI / 2, cost: 2400 },
+  { k: 'perk', p: 0, x: 0, z: 0.2, y: 0, cost: 2000 }, { k: 'perk', p: 1, x: -20, z: -10.5, y: Math.PI / 2, cost: 1800 }, { k: 'perk', p: 2, x: 11, z: -20, y: 0, cost: 1600 },
+  { k: 'box', x: 4, z: -20, y: 0, cost: 950 }, { k: 'oven', x: -4.5, z: -20, y: 0, cost: 3500 },
+  { k: 'gate', i: 0, x: -9, z: -1, cost: 750 }, { k: 'gate', i: 1, x: 9, z: -1, cost: 1000 },
+  { k: 'ride', r: 0, x: 3.2, z: 6.8, y: 2.6, cost: 400 }, { k: 'ride', r: 1, x: -8.1, z: -8.9, y: 0.9, cost: 250 }, { k: 'ride', r: 2, x: 1.7, z: -13.4, y: 1.2, cost: 500 },
+];
+/** The rides still work, sort of. secs = how long one runs, rest = how long until it can run again. */
+export const RIDES = [{ id: 'whirl', name: 'Wild Carousel', say: 'Flings monsters away', secs: 10, rest: 35 }, { id: 'human', name: 'Human Cannonball', say: 'Fires YOU across the fair', secs: 1.7, rest: 14 }, { id: 'ghost', name: 'Ghost Train', say: 'Flattens everything on the track', secs: 8, rest: 35 }];
+export const WARPS = [[-18.6, 14], [19.4, -14]]; // two doors that lead to each other, once the Ghost Train yard is open
+export const RAIL = -11.6, LAND = [0, 2.6]; // where the ghost train runs, and where a human cannonball comes down
+/** Where monsters climb out. a: which area (0 always, 1 and 2 behind their gate). */
+export const HOLES = [[-18.5, 18.5, 0], [18.5, 18.5, 0], [0, 18.5, 0], [-18.5, 1.6, 0], [18.5, 1.6, 0], [-18.5, -18.8, 1], [-2.4, -3.4, 1], [-12.8, -5, 1], [18.5, -18.8, 2], [2.4, -3.4, 2], [12, -11.7, 2]];
+export const STARTS = [[-2.2, 4.6], [2.2, 4.6]], RESPAWN = [[-17, 17], [17, 17], [-19, -12], [19, -18.5], [-3, -10], [3, -11], [0, 2.4]];
+
+export const areas = (open) => [true, open[0], open[1] ];
+export function blocked(x, z, r, open) {
+  if (!(Math.abs(x) <= R - r && Math.abs(z) <= R - r)) return true;
+  for (const b of BOXES) if (Math.abs(x - b[0]) < b[2] / 2 + r && Math.abs(z - b[1]) < b[3] / 2 + r) return true;
+  for (let i = 0; i < 2; i++) { const b = GATES[i]; if (!open[i] && Math.abs(x - b.x) < b.w / 2 + r && Math.abs(z - b.z) < b.d / 2 + r) return true; }
+  for (const c of ROUND) if (Math.hypot(x - c[0], z - c[1]) < c[2] + r) return true; return false;
+}
+/** Walk with sliding along walls. Changes and returns p. */
+export function slide(p, dx, dz, r, open) {
+  const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.25)); dx /= n; dz /= n;
+  for (let i = 0; i < n; i++) {
+    if (!blocked(p.x + dx, p.z + dz, r, open)) { p.x += dx; p.z += dz; continue; }
+    if (dx && !blocked(p.x + dx, p.z, r, open)) p.x += dx; else if (dz && !blocked(p.x, p.z + dz, r, open)) p.z += dz;
+    else for (const c of ROUND) { const ox = p.x - c[0], oz = p.z - c[1], d = Math.hypot(ox, oz); if (d < c[2] + r + 0.4) { const s = Math.sign(ox * dz - oz * dx) || 1, l = Math.hypot(dx, dz) * 0.8, tx = p.x - oz / d * l * s + ox / d * 0.02, tz = p.z + ox / d * l * s + oz / d * 0.02; if (!blocked(tx, tz, r, open)) { p.x = tx; p.z = tz; } } }
+  } return p;
+}
+/** Can you see from here to there? */
+export function clear(x0, z0, x1, z1, open, pad = 0) {
+  const dx = x1 - x0, dz = z1 - z0, box = (x, z, w, d) => { let a = 0, b = 1; for (const [o, v, lo, hi] of [[x0, dx, x - w / 2 - pad, x + w / 2 + pad], [z0, dz, z - d / 2 - pad, z + d / 2 + pad]]) { if (Math.abs(v) < 1e-9) { if (o < lo || o > hi) return false; } else { let s = (lo - o) / v, e = (hi - o) / v; if (s > e) [s, e] = [e, s]; a = Math.max(a, s); b = Math.min(b, e); if (a > b) return false; } } return true; };
+  for (const b of BOXES) if (box(b[0], b[1], b[2], b[3])) return false;
+  for (let i = 0; i < 2; i++) if (!open[i] && box(GATES[i].x, GATES[i].z, GATES[i].w, GATES[i].d)) return false;
+  const l2 = dx * dx + dz * dz || 1e-9; for (const [x, z, r] of ROUND) { const t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / l2)); if (Math.hypot(x0 + dx * t - x, z0 + dz * t - z) < r + pad) return false; } return true;
+}
+// ---- the way round obstacles: how many steps each square metre is from a goal ----
+export const W = R * 2; const cell = (v) => Math.max(0, Math.min(W - 1, Math.floor(v + R))), free = new Map();
+function floor(open) { const k = `${+open[0]}${+open[1]}`; if (!free.has(k)) { const f = new Uint8Array(W * W); for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) f[j * W + i] = blocked(i - R + 0.5, j - R + 0.5, 0.36, open) ? 0 : 1; free.set(k, f); } return free.get(k); }
+const Q = new Int32Array(W * W);
+export function field(x, z, open, out = new Int16Array(W * W)) {
+  const f = floor(open); out.fill(-1); let h = 0, t = 0; const s = cell(z) * W + cell(x); out[s] = 0; Q[t++] = s;
+  while (h < t) { const c = Q[h++], i = c % W, d = out[c] + 1; for (const n of [i ? c - 1 : -1, i < W - 1 ? c + 1 : -1, c - W, c + W]) if (n >= 0 && n < W * W && out[n] < 0 && f[n]) { out[n] = d; Q[t++] = n; } } return out;
+}
+export const steps = (f, x, z) => f[cell(z) * W + cell(x)];
+/** Which way to go from here: towards the neighbouring square with the fewest steps left. */
+export function downhill(f, x, z) {
+  const i = cell(x), j = cell(z), here = f[j * W + i]; let best = here < 0 ? 1e9 : here, bx = 0, bz = 0; const at = (a, b) => (a < 0 || b < 0 || a >= W || b >= W ? -1 : f[b * W + a]);
+  for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const v = at(i + a, j + b); if (v < 0 || (a && b && (at(i + a, j) < 0 || at(i, j + b) < 0))) continue; const q = v + (a && b ? -0.4 : 0); if (q < best) { best = q; bx = i + a - R + 0.5 - x; bz = j + b - R + 0.5 - z; } }
+  const l = Math.hypot(bx, bz) || 1; return [bx / l, bz / l];
+}

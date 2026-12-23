@@ -16,6 +16,7 @@ const TRACKS = {
 for (const [id, bpm, root, scale, from] of [['mango', 106, 50, 'min', 'sauce'], ['bubble', 126, 52, 'maj', 'peach'], ['sunny', 112, 55, 'maj', 'peach'], ['potato', 98, 57, 'min', 'sauce'], ['sock', 102, 48, 'min', 'sauce'], ['neon', 120, 53, 'min', 'moon'], ['pixel', 128, 48, 'maj', 'peach'], ['coconut', 110, 50, 'maj', 'sauce'], ['chai', 118, 52, 'min', 'moon'], ['glow', 130, 57, 'min', 'moon'], ['barn', 116, 55, 'maj', 'peach'], ['goat', 122, 50, 'min', 'sauce'], ['twist', 120, 57, 'maj', 'peach'], ['banana', 128, 53, 'min', 'sauce'], ['lantern', 112, 52, 'maj', 'moon']]) TRACKS[id] = { ...TRACKS[from], bpm, root, scale };
 TRACKS.lounge = { ...TRACKS.peach, bpm: 96, swing: 0.18 };
 TRACKS.court = { ...TRACKS.peach, bpm: 122, root: 55 };
+TRACKS.fright = { ...TRACKS.moon, bpm: 126, root: 52 }; TRACKS.ring = { ...TRACKS.sauce, bpm: 100, root: 50 };
 const LAYERS = { // which instruments play in each part of a song
   intro: 'hat chord', groove: 'kick clap hat bass chord lead', build: 'roll clap chord arp rise', drop: 'kick clap hat bass chord hook arp', solo0: 'kick clap hat bass wah', solo1: 'kick clap hat bass wah chord', final: 'kick clap hat bass chord hook arp', end: 'chord',
   lounge: 'softkick hat bass chord', court: 'kick clap hat bass chord',
