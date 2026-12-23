@@ -115,3 +115,9 @@ export const SONGS = [
     ...phrase(64, 2, 'dabR dabL dabR dabL heart sun heart . noodle plane noodle plane pokeR pokeL sky .'),
     ...phrase(128, 2, 'plane heart plane heart dabR dabL whooshR whooshL noodle sun noodle sun robotR robotL hug heart')] },
 ];
+
+/** A real shuffle: random, but nothing comes round again until everything in `heard` has had its turn, and never the same song twice running. Adds its pick to `heard`. */
+export function shuffled(heard, random = Math.random) {
+  let left = SONGS.map((_, i) => i).filter((i) => !heard.includes(i)); if (!left.length) { const last = heard.at(-1); heard.length = 0; left = SONGS.map((_, i) => i).filter((i) => i !== last); }
+  const i = left[Math.floor(random() * left.length)]; heard.push(i); return i;
+}

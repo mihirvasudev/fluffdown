@@ -2,11 +2,11 @@
 // Players are only ever told each other's catalogue name, country and look. No IPs, no ids, no video.
 import http from 'node:http';
 import path from 'node:path';
-import { createHash, createHmac, randomInt } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { Match } from '../shared/match.js';
-import { SONGS } from '../shared/songs.js';
+import { SONGS, shuffled } from '../shared/songs.js';
 import { validMove } from '../shared/pose.js';
 import { Robot } from '../shared/robot.js';
 import { Square, ROOM } from '../shared/square.js';
@@ -47,14 +47,16 @@ function robotMatch(c, game, song, rival = randomProfile()) {
   leave(c); exitTown(c); rooms.quit(c); let r; const m = new Match({ game, song, send: (i, msg) => (i ? r?.hear(msg) : tell(c, msg)), onEnd: () => award(m, [c], true) });
   c.match = m; c.seat = 0; c.rival = null; c.lastRival = null; c.flag = c.profile.country; r = c.robot = new Robot(m); tell(c, { t: 'match', game, song, you: 0, rival: { ...rival, bot: true } });
 }
+/** A song neither of them has had lately. */
+const fresh = (a, b) => shuffled([...new Set([...(a.heard || []), ...(b.heard || [])])]), hear = (c, song) => { c.heard = [...(c.heard || []).filter((x) => x !== song), song].slice(-(SONGS.length >> 1)); };
 function pair(a, b, game, song, wait, room) {
   if (!room) { rooms.quit(a); rooms.quit(b); } unqueue(a); unqueue(b); exitTown(a); exitTown(b);
   const ps = [a, b];
-  const m = new Match({ game, wait, song: song ?? randomInt(SONGS.length), send: (i, msg) => tell(ps[i], msg), onEnd: () => {
+  const m = new Match({ game, wait, song: song ?? fresh(a, b), send: (i, msg) => tell(ps[i], msg), onEnd: () => {
     ps.forEach((p, i) => { p.lastRival = ps[1 - i]?.id; if (room) p.match = p.rival = null; }); award(m, ps, false); // friends simply go back to their room
-    if (room) { const [x, y] = m.p.map((p) => p.score); if (x !== y) rooms.won(room, ps[x > y ? 0 : 1]); }
+    if (room) { const [x, y] = m.p.map((p) => p.score); if (game === 'dance') { room.song = fresh(a, b); } rooms.won(room, x === y ? null : ps[x > y ? 0 : 1]); } // a new song is already waiting for the rematch
   } });
-  ps.forEach((p, i) => { p.match = m; p.seat = i; p.rival = ps[1 - i]; p.lastRival = ps[1 - i].id; p.again = false; p.flag = p.profile.country; });
+  ps.forEach((p, i) => { p.match = m; p.seat = i; p.rival = ps[1 - i]; p.lastRival = ps[1 - i].id; p.again = false; p.flag = p.profile.country; if (game === 'dance') hear(p, m.song); });
   ps.forEach((p, i) => tell(p, { t: 'match', game, song: m.song, you: i, rival: ps[1 - i].profile, friend: friends.are(p.id, ps[1 - i].id) }));
 }
 function enqueue(c, game) {
@@ -145,7 +147,7 @@ const on = {
   },
   again(c) {
     if (!c.match?.over || !c.rival || c.room) return; c.again = true;
-    if (c.rival.again) { const { game, song } = c.match; pair(c.rival, c, game, game === 'dance' ? (song + 1) % SONGS.length : 0); } else tell(c.rival, { t: 'again' });
+    if (c.rival.again) { const { game } = c.match; pair(c.rival, c, game, game === 'dance' ? undefined : 0); } else tell(c.rival, { t: 'again' });
   },
   block(c, m) { const id = target(c, m); if (id) { block(c, id); leave(c); rooms.quit(c); if (c.square) enterTown(c, c.square); tell(c, { t: 'notice', code: 'blocked' }); } },
   report(c, m) {

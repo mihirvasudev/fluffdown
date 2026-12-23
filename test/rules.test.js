@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { restPose, setArm, sanitize, movePose, matchPose, gradeOf, MOVES, MOVE_KEYS, moveIndex, nearestMove, validMove, RIG } from '../shared/pose.js';
-import { SONGS } from '../shared/songs.js';
+import { SONGS, shuffled } from '../shared/songs.js';
 import { Match, WIN_POINTS } from '../shared/match.js';
 import { cleanProfile } from '../shared/catalog.js';
 
@@ -60,3 +60,4 @@ test('tennis referee enforces turns and finishes a game', () => {
   }
   m.end(); assert.equal(end.winner, 0);
 });
+test('songs are shuffled: every one is played before any comes back, and never twice running', () => { const heard = [], out = []; for (let i = 0; i < SONGS.length * 20; i++) out.push(shuffled(heard)); for (let k = 0; k < 20; k++) assert.equal(new Set(out.slice(k * SONGS.length, (k + 1) * SONGS.length)).size, SONGS.length); out.forEach((x, i) => i && assert.notEqual(x, out[i - 1])); assert.notDeepEqual(out.slice(0, SONGS.length), SONGS.map((_, i) => i)); });
