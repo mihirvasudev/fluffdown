@@ -119,7 +119,7 @@ html,body{overscroll-behavior:none;touch-action:manipulation;-webkit-text-size-a
 /* played from two metres away: the next move is the biggest thing on the glass */
 .cammode .lane{left:120px;bottom:calc(24px + var(--sb));scale:1.55}.cammode .combo{bottom:calc(290px + var(--sb));font-size:2.2rem}.cammode .tip{bottom:calc(380px + var(--sb));font-size:1.7rem}.cammode .tip.low{bottom:calc(60px + var(--sb))}.cammode .sect{font-size:1.7rem}
 .versus .vs:first-child{clip-path:polygon(0 0,100% 0,100% 42.4%,0 56.6%)}.versus .vs:nth-child(2){clip-path:polygon(0 57.6%,100% 43.4%,100% 100%,0 100%)}.versus{background:var(--ink)}.vs{font-size:9.5vw}.vs canvas{height:auto;width:104vw;bottom:49%;left:62%}.vs:nth-child(2) canvas{left:36%;bottom:-6%}.vs p{bottom:auto;top:calc(5vh + var(--st));max-width:80vw}.vs:nth-child(2) p{bottom:calc(4vh + var(--sb));top:auto}.versus>b{top:50%;font-size:30vw}
-.scores b{font-size:2rem}.modal.res>.panel .acts .btn{flex:1 1 100%;font-size:1.5rem}
+.scores{gap:8px}.scores div{min-width:0;padding:14px 4px}.scores b{font-size:min(2rem,7.6vw)}.modal .scores b small{display:block;margin:4px 0 0}.modal.res>.panel .acts .btn{flex:1 1 100%;font-size:1.5rem}
 }
 /* sideways: character left, controls right */
 @media (max-height:560px){

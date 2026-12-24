@@ -1,6 +1,6 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import { spawn } from 'node:child_process'; import os from 'node:os'; import path from 'node:path'; import WebSocket from 'ws';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { spawn } from 'node:child_process'; import net from 'node:net'; import os from 'node:os'; import path from 'node:path'; import WebSocket from 'ws';
 import { ACTS, PLACES, REACH, RX, RZ, SNOWBALL, SOLID, SAY, aimAt, canHit, hit, isXmas, roll, stand, step } from '../shared/town.js'; import { Square } from '../shared/square.js'; import { XMAS } from '../src/xmas.js'; import { cleanProfile } from '../shared/catalog.js';
-const PORT = 5393, srv = spawn('node', ['server/index.js'], { env: { ...process.env, PORT, DATA_FILE: path.join(os.tmpdir(), `fd-town-${process.pid}.json`) } }); await new Promise((r) => srv.stdout.once('data', r)); test.after(() => srv.kill());
+const PORT = await new Promise((r) => { const s = net.createServer().listen(0, () => { const { port } = s.address(); s.close(() => r(port)); }); }), srv = spawn('node', ['server/index.js'], { env: { ...process.env, PORT, DATA_FILE: path.join(os.tmpdir(), `fd-town-${process.pid}.json`) } }); await new Promise((r) => srv.stdout.once('data', r)); test.after(() => srv.kill());
 const free = (x, z) => SOLID.every(([a, b, r]) => Math.hypot(x - a, z - b) >= r) && Math.hypot(x / RX, z / RZ) < 1.05;
 test('a walk always ends, without shuffling, also on a fast screen and right up against a stall', () => { // it used to go on for ever 98 times out of 100
   for (const hz of [60, 120, 10]) for (let i = 0; i < 600; i++) {
@@ -52,4 +52,9 @@ test('a snowball travels as its own news, within the limits of every action, and
 });
 test('a snowball reaches the other people in the square, and the thrower only once', async () => {
   const a = await client(), b = await client(), far = b.town.all.find((p) => p.bot); a.send({ t: 'act', i: [SNOWBALL, far.id] }); const m = await b.wait('snow', (k) => k.id === a.id); assert.deepEqual(Object.keys(m).sort(), ['id', 't', 'to']); a.send({ t: 'act', i: 0 }); await nap(150); assert.ok(!a.log.some((k) => k.t === 'snow' && k.id === a.id)); assert.ok(!b.log.some((k) => k.t === 'act' && k.id === a.id)); a.ws.close(); b.ws.close();
+});
+test('a question card that is thrown away takes its timer along', async (t) => {
+  const { registerHooks } = await import('node:module'); registerHooks({ load: (url, ctx, next) => (url.endsWith('.css') ? { format: 'module', source: '', shortCircuit: true } : next(url, ctx)) }); const el = () => ({ setAttribute() {}, append() {}, remove() {}, style: {} }), was = globalThis.document; globalThis.document = { createElement: el, querySelector: el, addEventListener() {} }; t.after(() => { globalThis.document = was; }); const { Town } = await import('../src/town.js');
+  t.mock.timers.enable({ apis: ['setTimeout'] }); const sent = [], T = Object.assign(Object.create(Town.prototype), { ui: { flag: () => '' }, app: { audio: { fx() {} } }, send: (m) => sent.push(m), speak() {}, ps: new Map(), cam() {}, count() {}, ball: {} }), p = (id) => ({ id, name: [1, 1, 1], country: 'jp' });
+  T.asked(p(7), 'dance'); T.msg({ t: 'town', you: 1, all: [], ball: {} }); assert.equal(T.inv, null); t.mock.timers.tick(20000); assert.deepEqual(sent, [], 'it does not say no by itself later'); T.asked(p(7), 'dance'); T.asked(p(7), 'fight'); t.mock.timers.tick(14000); assert.deepEqual(sent, []); T.asked(p(8), 'fight'); assert.deepEqual(sent.splice(0), [{ t: 'answer', id: 7, yes: false }], 'somebody else asks: the first one hears it at once'); t.mock.timers.tick(15000); assert.deepEqual(sent, [{ t: 'answer', id: 8, yes: false }]);
 });

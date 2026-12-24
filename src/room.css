@@ -15,3 +15,5 @@
 .rpanel{left:10px;right:10px;top:auto;bottom:calc(10px + var(--sb));translate:0;width:auto;padding:20px 16px 18px;max-height:58vh;max-height:58dvh}.rcount{font-size:6rem}
 }
 @media (max-height:560px){.rwho{top:calc(8px + var(--st));left:120px;width:42vw}.rp{min-width:0;padding:.3em .6em}.rp b{font-size:1rem}.rtag{display:none}.rpanel{padding:14px 18px;width:44vw}.rpanel h2{font-size:1.5rem;margin-bottom:6px}.rgo{font-size:1.6rem;margin:2px 0 8px}.rcount{font-size:4rem}.rpanel .soft{display:none}}
+/* a code is two words and four digits: on one line wherever there is room for it */
+.rpanel .code{font-size:1.4rem;padding:.6em .3em}@media (max-width:980px){.rpanel .code{font-size:1.12rem;padding:.8em .3em}.rtag{font-size:.8rem}}

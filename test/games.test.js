@@ -55,6 +55,7 @@ test('every game has all that the screens need', () => {
   for (const [k, g] of Object.entries(GAMES)) {
     for (const f of ['name', 'tab', 'go', 'ask', 'want', 'note']) assert.ok(plain(g[f]) && g[f].length < 40, `${k}.${f}`); assert.ok(g.tab.length <= 9, 'fits a small button'); assert.match(g.ask, /\?$/); assert.match(SAY[g.say], /\?$/, `${k} can be asked for in town`);
     assert.equal(g.art.length, 3); for (const a of g.art) assert.ok(fs.statSync(here(`public/art/${a}.png`)).size < 60000, `${a} is there and small`); assert.ok(g.how.length >= 2 && g.how.length <= 4 && g.how.every((l) => plain(l) && l.length < 60), `${k}.how`);
+    for (const w of ['touch', 'keys']) { if (['zombies', 'blast', 'fight'].includes(k)) assert.ok(g[w], `${k} tells what to do without a camera`); if (g[w]) { assert.ok(g[w].length >= 2 && g[w].length <= 4 && g[w].every((l) => plain(l) && l.length < 60), `${k}.${w}`); assert.doesNotMatch(g[w].join(' '), /head|hands? up|lean|fists/i, `${k}.${w} asks for no body`); } }
     assert.ok(g.music === null ? k === 'dance' && SONGS.length > 0 : JSON.stringify(loops).includes(g.music), `${k} has music`); assert.ok(css.includes(`.${k}{--g:`), `${k} has a colour`);
   }
   assert.equal(new Set(Object.values(GAMES).map((g) => g.say)).size, 5);
@@ -62,4 +63,8 @@ test('every game has all that the screens need', () => {
 });
 test('each game has a place in town that you can stand in', () => {
   for (const p of ['dance', 'tennis', 'zombies', 'fight']) { const [x, z] = stand(...PLACES[p].at); assert.equal(placeAt(x, z), p); assert.ok(plain(PLACES[p].say)); }
+});
+
+test('a match that ends normally never says that somebody left: no referee uses the names the server writes on it', () => {
+  for (const game of Object.keys(GAMES)) { const r = referee({ game, song: 0, send() {}, onEnd() {} }); for (const k of ['gone', 'quit', 'win', 'far']) assert.equal(r[k], undefined, `${game}.${k}`); r.stop?.(); }
 });

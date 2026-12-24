@@ -7,3 +7,5 @@ sound-raw
 .env*
 .DS_Store
 .azure-last
+.recordings
+.trailer

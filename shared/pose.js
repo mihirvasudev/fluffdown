@@ -72,6 +72,14 @@ export function matchArm(p, key, o, fore = true) {
   for (const q of [0, 6]) { let sum = 0; const m = q === o ? 1 : -1, segs = fore ? [0, 3] : [0]; for (const k of segs) { const x = t[q + k] * m, y = t[q + k + 1], l = Math.hypot(p[o + k], p[o + k + 1]) || 1e-6, tl = Math.hypot(x, y) || 1e-6, deg = Math.acos(Math.max(-1, Math.min(1, (p[o + k] * x + p[o + k + 1] * y) / (l * tl)))) / D; sum += Math.max(0, 1 - Math.max(0, deg - 18) / 72) * Math.min(1, 0.4 + l); } best = Math.max(best, sum / segs.length); }
   return best;
 }
+/**
+ * How many wrists are above the eyes, whatever the elbows do: that is how people put their hands up, on a chair too. lm: the picture's own points, 0 to 1, y down. a: its width by its height.
+ * A camera that hangs crooked is put straight by the line of the shoulders; a hand that has left the picture at the top is up as well. Gives [right, left], and for an arm that cannot be seen null.
+ */
+export function wristsUp(lm, a = 4 / 3) {
+  const [l, r] = [lm[11], lm[12]], dx = (l.x - r.x) * a, roll = dx > 0.08 ? Math.max(-0.5, Math.min(0.5, Math.atan2(l.y - r.y, dx))) : 0, th = Math.sign(roll) * Math.max(0, Math.abs(roll) - 0.15), s = Math.sin(th), c = Math.cos(th), h = (p) => p.x * a * s - p.y * c, eyes = (h(lm[2]) + h(lm[5])) / 2;
+  return [16, 15].map((i) => { const w = lm[i], e = lm[i - 2], on = (p, v) => (p.visibility ?? 1) > v && p.x > -0.1 && p.x < 1.1 && p.y < 1; return on(w, 0.3) ? h(w) > eyes : on(e, 0.5) ? false : null; });
+}
 export const gradeOf = (s) => (s > 0.8 ? 3 : s > 0.62 ? 2 : s > 0.42 ? 1 : 0);
 
 const LIMITS = { 24: 0.6, 25: 0.25, 26: 0.7, 27: 0.6, 28: 0.8, 29: 0.4, 30: 1, 31: 1 };

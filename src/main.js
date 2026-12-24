@@ -3,6 +3,8 @@ import { World } from './world.js';
 import { Avatar, worn } from './avatar.js';
 import { Audio } from './audio.js';
 import { Tracker } from './tracking.js';
+import './camcard.css'; import { CamCard } from './camcard.js';
+import { CamRest, idle, resting } from './camrest.js';
 import { Net, LocalLink } from './net.js';
 import { watch } from './stats.js';
 import { groove } from './groove.js';
@@ -26,13 +28,15 @@ const names = new Intl.DisplayNames(['en'], { type: 'region' }), land = (c) => (
 const the = (c) => (/^(United|Netherlands|Philippines|Bahamas|Maldives|Comoros|Gambia|Dominican|Central African|Isle of|Falkland|Faroe|Cayman|Cook|Marshall|Solomon|Turks|British|US |U\.S\.|Seychelles)/.test(land(c)) ? 'the ' : '') + land(c);
 const $ = (s, r = document) => r.querySelector(s), ui = $('#ui');
 /** Every game is its own download, fetched while you look round the town. */
-const LOAD = { dance: () => import('./dance.js').then((m) => m.DanceGame), tennis: () => import('./tennis.js').then((m) => m.TennisGame), zombies: () => import('./arena.js').then((m) => m.ArenaGame), fight: () => import('./fight.js').then((m) => m.FightGame), guide: () => import('./guide.js').then((m) => m.Guide) }; LOAD.blast = LOAD.zombies;
+const LOAD = { dance: () => import('./dance.js').then((m) => m.DanceGame), tennis: () => import('./tennis.js').then((m) => m.TennisGame), zombies: () => import('./arena.js').then((m) => m.ArenaGame), fight: () => import('./fight.js').then((m) => m.FightGame), guide: () => import('./guide.js').then((m) => m.Guide), training: () => import('./training.js').then((m) => m.Training) }; LOAD.blast = LOAD.zombies;
+/** Who teaches it: Coach Flump on his stage (dance, tennis), or the practice inside the real game (zombies, blasters, fight). */
+const TEACH = { dance: 'guide', tennis: 'guide', zombies: 'training', blast: 'training', fight: 'training' };
 const got = {}, bring = (g) => { const k = g === 'blast' ? 'zombies' : g; return (got[k] ||= (async () => { for (let n = 0; ; n++) try { return await LOAD[k](); } catch (e) { if (n > 1) { got[k] = null; throw e; } await new Promise((r) => setTimeout(r, 500 + n * 1200)); } })()); };
 const tune = (g, song) => GAMES[g].music || SONGS[song].id;
 const store = (k, v) => { try { localStorage[k] = JSON.stringify(v); } catch {} }, load = (k) => { try { return JSON.parse(localStorage[k]); } catch { return null; } };
 
 const app = window.__app = {
-  world: (() => { try { return new World($('#c')); } catch (e) { document.body.insertAdjacentHTML('beforeend', '<div class="modal"><div class="panel"><h2>No graphics here</h2><p>This browser can’t draw Fluffdown. Update it, turn on hardware acceleration in its settings, or try another browser.</p></div></div>'); throw e; } })(), audio: new Audio(), tracker: new Tracker(), hud: $('#hud'), seat: 0, cam: load('fd_cam'), game: null, link: null, wait: null, choice: 'dance', song: 0, muted: false, mode: 'home',
+  world: (() => { try { return new World($('#c')); } catch (e) { document.body.insertAdjacentHTML('beforeend', '<div class="modal"><div class="panel"><h2>No graphics here</h2><p>This browser can’t draw Fluffdown. Update it, turn on hardware acceleration in its settings, or try another browser.</p></div></div>'); throw e; } })(), audio: new Audio(), tracker: new Tracker(), hud: $('#hud'), seat: 0, cam: load('fd_cam') === 'off' && !load('fd_camoff') ? null : load('fd_cam'), /* earlier versions also wrote "off" after a refusal, or a window that was only closed: only the switch in the settings may do that */ game: null, link: null, wait: null, choice: 'dance', song: 0, muted: false, mode: 'home',
   profile: (() => { const p = load('fd_profile'); if (p) return cleanProfile(p); const r = randomProfile(); if (r.look.hat >= FESTIVE) r.look.hat = 0; /* it would still be on in summer; at Christmas a bare head gets a Santa hat anyway */ const c = (navigator.language.split('-')[1] || '').toLowerCase(); if (COUNTRIES.includes(c)) r.country = c; return r; })(),
   heard: (load('fd_heard') || []).filter((i) => SONGS[i]), next() { this.song = shuffled(this.heard); store('fd_heard', this.heard); }, // remembered, so a new visit carries on the shuffle
   save() { store('fd_profile', this.profile); store('fd_cam', this.cam); },
@@ -46,7 +50,7 @@ const net = app.net = new Net(onNet); watch(app);
 const screen = (html, cls = '') => { ui.innerHTML = html; if (cls) ui.firstElementChild.classList.add(cls); return ui.firstElementChild; };
 const dialog = (html) => { $('.modal')?.remove(); ui.insertAdjacentHTML('beforeend', `<div class="modal" role="dialog" aria-modal="true"><div class="panel">${html}</div></div>`); const m = $('.modal'); $('button,input', m)?.focus({ preventScroll: true }); return m; };
 const closeDialog = () => $('.modal')?.remove();
-function toast(t) { $('.toast')?.remove(); ui.insertAdjacentHTML('beforeend', `<div class="toast panel" role="status">${t}</div>`); const e = $('.toast'); setTimeout(() => e.remove(), 4200); }
+function toast(t, ms = 4200) { $('.toast')?.remove(); ui.insertAdjacentHTML('beforeend', `<div class="toast panel" role="status">${t}</div>`); const e = $('.toast'); setTimeout(() => e.remove(), ms); }
 document.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { audio.unlock(); audio.fx(b.dataset.back !== undefined ? 'back' : 'pop'); if (app.mode !== 'game') lounge(); } }, true);
 
 /** The match is over or abandoned: everything it put on the page goes with it. */
@@ -77,7 +81,7 @@ function dressing() {
 function closeTown() { if (!app.town) return; app.town.dispose(); app.town = null; }
 /** Everything is here: two enormous buttons that start a game, and a town full of people to challenge. Without the server you still get the town, with its robots. */
 async function home() {
-  app.room?.leave(); if (app.town) { closeDialog(); return; } drop(); app.rival = null; app.seeking = false; rest(); setCast([]); ui.innerHTML = ''; app.mode = 'town'; stayAwake(false); lounge(); if (audio.on) audio.load(SONGS[app.song].id);
+  app.room?.leave(); if (app.town) { closeDialog(); return; } drop(); app.rival = null; app.seeking = false; setCast([]); ui.innerHTML = ''; app.mode = 'town'; camRest.tick(); stayAwake(false); lounge(); if (audio.on) audio.load(SONGS[app.song].id);
   let sq, me, tries = 0; const T = app.town = new Town(app, { flag, land, toast, report, settings, friend, go: (g) => (g === 'zombies' ? monsters() : go(g)), lesson: (g, next) => lesson(g, next, () => { app.choice = g; camera(); robot(); }), LOGO, send: (m) => { if (!sq) return net.send(m); if (m.t === 'walk') sq.walk(me, m.x, m.z); if (m.t === 'say') sq.say(me, m.i); if (m.t === 'act') sq.act(me, m.i); if (m.t === 'lolly') sq.lolly(me); },
     robot: (g, p) => setTimeout(() => { if (app.town !== T) return; app.choice = g; camera(); robot(true, p); }, 900), use: (k) => (k === 'ranks' ? ranking() : dressing()) }); app.tag = T.tag; T.tag();
   // The town is never empty: on a slow line the robots come out first, and real people join as soon as the server answers.
@@ -90,7 +94,8 @@ async function home() {
 /** While you walk about, fetch the games one after another, the one you played last first. Never during a match, and never on a data saver. */
 async function stock() {
   if (app.stocked || navigator.connection?.saveData) return; app.stocked = true; const idle = () => new Promise((r) => setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 4000 }) : r()), 900)); await new Promise((r) => setTimeout(r, 2600));
-  for (const g of [...new Set(['guide', app.last, 'dance', 'tennis', 'zombies', 'fight'])]) { if (!g) continue; while (app.mode === 'game' || document.hidden) await new Promise((r) => setTimeout(r, 2000)); await idle(); await bring(g).catch(() => { app.stocked = false; }); }
+  for (const g of [...new Set(['guide', 'training', app.last, 'dance', 'tennis', 'zombies', 'fight'])]) { if (!g) continue; while (app.mode === 'game' || document.hidden) await new Promise((r) => setTimeout(r, 2000)); await idle(); await bring(g).catch(() => { app.stocked = false; }); }
+  rouse();
 }
 /** Prepare every outfit's drawing while nothing is happening, so the first match never stutters. */
 function warm() { if (app.warmed) return; app.warmed = true; setTimeout(() => { if (!app.game && !app.wait) world.warm([0, 1, 2, 3, 4, 5].map((i) => new Avatar({ ...randomLook(), species: i, top: i, legs: i % 4, back: i })), [new Ribbon('#fff').mesh]).catch(() => {}); draw(profile.look, 'hero', 900); }, 1600); }
@@ -99,30 +104,32 @@ const back = () => (app.room ? roomScreen() : home());
 function enterRoom(o) { app.room?.leave(); app.room = new Room(app, { net, online, home, setCast, cast: () => cast, camera, report, songs, pals: () => pals, toast, flag, closeDialog, warm: () => { warm(); stock(); }, needs, learn, bring, howTo }, o); roomScreen(); }
 function roomScreen() { closeTown(); drop(); app.rival = null; app.seeking = false; setCast([]); ui.innerHTML = ''; lounge(); app.room.show(); }
 /** The whole journey from the front page: tap, get in view, play. */
-function go(g) { app.choice = g; goFull(); bring(g).catch(() => {}); if (audio.on) audio.load(tune(g, app.song)); const play = () => { app.choice = g; camera(); findSomeone(); }; lesson(g, play, play); }
+function go(g) { app.choice = g; goFull(); bring(g).catch(() => {}); wakeUp(g); if (audio.on) audio.load(tune(g, app.song)); const play = () => { app.choice = g; camera(); findSomeone(); }; lesson(g, play, play); }
 /** Zombies: on the same team, or on opposite ones? Two huge pictures, nothing else. */
 function monsters() {
   bring('zombies').catch(() => {}); const d = dialog(`<h2>Zombies!</h2><div class="two"><button class="huge zombies" data-g="zombies">${act('zombies')}<b>Team up vs zombies</b></button><button class="huge blast" data-g="blast">${act('blast')}<b>Blast each other</b></button></div><button class="btn small" id="n" data-back>Back</button>`); d.classList.add('mz');
   d.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; closeDialog(); if (b.dataset.g) go(b.dataset.g); };
 }
 // ---------- learning to play ----------
-/** Is this somebody's very first dance or tennis? On a slow line we wait three seconds for the guide at most, then just play. */
-async function needs(g) { if (!GAMES[g].guide) return false; let d; const show = setTimeout(() => { d = dialog(`<h2>One moment…</h2>${dots}`); }, 250); try { const G = await Promise.race([bring('guide'), new Promise((r) => setTimeout(r, 3000))]); return !!G?.needed(g); } catch { return false; } finally { clearTimeout(show); d?.remove(); } }
+/** Is this the very first time somebody plays this? On a slow line we wait three seconds for the guide at most, then just play. */
+async function needs(g) { if (!TEACH[g]) return false; let d; const show = setTimeout(() => { d = dialog(`<h2>One moment…</h2>${dots}`); }, 250); try { const G = await Promise.race([bring(TEACH[g]), new Promise((r) => setTimeout(r, 3000))]); return !!G?.needed(g); } catch { return false; } finally { clearTimeout(show); d?.remove(); } }
 /** First time: the hands-on guide, then `after`. Otherwise straight on with `next`. */
 async function lesson(g, next, after) { const T = app.town, need = await needs(g); if (app.town !== T || app.wait || app.game) return; if (!need) return next(); if (await learn(g)) after(); }
 /** The guide needs the whole screen, so the town or the room steps aside and comes back afterwards. */
 async function learn(g) {
   const R = app.room; closeDialog(); closeTown(); if (!R) net.send({ t: 'untown' }); drop(); setCast([]); if (R) { R.el?.remove(); R.el = null; } ui.innerHTML = ''; app.mode = 'guide'; app.choice = g; const id = app.lessonId = (app.lessonId || 0) + 1; stayAwake(true); goFull(); camera();
-  let guide; try { const G = await bring('guide'); if (app.lessonId !== id || app.mode !== 'guide') return false; guide = new G(app, g); app.guide = guide; await guide.run(); } catch (e) { console.error('guide failed', e); }
+  let guide; try { const [G] = await Promise.all([bring(TEACH[g]), TEACH[g] === 'training' ? bring(g) : 0]); if (app.lessonId !== id || app.mode !== 'guide') return false; guide = new G(app, g); app.guide = guide; await guide.run(); } catch (e) { console.error('guide failed', e); }
   if (app.guide === guide) app.guide = null; if (app.lessonId !== id || app.mode !== 'guide' || app.room !== R) return false; $('#hud').innerHTML = $('#pops').innerHTML = $('#game-ui').innerHTML = ''; $('#hud').className = ''; if (!R) await home(); else roomScreen(); return true;
 }
-/** The rules in a few short lines, with the picture. For games that teach as they go, and in the middle of a match with a person. */
-function howTo(g) { const d = dialog(`<h2>${GAMES[g].name}</h2><div class="howto ${g}">${act(g)}<ol>${GAMES[g].how.map((l) => `<li>${l}</li>`).join('')}</ol></div><p>No camera? Taps and keys do it all too.</p><button class="btn go" id="n">Got it!</button>`); $('#n', d).onclick = closeDialog; }
+/** What the rules should talk about: how you are playing right now, or without a match, whether there is a camera to play with. */
+const rules = (g) => { const w = app.game?.inp || app.game?.mode || (app.cam === 'off' || tracker.trouble === 'refused' ? (isPhone ? 'touch' : 'keys') : ''); return GAMES[g][w === 'touch' || w === 'keys' ? w : 'how'] || GAMES[g].how; };
+/** The rules in a few short lines, with the picture. For games that teach as they go, and in the middle of a match. again: the hands-on lesson, which ends that match, so it is only ever offered. */
+function howTo(g, again) { const how = rules(g), d = dialog(`<h2>${GAMES[g].name}</h2><div class="howto ${g}">${act(g)}<ol>${how.map((l) => `<li>${l}</li>`).join('')}</ol></div>${how === GAMES[g].how ? '<p>No camera? Taps and keys do it all too.</p>' : ''}<button class="btn go" id="n">Got it!</button>${again ? '<button class="link" id="pr">Practice instead (ends this match)</button>' : ''}`); $('#n', d).onclick = closeDialog; if (again) $('#pr', d).onclick = () => { closeDialog(); again(); }; }
 function settings() {
   const opts = [...COUNTRIES].sort((a, b) => land(a).localeCompare(land(b))), seg = (l, k, v, cur) => `<label>${l}</label><div class="seg">${v.map(([id, t]) => `<button data-${k}="${id}" aria-pressed="${String(id) === String(cur)}">${t}</button>`).join('')}</div>`;
   const d = dialog(`<h2 id="nm">${nameText(profile.name)}</h2><button class="btn small sun" id="reroll">New name</button><div class="set"><label for="ctry">Flag other players see</label><select id="ctry"><option value="earth">Planet Earth (private)</option>${opts.map((c) => `<option value="${c}">${land(c)}</option>`).join('')}</select><label>Next song</label><button class="btn small" id="sng">${SONGS[app.song].title}</button>${seg('Camera', 'i', [['on', 'On'], ['off', 'Off']], app.cam === 'off' ? 'off' : 'on')}<small>Move to play. The video never leaves this device. Tapping and keys always work too.</small></div><h3>How to play</h3>${picks('how')}<div class="acts"><button class="btn small" id="sd">Dress up</button><button class="btn small" id="sr">Ranking</button><button class="btn go" id="n">Done</button></div><a class="link" href="/privacy.html" target="_blank" rel="noopener">Privacy and safety</a>`), was = JSON.stringify(profile);
   $('#sng', d).onclick = () => songs(app.song, (i) => { app.song = i; settings(); }, settings); $('#sd', d).onclick = dressing; $('#sr', d).onclick = ranking; $('#ctry', d).value = profile.country; $('#ctry', d).onchange = (e) => { profile.country = e.target.value; app.tag(); }; $('#reroll', d).onclick = () => { profile.name = randomName(); $('#nm').textContent = nameText(profile.name); app.tag(); }; $('#n', d).onclick = () => { closeDialog(); if (JSON.stringify(profile) !== was && app.town && !app.town.local) { net.connect(profile).then(() => net.send({ t: 'town' })).catch(() => {}); } };
-  d.addEventListener('click', (e) => { const h = e.target.closest('[data-how]')?.dataset.how; if (h) return GAMES[h].guide ? learn(h) : howTo(h); const b = e.target.closest('.seg button'); if (!b) return; b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b)); { app.cam = b.dataset.i; app.save(); if (app.cam === 'off') tracker.stop(); } });
+  d.addEventListener('click', (e) => { const h = e.target.closest('[data-how]')?.dataset.how; if (h) return TEACH[h] ? learn(h) : howTo(h); const b = e.target.closest('.seg button'); if (!b) return; b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b)); { app.cam = b.dataset.i; store('fd_camoff', app.cam === 'off'); app.save(); if (app.cam === 'off') tracker.stop(); else tracker.trouble = ''; } });
 }
 /** Every song as a record. Tap one to hear its best bit. */
 function songs(now, pick, no) {
@@ -146,22 +153,24 @@ addEventListener('resize', () => { if (app.mode === 'home') homeCam(); if (app.r
 // ---------- camera set-up ----------
 /**
  * There is nothing to choose. Taps, swipes and keys always work. If this player lets us use the camera, it joins in by itself as soon as it is awake,
- * works out whether it can see a whole body or one free arm, and nobody waits for it. A "no" is remembered: Settings can turn it back on.
+ * works out what it can see of them, and nobody waits for it. Whatever goes wrong, the tracker says so (src/camcard.js) and tries again by itself. Only the switch in the settings turns it off for good.
  */
-function camera() {
-  if (app.cam === 'off' || tracker.state !== 'off') return; const asked = performance.now();
-  tracker.start().then(() => { if (!app.cam) { app.cam = 'on'; app.save(); } if (app.mode === 'town' && !app.seeking) rest(); }, (e) => { if (e.name === 'NotAllowedError') { app.cam = 'off'; app.save(); if (performance.now() - asked > 400) toast(isPhone ? 'No camera, no problem. Tap or swipe to play!' : 'No camera, no problem. Use the arrow keys!'); } else console.warn('camera', e.name, e.message); });
-}
-/** The camera never stays on while you just walk about town. */
-let restT = 0; function rest() { clearTimeout(restT); restT = setTimeout(() => { if (app.mode === 'town' && !app.seeking) tracker.stop(); }, 20000); }
+function camera() { if (app.cam === 'off') return; wakeUp(app.choice); camRest.fresh(); tracker.start().catch(() => {}); }
+/** The models are big and slow to set up. Loading starts with the first tap on a game, or in the quiet of the town if the camera has been allowed before. */
+function wakeUp(g) { if (app.cam !== 'off' && tracker.trouble !== 'refused' && !navigator.connection?.saveData) tracker.prepare(g === 'zombies' || g === 'blast' ? 'play' : ''); }
+async function rouse() { if (app.roused || app.cam === 'off') return; app.roused = true; let ok = app.cam === 'on'; try { ok = (await navigator.permissions.query({ name: 'camera' })).state === 'granted'; } catch {} if (!ok) return; while (app.mode !== 'town' || document.hidden) { if (tracker.wanted) return; await new Promise((r) => setTimeout(r, 2000)); } wakeUp(app.last || app.choice); }
+tracker.onHealth = () => { if (tracker.state === 'on' && app.cam !== 'on' && app.cam !== 'off') { app.cam = 'on'; app.save(); } };
+const camCard = new CamCard(app, () => { app.cam = app.cam === 'off' ? null : app.cam; tracker.ask().catch(() => {}); });
+/** The camera never stays on while you just walk about town. The whole rule is in src/camrest.js; nothing else has to remember it. */
+const camRest = app.camRest = new CamRest(app); setInterval(() => camRest.tick(), 1000);
 
 // ---------- finding a rival ----------
 async function online(quiet) { try { await net.connect(profile); net.send({ t: 'hello', token: net.token(), profile }); return true; } catch { if (quiet) return false; dialog(`<h2>Can't reach the party</h2><p>The game server isn't answering. You can still play a robot.</p><div class="acts"><button class="btn go" id="r">Play a robot</button><button class="btn" id="n" data-back>Back</button></div>`); $('#r').onclick = () => robot(true); $('#n').onclick = closeDialog; return false; } }
 const dots = '<div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>';
 /** Look for a person, but never leave anyone waiting: a robot steps in after a few seconds. */
-async function findSomeone() {
-  app.seeking = true; const m = dialog(`<h2>Finding someone…</h2>${dots}<p id="cd">Robot steps in after 8 seconds</p><div class="acts"><button class="btn go" id="r">Play a robot now</button><button class="btn" id="n" data-back>Cancel</button></div>`), quit = () => { app.seeking = false; clearInterval(t); net.send({ t: 'leave' }); }; let left = 8, t = 0;
-  $('#r', m).onclick = () => { quit(); robot(); }; $('#n', m).onclick = () => { quit(); closeDialog(); };
+async function findSomeone(again) { // again: the last one walked out before it had begun. Then we look on by ourselves, and the robot still comes when it was going to
+  app.seeking = true; if (again !== true) app.robotAt = performance.now() + 8000; let left = Math.max(2, Math.ceil((app.robotAt - performance.now()) / 1000)), t = 0; const m = dialog(`<h2>Finding someone…</h2>${dots}<p id="cd">Robot steps in after ${left} seconds</p><div class="acts"><button class="btn go" id="r">Play a robot now</button><button class="btn" id="n" data-back>Cancel</button></div>`), quit = () => { app.seeking = false; clearInterval(t); net.send({ t: 'leave' }); };
+  app.search = m; $('#r', m).onclick = () => { quit(); robot(); }; $('#n', m).onclick = () => { quit(); closeDialog(); };
   const ok = await online(true); if (!m.isConnected || !app.seeking) return; if (!ok) { quit(); robot(true); return toast('Can’t reach other players right now, so here’s a robot!'); } net.send({ t: 'queue', game: app.choice });
   t = setInterval(() => { if (!m.isConnected || !app.seeking) return clearInterval(t); if (--left <= 0) { quit(); robot(); } else $('#cd', m).textContent = `Robot steps in after ${left} second${left > 1 ? 's' : ''}`; }, 1000);
 }
@@ -186,17 +195,20 @@ function onNet(m) {
   if (pals.msg(m)) return;
   if (app.town && !app.town.local) { if (app.town.msg(m)) return; if (m.t === 'offline') { closeTown(); home(); return toast('Connection lost. Reconnecting…'); } if (m.t === 'notice' && ['blocked', 'reported'].includes(m.code)) return toast('Done. You won’t see them again.'); }
   if (m.t === 'ranks') { app.award = m; return; }
+  if (m.t === 'hang') { if (busy()) toast(m.me ? (m.on ? 'Hang on, getting you back in…' : 'You’re back!') : m.on ? 'Hang on, they’re coming back!' : 'They’re back!', m.on ? 11000 : 1800); return; } // a line broke in mid-match: the seat is kept for ten seconds and the game goes on
   if (app.room) {
     if (m.t === 'room') { if (!app.room.gone) app.room.hear(m); return; }
     if (m.t === 'offline') { if (busy()) roomScreen(); app.room.lost(); return; }
-    if (m.t === 'left') { if (app.game?.over) return; roomScreen(); return toast('Your friend dropped out of the match. Your room is still open.'); }
+    if (m.t === 'left') { if (app.game?.over) return; roomScreen(); return toast('Your friend had to stop. Your room is still open.'); }
     if (m.t === 'emote' && !app.game && !app.wait) { if (!app.muted) app.room.emote(m.i); return; }
     if (m.t === 'notice' && !['timeout'].includes(m.code)) { const T = { noroom: 'No room has that code. Check it, or ask your friend for the link.', full: 'That room already has two people in it.', moved: 'You opened this room somewhere else, so it closed here.', slow: 'Too many tries. Wait a moment.', busy: 'Too many rooms are open right now. Try again soon.' }; if (m.code === 'moved') app.room.gone = true, app.room = null, history.replaceState(null, '', location.pathname); home(); return toast(T[m.code] || 'Done. You won’t see them again.'); }
   } else if (m.t === 'room') return net.send({ t: 'quit' });
-  if (m.t === 'match') { if ((app.link?.local && (app.game || app.wait)) || !isGame(m.game)) return net.send({ t: 'leave' }); app.seeking = false; app.choice = m.game; begin(m, net.matchLink ? net.matchLink(m) : { send: (x) => net.send(x), now: () => net.now(), bot: !!m.rival.bot }); if (m.moved) toast('New server. Fresh start!'); return camera(); }
-  if (m.t === 'notice') { const T = { slow: 'Too many tries. Wait a moment.', timeout: 'Several players reported you this week, so you can only play friends and robots for now.', blocked: 'Blocked. You will never be matched with them again.', reported: 'Thank you. Reported and blocked: you will never be matched again.' }; if (m.code === 'timeout') closeDialog(); if (['blocked', 'reported'].includes(m.code)) back(); toast(T[m.code]); return; }
+  if (m.t === 'match') { if ((app.link?.local && busy()) || !isGame(m.game)) return net.send({ t: 'leave' }); /* an offline match that is over is no reason to say no: begin() clears it away */ app.sought = app.seeking; app.began = 0; app.seeking = false; app.choice = m.game; begin(m, net.matchLink ? net.matchLink(m) : { send: (x) => net.send(x), now: () => net.now(), bot: !!m.rival.bot }); if (m.moved) toast('New server. Fresh start!'); return camera(); }
+  if (m.t === 'notice') { const T = { slow: 'Too many tries. Wait a moment.', timeout: 'Several players reported you this week, so you can only play friends and robots for now.', blocked: 'Blocked. You will never be matched with them again.', reported: 'Thank you. Reported and blocked: you will never be matched again.' }; if (m.code === 'timeout') { app.seeking = false; closeDialog(); } if (['blocked', 'reported'].includes(m.code)) back(); toast(T[m.code]); return; }
   if ((app.game || app.wait) && !app.link.local) {
-    if (m.t === 'left') { if (app.game?.over) { toast('They have gone home.'); const b = $('#again'); if (b) b.disabled = true; app.rivalGone = true; } else { app.wait ? drop() : (app.game.over = true); $('.versus')?.remove(); audio.stop(); const d = dialog('<h2>They had to go</h2><p>Your rival left the match.</p><div class="acts"><button class="btn go" id="f">Find someone new</button><button class="btn" id="h" data-back>Back to town</button></div>'); $('#f', d).onclick = () => { home(); camera(); findSomeone(); }; $('#h', d).onclick = back; } return; }
+    if (m.t === 'start') app.began = performance.now();
+    if (m.t === 'left' && app.sought && !app.game?.over && (!app.began || performance.now() - app.began < 6000)) { home(); camera(); findSomeone(true); return toast('They had to go. Looking for someone else…'); }
+    if (m.t === 'left') { if (app.game?.over) { if (app.lastEnd?.gone === undefined) toast('They have gone home.'); const b = $('#again'); if (b) b.disabled = true; app.rivalGone = true; } else { app.wait ? drop() : (app.game.over = true); $('.versus')?.remove(); audio.stop(); const d = dialog('<h2>They had to go</h2><p>Your rival left the match.</p><div class="acts"><button class="btn go" id="f">Find someone new</button><button class="btn" id="h" data-back>Back to town</button></div>'); $('#f', d).onclick = () => { home(); camera(); findSomeone(); }; $('#h', d).onclick = back; } return; }
     if (m.t === 'offline') { const over = app.game?.over; home(); if (!over) toast('Connection lost.'); return; }
     if (m.t === 'emote') { if (!app.muted && app.game) app.bubble(app.game.av[1], m.i); return; }
     if (m.t === 'again') return toast('They want to play again!');
@@ -205,9 +217,11 @@ function onNet(m) {
 }
 
 // ---------- match ----------
+/** The game says it is ready; the referee hears it when the camera is, too, or after a few seconds at most. So the first punch counts. */
+function patient(link) { const send = link.send; link.send = (x) => { if (x?.t !== 'ready') return send.call(link, x); tracker.settled().then(() => { if (app.link === link) send.call(link, x); }); }; }
 /** Both faces go up at once and stay up while the game itself is fetched and built, so nobody ever looks at a stuck screen. Whatever the referee says meanwhile is kept and handed over. */
 async function begin(m, link) {
-  closeTown(); drop(); if (app.guide) { app.guide.stop?.(); app.guide = null; } setCast([]); app.link = link; app.seat = m.you; app.rival = { ...m.rival, pal: m.friend }; app.rivalGone = false; app.award = app.lastEnd = null; app.mode = 'game'; app.last = m.game; stayAwake(true); document.body.classList.add('playing');
+  closeTown(); drop(); if (app.guide) { app.guide.stop?.(); app.guide = null; } setCast([]); app.link = link; patient(link); app.seat = m.you; app.rival = { ...m.rival, pal: m.friend }; app.rivalGone = false; app.award = app.lastEnd = null; app.mode = 'game'; app.last = m.game; stayAwake(true); document.body.classList.add('playing');
   const g = GAMES[m.game], w = app.wait = { q: [] }, V = (p, s) => `<div class="vs"><p><img class="flag" src="${flag(p.country)}" alt=""><br>${nameText(p.name)}<small>${s}</small></p></div>`;
   screen(`<div class="versus ${m.game}${g.team ? ' team' : ''}">${V(profile, land(profile.country))}${V(m.rival, m.rival.bot ? 'Robot' : land(m.rival.country))}${g.team ? '<div class="horde" aria-hidden="true"><img src="/art/horde.png" alt=""></div><b>Team up!</b>' : '<b>VS</b>'}${app.cam ? '' : `<p class="vnote">${g.note}, or just ${isPhone ? 'tap' : 'use the keys'}. Your video never leaves this device.</p>`}</div>`); document.querySelectorAll('.vs').forEach((v, i) => v.prepend(draw(i ? m.rival.look : profile.look, 'hero', 900))); audio.fx('super'); if (g.team) audio.fx('groan');
   if (audio.on) audio.load(tune(m.game, m.song)); const slow = setTimeout(() => { if (app.wait !== w) return; $('.versus')?.insertAdjacentHTML('beforeend', `<div class="vslow" role="status">Getting ${g.name.toLowerCase()} ready…${dots}<button class="btn small" data-back>Back</button></div>`); const b = $('.vslow button'); if (b) b.onclick = () => { link.send({ t: 'leave' }); back(); }; }, 2500);
@@ -220,20 +234,20 @@ function gameBar() {
   const g = $('#game-ui'); g.innerHTML = '<div class="gbar"><button class="btn" id="em" aria-label="Say something"><svg viewBox="0 0 24 24"><path d="M12 3C6 3 2 6.5 2 11c0 2.600 1.300 4.700 3.500 6.200L5 22l5-3.200c.7.1 1.300.2 2 .2 6 0 10-3.500 10-8s-4-8-10-8z" fill="currentColor"/></svg><span>Say something</span></button><button class="btn" id="lv" aria-label="Leave or report"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" stroke="currentColor" stroke-width="4.500" stroke-linecap="round"/></svg><span>Leave or report</span></button></div>'; let menu = null; const close = () => { menu?.remove(); menu = null; };
   const open = (h) => { close(); g.insertAdjacentHTML('beforeend', `<div class="menu panel">${h}</div>`); menu = $('.menu', g); return menu; };
   $('#em', g).onclick = () => { if (menu) return close(); open(EMOTES.map((e, i) => `<button data-e="${i}">${e}</button>`).join('')).onclick = (e) => { const i = e.target.dataset.e; if (i === undefined || performance.now() - (app.lastEm || -1e4) < 2000) return; app.lastEm = performance.now(); app.bubble(app.game.av[0], +i); app.link.send({ t: 'emote', i: +i }); close(); }; };
-  $('#lv', g).onclick = () => { if (menu) return close(); const bot = app.link.bot; const mm = open(`<button data-x="leave">Leave match</button><button data-x="how">How to play</button>${bot ? '' : `<button data-x="mute">${app.muted ? 'Show' : 'Hide'} their messages</button><button data-x="block">Block</button><button data-x="report">Report</button>`}`); mm.onclick = (e) => { const x = e.target.dataset.x; if (!x) return; close(); if (x === 'leave') { app.link.send({ t: 'leave' }); back(); } if (x === 'how') { if (bot && GAMES[app.last].guide) { const g = app.last; app.link.send({ t: 'leave' }); learn(g).then((ok) => { if (ok && !app.room) { app.choice = g; robot(); } }); } else howTo(app.last); } if (x === 'mute') app.muted = !app.muted; if (x === 'block') net.send({ t: 'block' }); if (x === 'report') report(); }; };
+  $('#lv', g).onclick = () => { if (menu) return close(); const bot = app.link.bot; const mm = open(`<button data-x="leave">Leave match</button><button data-x="how">How to play</button>${bot ? '' : `<button data-x="mute">${app.muted ? 'Show' : 'Hide'} their messages</button><button data-x="block">Block</button><button data-x="report">Report</button>`}`); mm.onclick = (e) => { const x = e.target.dataset.x; if (!x) return; close(); if (x === 'leave') { app.link.send({ t: 'leave' }); back(); } if (x === 'how') { const g = app.last; howTo(g, bot && TEACH[g] ? () => { app.link.send({ t: 'leave' }); learn(g).then((ok) => { if (ok && !app.room) { app.choice = g; robot(); } }); } : null); } if (x === 'mute') app.muted = !app.muted; if (x === 'block') net.send({ t: 'block' }); if (x === 'report') report(); }; };
 }
 function report(id) { const d = dialog(`<h2>What happened?</h2><p>Reporting also blocks this player for good.</p><div class="opts2">${REPORTS.map((r, i) => `<button class="opt" data-r="${i}">${r}</button>`).join('')}</div><button class="link" id="n" data-back>Never mind</button>`); d.onclick = (e) => { const r = e.target.dataset.r; if (r !== undefined) { net.send({ t: 'report', reason: +r, id }); if (id !== undefined) closeDialog(); } }; $('#n', d).onclick = () => { closeDialog(); if (app.lastEnd && app.game?.over) results(app.lastEnd); }; }
 /** Two characters side by side, for a win you share. */
 function duo(a, b) { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 1240; c.height = 900; g.drawImage(draw(a, 'hero', 900), 0, 0); g.translate(1240, 0); g.scale(-1, 1); g.drawImage(draw(b, 'hero', 900), 0, 0); return c; }
 function play(m) {
-  if (app.wait) return void app.wait.q.push(m); const g = app.game; if (!g) return; if (m.t !== 'end') return g.msg(m); g.finish(m.winner); app.lastEnd = m; const T = tale(app.last, m, app.seat), good = T.res === 'win' || T.res === 'tie', team = m.winner === -2; $('#hud').classList.add('done'); $('#game-ui').innerHTML = '';
+  if (app.wait) return void app.wait.q.push(m); const g = app.game; if (!g) return; if (m.t !== 'end') return g.msg(m); g.finish(m.winner); app.lastEnd = m; if (m.gone !== undefined) toast(m.winner === -2 ? 'Your teammate had to go. Great work, both of you!' : 'They had to go, so the match ends here.'); const T = tale(app.last, m, app.seat), good = T.res === 'win' || T.res === 'tie', team = m.winner === -2; $('#hud').classList.add('done'); $('#game-ui').innerHTML = '';
   setTimeout(() => { if (app.game !== g) return; finale(T.res, team ? duo(profile.look, app.rival.look) : draw(good ? profile.look : app.rival.look, 'hero', 900), T.line, T.word); $('#pops').querySelectorAll('.verdict,.edge,.splash').forEach((e) => e.remove()); audio.fx(good ? 'win' : 'lose'); audio.say(team ? (m.saved ? 'saved' : 'over') : T.res, true); if (good) { world.flash(); world.punch = 2; world.rain(400); world.cannon(-5); world.cannon(5); } }, 250);
   setTimeout(() => app.game === g && results(m), 3000);
 }
 function results(m) {
   $('#game-ui').innerHTML = ''; const me = app.seat, T = tale(app.last, m, me), win = T.res === 'win', bot = app.link.bot, dance = app.last === 'dance', W = world, a = app.award; W.hype = 1; if (win) W.rain(320); if (dance) app.next(); if (audio.on) audio.load(tune(app.last, app.song));
   const box = (p, i) => `<div class="${m.winner === i || (m.winner === -2 && win) ? 'w' : ''}"><img class="flag" src="${flag(p.country)}" alt=""><b>${T.big[i].toLocaleString('en')}<small>${T.unit[i]}</small></b>${nameText(p.name)}</div>`, palm = tracker.see === 'hand', hand = tracker.see === 'body' || palm;
-  const d = dialog(`<h2>${T.title}</h2><div class="scores">${box(profile, me)}${m.winner === -2 ? '<i class="plus" aria-hidden="true">+</i>' : ''}${box(app.rival, 1 - me)}</div><p>${T.lines.join(', ')}</p>${a ? `<p class="award"><img class="flag" src="${flag(a.country)}" alt=""><span>${a.pts ? `<b>+${a.pts}</b> for ${the(a.country)}!${a.place > 0 ? ` Now number ${a.place} this week` : ''}` : a.bot && !win ? (m.winner === -2 ? `Reach wave 5 to score for ${the(a.country)}` : `Win to score for ${the(a.country)}`) : `${land(a.country)} thanks you! Daily points all used`}</span></p>` : ''}<div class="acts"><button class="btn go" id="again" ${app.rivalGone ? 'disabled' : ''}>Play again!</button><button class="btn sun" id="home">${app.room ? 'Back to room' : 'Back to town'}</button></div>${hand && !app.rivalGone ? `<p class="hfh">${palm ? 'Or hold up an open palm to play again' : 'Or hold one hand up high to play again'}</p>` : ''}${bot ? '' : `<div class="duo2">${app.rival.pal ? '' : '<button class="link" id="addf">Add as friend</button>'}<button class="link" id="rep">Report or block</button></div>`}`); d.classList.add('res'); if (hand) handsFree($('#again', d), tracker, palm ? 1.5 : 1.2);
+  const d = dialog(`<h2>${T.title}</h2><div class="scores">${box(profile, me)}${m.winner === -2 ? '<i class="plus" aria-hidden="true">+</i>' : ''}${box(app.rival, 1 - me)}</div><p>${T.lines.join(', ')}</p>${a ? `<p class="award"><img class="flag" src="${flag(a.country)}" alt=""><span>${a.pts ? `<b>+${a.pts}</b> for ${the(a.country)}!${a.place > 0 ? ` Now number ${a.place} this week` : ''}` : a.bot && !win ? (m.winner === -2 ? `Reach wave 5 to score for ${the(a.country)}` : `Win to score for ${the(a.country)}`) : `${land(a.country)} thanks you! Daily points all used`}</span></p>` : ''}<div class="acts"><button class="btn go" id="again" ${app.rivalGone ? 'disabled' : ''}>Play again!</button><button class="btn sun" id="home">${app.room ? 'Back to room' : 'Back to town'}</button></div>${!win && TEACH[app.last] && (bot || app.room) ? '<button class="link" id="lrn">How to play</button>' : ''}${hand && !app.rivalGone ? `<p class="hfh">${palm ? 'Or hold up an open palm to play again' : 'Or hold one hand up high to play again'}</p>` : ''}${bot ? '' : `<div class="duo2">${app.rival.pal ? '' : '<button class="link" id="addf">Add as friend</button>'}<button class="link" id="rep">Report or block</button></div>`}`); d.classList.add('res'); if ($('#lrn', d)) $('#lrn', d).onclick = () => { const g = app.last; if (!app.room) app.link.send({ t: 'leave' }); learn(g).then((ok) => { if (ok && !app.room) { app.choice = g; camera(); robot(); } }); }; if (hand) handsFree($('#again', d), tracker, palm ? 1.5 : 1.2);
   $('#again', d).onclick = (e) => { if (app.room) { const R = app.room; roomScreen(); R.ready(); } else if (bot) { app.choice = app.last; robot(); } else { net.send({ t: 'again' }); e.target.disabled = true; e.target.textContent = 'Waiting for them…'; } }; $('#home', d).onclick = () => { if (!app.room) app.link.send({ t: 'leave' }); back(); }; if (!bot) $('#rep', d).onclick = () => report(); if ($('#addf', d)) $('#addf', d).onclick = (e) => { net.send({ t: 'befriend' }); e.target.remove(); };
 }
 
@@ -246,10 +260,14 @@ function frame(now) {
     cast.forEach((c, i) => { const live = c.me && tracker.state === 'on' && tracker.ok, b = Math.floor(beat / 2) + i * 3; c.av.setPose(live ? tracker.pose : b % 3 && $('.home')?.dataset.v === 'start' ? movePose(ks[(b * 7 + i) % ks.length]) : groove(beat)); if (c.me) c.av.yaw = part === 'back' && $('.home')?.dataset.v === 'look' ? 2.5 : drag.y; c.av.update(dt, beat); });
     world.update(dt, beat, audio.playing ? audio.kickNow() : Math.exp(-(beat % 1) * 5), audio.on ? audio.levels() : null);
   }
-  if ((selfT += dt) > 0.08 && app.mode === 'game') { selfT = 0; const on = tracker.state === 'on'; $('#selfie').classList.toggle('on', on); if (on) tracker.draw($('#selfie'), false); }
+  if ((selfT += dt) > 0.08) { selfT = 0; camCard.update(); if (app.mode === 'game') { const on = tracker.state === 'on' || tracker.state === 'model', S = $('#selfie'), hit = tracker.pow.at(-1); S.classList.toggle('on', on); S.classList.toggle('seen', tracker.health.state === 'seeing'); S.classList.toggle('hit', !!hit && now - hit.t < 260); if (on) try { tracker.draw(S, false); } catch (e) { if (!app.drawn) { app.drawn = true; console.error('preview', e); } } } }
 }
 const drag = { y: 0 }; let dx = null, tap = 0; $('#c').addEventListener('pointerdown', (e) => { dx = tap = e.clientX; }); addEventListener('pointermove', (e) => { if (dx !== null && app.mode === 'home') { drag.y += (e.clientX - dx) * 0.011; dx = e.clientX; } }); addEventListener('pointerup', (e) => { if (dx !== null && app.mode === 'home' && Math.abs(e.clientX - tap) < 8) app.dress?.(); dx = null; }); // tapping your character opens the wardrobe
-document.addEventListener('visibilitychange', () => { if (document.hidden && app.mode !== 'game') { tracker.stop(); audio.stop(); } else if (app.mode !== 'game') { lounge(); net.poke(); } else if (!document.hidden) { net.poke(); if (app.cam === 'on') camera(); } });
+// Out of sight the camera is switched off (src/camrest.js), except in a match, which goes on. Coming back it starts again wherever it was running before and is still of use: a lesson, the results with their raised hand, a search.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { camRest.tick(); if (app.mode !== 'game') audio.stop(); return; }
+  const was = camRest.back(); net.poke(); if (app.mode !== 'game') lounge(); if (!idle(app)) { tracker.wake(); camera(); } else if (was && !resting(app)) camera();
+});
 // Phones sometimes take the graphics away from a page in the background. If they don't come back, start again.
 $('#c').addEventListener('webglcontextlost', () => { const check = () => { if (document.hidden) return setTimeout(check, 1000); setTimeout(() => { if (world.r?.getContext().isContextLost()) location.reload(); }, 2500); }; check(); });
 invite ? enterRoom({ code: invite, make: true }) : home(); requestAnimationFrame(frame);

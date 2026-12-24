@@ -45,8 +45,9 @@ export class Town {
   closeCard() { this.pc?.remove(); this.pc = null; this.sel = null; }
   asked(p, game) {
     if (!isGame(game)) return;
-    this.inv?.remove(); const d = document.createElement('div'); d.className = 'invite panel'; d.setAttribute('role', 'alert'); d.innerHTML = `${act(game)}<b>${GAMES[game].ask}</b><span><img class="flag" src="${this.ui.flag(p.country)}" alt=""> ${esc(p.name)} ${GAMES[game].want}</span><div class="duo"><button class="btn go" data-y="1">Let’s go!</button><button class="btn" data-y="0">Not now</button></div><i></i>`;
-    const done = (yes) => { clearTimeout(t); d.remove(); if (this.inv === d) this.inv = null; this.send({ t: 'answer', id: p.id, yes }); }, t = setTimeout(() => done(false), 15000); d.onclick = (e) => { const b = e.target.closest('button'); if (b) done(b.dataset.y === '1'); }; $('#game-ui').append(d); this.inv = d; this.app.audio.fx('super'); this.speak(p, GAMES[game].say);
+    if (this.inv) this.inv.from === p.id ? this.inv.drop() : this.inv.done(false); const d = document.createElement('div'); d.className = 'invite panel'; d.setAttribute('role', 'alert'); d.innerHTML = `${act(game)}<b>${GAMES[game].ask}</b><span><img class="flag" src="${this.ui.flag(p.country)}" alt=""> ${esc(p.name)} ${GAMES[game].want}</span><div class="duo"><button class="btn go" data-y="1">Let’s go!</button><button class="btn" data-y="0">Not now</button></div><i></i>`;
+    const drop = () => { clearTimeout(t); d.remove(); if (this.inv === d) this.inv = null; }, done = (yes) => { drop(); this.send({ t: 'answer', id: p.id, yes }); }, t = setTimeout(() => done(false), 15000); Object.assign(d, { from: p.id, drop, done }); // a card that is thrown away takes its timer along, or it would say no by itself later
+    d.onclick = (e) => { const b = e.target.closest('button'); if (b) done(b.dataset.y === '1'); }; $('#game-ui').append(d); this.inv = d; this.app.audio.fx('super'); this.speak(p, GAMES[game].say);
   }
   speak(p, i) { if (!p || !SAY[i] || (p !== this.me && this.app.muted)) return; p.bub?.remove(); const b = document.createElement('div'); b.className = 'bubble tb'; b.textContent = SAY[i]; this.lay.append(b); p.bub = b; setTimeout(() => { b.remove(); if (p.bub === b) p.bub = null; }, 3200); if (this.seen(p)) this.app.audio.fx('emote'); }
   act(p, i) { if (!p) return; p.act = { i, t: 0 }; if (i === 3 && this.seen(p)) this.app.audio.fx('grade', 0); if (i === 2 && p === this.me) { this.app.audio.fx('grade', 3); this.W.burst({ x: p.x, y: 2.6, z: p.z }, 1); } }
@@ -65,13 +66,13 @@ export class Town {
   gone(id) { const p = this.ps.get(id); if (!p) return; this.people.drop(p.m); p.s.removeFromParent(); p.lol?.removeFromParent(); p.el.remove(); p.bub?.remove(); this.ps.delete(id); if (this.sel === p) this.closeCard(); }
   msg(m) {
     const p = this.ps.get(m.id);
-    if (m.t === 'town') { for (const id of [...this.ps.keys()]) this.gone(id); this.meId = m.you; this.me = null; for (const c of m.all) this.add(c, c.id === m.you); this.me = this.ps.get(m.you); this.inv?.remove(); Object.assign(this.ball, m.ball); this.cam(true); this.count(); }
+    if (m.t === 'town') { for (const id of [...this.ps.keys()]) this.gone(id); this.meId = m.you; this.me = null; for (const c of m.all) this.add(c, c.id === m.you); this.me = this.ps.get(m.you); this.inv?.drop(); Object.assign(this.ball, m.ball); this.cam(true); this.count(); }
     else if (m.t === 'in') { this.add(m.p); this.count(); } else if (m.t === 'out') { this.gone(m.id); this.count(); }
     else if (m.t === 'walk') { if (p) { p.ex = m.x - p.x; p.ez = m.z - p.z; if (Math.hypot(p.ex, p.ez) > 4) { p.x = m.x; p.z = m.z; p.ex = p.ez = 0; p.m.userData.born = performance.now(); } p.tx = m.tx; p.tz = m.tz; } }
     else if (m.t === 'say') this.speak(p, m.i); else if (m.t === 'act') this.act(p, m.i); else if (m.t === 'lolly') { if (p) this.give(p, m.i); }
     else if (m.t === 'snow') { const q = this.ps.get(m.to); if (XMAS && p && q && (p.bot || !this.app.muted)) this.toss(p, q); }
     else if (m.t === 'ball') { const b = this.ball; b.nx = m.x; b.nz = m.z; if (m.kick) { b.vh = 3.4; if (this.me && Math.hypot(b.x - this.me.x, b.z - this.me.z) < 7) this.app.audio.fx('hit', 0.4); } }
-    else if (m.t === 'ask') { if (p) this.asked(p, m.game); } else if (m.t === 'asked') this.ui.toast('Asked! Waiting for their answer…'); else if (m.t === 'no') this.ui.toast(m.code === 'later' ? 'They said not now. Try them again in a minute.' : 'Not this time! Try someone else.');
+    else if (m.t === 'ask') { if (p) this.asked(p, m.game); } else if (m.t === 'asked') this.ui.toast('Asked! Waiting for their answer…'); else if (m.t === 'no') this.ui.toast(m.code === 'busy' ? 'They can’t play right now. Try someone else!' : m.code === 'later' ? 'They said not now. Try them again in a minute.' : 'Not this time! Try someone else.');
     else return false; return true;
   }
   count() { const n = [...this.ps.values()].filter((p) => !p.bot).length; $('.here').textContent = n > 1 ? `${n} people here` : 'Just you and the robots'; }
@@ -118,5 +119,5 @@ export class Town {
   }
   /** Hidden by the Christmas tree? Then the name stays away too, or it would lie across the tree's face. When you are back there yourself the tree ducks, and everybody can be seen. */
   behind(p) { const c = this.W.cam.position, me = this.me; return p.z < 0 && !(me && me.z < 0.4 && Math.abs(me.x) < 4.6) && Math.abs(c.x + (p.x - c.x) * c.z / (c.z - p.z)) < 2.2; }
-  dispose() { removeEventListener('pointerdown', this.on.down); removeEventListener('pointermove', this.on.move); removeEventListener('pointerup', this.on.up); removeEventListener('pointercancel', this.on.up); removeEventListener('keydown', this.on.kd); removeEventListener('keyup', this.on.ku); removeEventListener('blur', this.on.blur); for (const id of [...this.ps.keys()]) this.gone(id); this.people.dispose(); for (const m of [this.blob, this.ring, this.mark]) { m.geometry.dispose(); m.material.dispose(); } this.g.removeFromParent(); this.lay.remove(); $('#game-ui').innerHTML = ''; this.local?.stop(); }
+  dispose() { this.inv?.drop(); removeEventListener('pointerdown', this.on.down); removeEventListener('pointermove', this.on.move); removeEventListener('pointerup', this.on.up); removeEventListener('pointercancel', this.on.up); removeEventListener('keydown', this.on.kd); removeEventListener('keyup', this.on.ku); removeEventListener('blur', this.on.blur); for (const id of [...this.ps.keys()]) this.gone(id); this.people.dispose(); for (const m of [this.blob, this.ring, this.mark]) { m.geometry.dispose(); m.material.dispose(); } this.g.removeFromParent(); this.lay.remove(); $('#game-ui').innerHTML = ''; this.local?.stop(); }
 }

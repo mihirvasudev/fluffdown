@@ -2,13 +2,13 @@
 import { randomInt } from 'node:crypto';
 import { NOUN } from '../shared/catalog.js';
 export const COUNT = 3000, KEEP = 45 * 60000, MAX = 5000;
-const SHAPE = new RegExp(`^(${NOUN.join('|')})-(${NOUN.join('|')})-[1-9]\\d$`, 'i');
+const SHAPE = new RegExp(`^(${NOUN.join('|')})-(${NOUN.join('|')})-[1-9]\\d(\\d\\d)?$`, 'i'); // four digits, like friend codes; links from before still have two
 /** People type codes in all sorts of ways: "mango teapot 42" is fine. */
-export const tidy = (s) => String(s ?? '').slice(0, 60).toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '');
+export const tidy = (s) => (typeof s === 'string' || typeof s === 'number' ? String(s) : '').slice(0, 60).toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '');
 export class Rooms {
-  /** begin(a, b, room) starts the match. free(c) takes someone out of whatever else they were doing. */
-  constructor({ tell, blocked, begin, free, friend = () => false }) { Object.assign(this, { tell, blocked, begin, free, friend }); this.all = new Map(); }
-  code() { let k; do k = `${NOUN[randomInt(NOUN.length)]}-${NOUN[randomInt(NOUN.length)]}-${randomInt(10, 100)}`.toUpperCase(); while (this.all.has(k)); return k; }
+  /** taken(code): is it somebody's friend code? begin(a, b, room) starts the match. free(c) takes someone out of whatever else they were doing. */
+  constructor({ tell, blocked, begin, free, friend = () => false, taken = () => false }) { Object.assign(this, { tell, blocked, begin, free, friend, taken }); this.all = new Map(); }
+  code() { let k; do k = `${NOUN[randomInt(NOUN.length)]}-${NOUN[randomInt(NOUN.length)]}-${randomInt(1000, 10000)}`.toUpperCase(); while (this.all.has(k) || this.taken(k)); return k; }
   open(code, game, song) { if (this.all.size >= MAX) this.sweep(0); if (this.all.size >= MAX) return null; const r = { code, game, song, seats: [null, null], at: Date.now(), go: null }; this.all.set(code, r); return r; }
   create(c, game, song) { const r = this.open(this.code(), game, song); return r ? this.sit(c, r) : this.tell(c, { t: 'notice', code: 'busy' }); }
   /** A link always works: if the room has gone (nobody for a while, or a restart) it opens again under the same code. A typed code has to exist, so a typo is noticed. */
@@ -16,6 +16,10 @@ export class Rooms {
     const code = tidy(raw), r = this.all.get(code) || (make && SHAPE.test(code) ? this.open(code, game, song) : null); if (!r) return this.tell(c, { t: 'notice', code: 'noroom' });
     if (r.seats.some((s) => s && s.id !== c.id && this.blocked(s, c))) return this.tell(c, { t: 'notice', code: 'noroom' }); return this.sit(c, r);
   }
+  /** Is there a room with this code? */
+  real(raw) { return this.all.has(tidy(raw)); }
+  /** That room, if c may know about it. */
+  peek(c, raw) { const r = this.all.get(tidy(raw)); return r && !r.seats.some((s) => s && s.id !== c.id && this.blocked(s, c)) ? r : null; }
   sit(c, r) {
     let i = r.seats.findIndex((s) => s?.id === c.id); if (i < 0) i = r.seats.indexOf(null); if (i < 0) i = r.seats.findIndex((s) => !s.c); // someone who opened the link again in another browser takes the empty chair
     if (i < 0) return this.tell(c, { t: 'notice', code: 'full' }); if (c.room && c.room !== r) this.quit(c); const old = r.seats[i]; if (old?.c && old.c !== c) { this.free(old.c); old.c.room = null; this.tell(old.c, { t: 'notice', code: 'moved' }); }

@@ -10,14 +10,26 @@ export const BOXES = [
 export const ROUND = [[0, 10, 3.7, 'carousel'], [-10.5, -10.5, 2.4, 'cannon']];
 /** Boarded-up ways through. Closed until somebody pays, and always open in a duel. */
 export const GATES = [{ x: -9, z: -1, w: 2, d: 1, cost: 750, name: 'the Big Top' }, { x: 9, z: -1, w: 2, d: 1, cost: 1000, name: 'the Ghost Train' }];
-/** Blasters. rate = shots a second, near/far = metres where the punch starts to fade, splash = metres. */
+/**
+ * Blasters, and each one has a trick of its own (shared/arena.js does the tricks, src/arena.js draws them).
+ * rate = shots a second, far = metres where the punch starts to fade, splash = metres, wide = how sloppy your aim may be, pierce = how many it goes through, load = seconds to reload, duel = how much of it counts against a person,
+ * tier = which one you would rather keep, kick = how hard it jumps in your hands.
+ * snow: covers them in more and more snow until they are a snowman.
+ * float: bubbles lift them. shove: blows them back. chain: jumps to their friends. slow: they wade in goo. back: comes back for a second go. stick: sticks, wobbles, bang. bounce: hops from one to the next. charge: hold your aim and it fills up.
+ */
 export const GUNS = [
-  { id: 'popper', name: 'Cork Popper', dmg: 26, head: 2, rate: 5, mag: 12, load: 1.1, far: 34, col: '#ffc91f', auto: false },
-  { id: 'sprayer', name: 'Bubble Sprayer', dmg: 19, head: 1.6, rate: 11, mag: 36, load: 1.6, far: 26, col: '#37c8f0', auto: true },
-  { id: 'custard', name: 'Custard Cannon', dmg: 120, head: 1.3, rate: 1.5, mag: 6, load: 2, far: 9, col: '#ffe14a', wide: 2.2, pierce: 3, auto: false },
-  { id: 'zapper', name: 'Star Zapper', dmg: 46, head: 2, rate: 7, mag: 28, load: 1.7, far: 40, col: '#7dff5a', auto: true },
-  { id: 'cake', name: 'Cake Launcher', dmg: 230, head: 1, rate: 1.3, mag: 5, load: 2.3, far: 30, col: '#ff8fb8', splash: 3.4, auto: false },
-  { id: 'rainbow', name: 'Rainbow Ray', dmg: 210, head: 1.5, rate: 2.6, mag: 14, load: 2.1, far: 45, col: '#ff5af0', pierce: 9, auto: true },
+  { id: 'popper', name: 'Cork Popper', say: 'Never lets you down', dmg: 26, head: 2, rate: 5, mag: 14, load: 0.9, far: 34, col: '#ffc91f', auto: false, duel: 0.75, tier: 0, kick: 0.55 },
+  { id: 'sprayer', name: 'Bubble Sprayer', say: 'Floats them away', dmg: 19, head: 1.6, rate: 11, mag: 40, load: 1.2, far: 26, col: '#37c8f0', auto: true, duel: 0.62, tier: 1, kick: 0.32, trick: 'float' },
+  { id: 'custard', name: 'Custard Cannon', say: 'Blows them right over', dmg: 120, head: 1.3, rate: 1.5, mag: 6, load: 1.4, far: 9, col: '#ffe14a', wide: 2.2, pierce: 3, auto: false, duel: 0.55, tier: 1, kick: 1.5, trick: 'shove' },
+  { id: 'zapper', name: 'Star Zapper', say: 'Zaps their friends too', dmg: 46, head: 2, rate: 7, mag: 28, load: 1.3, far: 40, col: '#7dff5a', auto: true, duel: 0.6, tier: 3, kick: 0.45, trick: 'chain' },
+  { id: 'cake', name: 'Cake Launcher', say: 'Cake for everybody', dmg: 230, head: 1, rate: 1.3, mag: 5, load: 1.7, far: 30, col: '#ff8fb8', splash: 3.4, auto: false, duel: 1, tier: 3, kick: 1.5 },
+  { id: 'rainbow', name: 'Rainbow Ray', say: 'Straight through the lot', dmg: 210, head: 1.5, rate: 2.6, mag: 14, load: 1.6, far: 45, col: '#ff5af0', pierce: 9, auto: true, duel: 0.3, tier: 4, kick: 0.9 },
+  { id: 'hose', name: 'Goo Hose', say: 'Slows down a whole crowd', dmg: 17, head: 1, rate: 10, mag: 60, load: 1.3, far: 9.5, col: '#8bf05a', wide: 1.5, pierce: 4, auto: true, duel: 0.7, tier: 2, kick: 0.2, trick: 'slow' },
+  { id: 'duck', name: 'Boomerang Duck', say: 'It always comes back', dmg: 88, head: 1.4, rate: 1.9, mag: 6, load: 1, far: 15, col: '#ffd21f', wide: 0.8, pierce: 8, auto: false, duel: 0.35, tier: 2, kick: 0.9, trick: 'back' },
+  { id: 'jelly', name: 'Jelly Bomber', say: 'Sticks, wobbles, bang', dmg: 24, head: 1, rate: 2.4, mag: 8, load: 1.3, far: 26, col: '#ff5a8f', auto: false, duel: 0.8, tier: 2, kick: 1, trick: 'stick', boom: 120, area: 2.7 },
+  { id: 'bouncy', name: 'Bouncy Baller', say: 'Boing from one to the next', dmg: 62, head: 1.6, rate: 3.2, mag: 12, load: 1.1, far: 30, col: '#ff7a2e', auto: false, duel: 0.4, tier: 2, kick: 0.8, trick: 'bounce', hops: 4 },
+  { id: 'star', name: 'Wishing Star', say: 'Hold your aim, then wow', dmg: 330, head: 1.8, rate: 1.05, mag: 9, load: 1.3, far: 45, col: '#b48bff', wide: 0.4, pierce: 3, auto: true, duel: 0.17, tier: 3, kick: 1.6, trick: 'charge' },
+  { id: 'snow', name: 'Snowball Blaster', say: 'Three hits make a snowman', dmg: 34, head: 1.4, rate: 3.8, mag: 15, load: 1.1, far: 22, col: '#dff6ff', wide: 0.8, auto: false, duel: 0.5, tier: 3, kick: 0.8, trick: 'snow', lob: true },
 ];
 export const PERKS = [{ id: 'heart', name: 'Heart Pop', say: 'Take twice the hits', col: '#f4402c' }, { id: 'feet', name: 'Fizzy Feet', say: 'Run faster', col: '#37c8f0' }, { id: 'quick', name: 'Quick Slurp', say: 'Reload twice as fast', col: '#7dff5a' }];
 /** Everything you can walk up to and use. y is which way it faces. */
@@ -36,7 +48,7 @@ export const WARPS = [[-18.6, 14], [19.4, -14]]; // two doors that lead to each 
 export const RAIL = -11.6, LAND = [0, 2.6]; // where the ghost train runs, and where a human cannonball comes down
 /** Where monsters climb out. a: which area (0 always, 1 and 2 behind their gate). */
 export const HOLES = [[-18.5, 18.5, 0], [18.5, 18.5, 0], [0, 18.5, 0], [-18.5, 1.6, 0], [18.5, 1.6, 0], [-18.5, -18.8, 1], [-2.4, -3.4, 1], [-12.8, -5, 1], [18.5, -18.8, 2], [2.4, -3.4, 2], [12, -11.7, 2]];
-export const STARTS = [[-2.2, 4.6], [2.2, 4.6]], RESPAWN = [[-17, 17], [17, 17], [-19, -12], [19, -18.5], [-3, -10], [3, -11], [0, 2.4]];
+export const STARTS = [[-2.2, 4.6], [2.2, 4.6]], RESPAWN = [[-17, 17], [19, -18.5], [-19, -12], [17, 17], [-3, -10], [3, -11], [0, 2.4]];
 
 export const areas = (open) => [true, open[0], open[1] ];
 export function blocked(x, z, r, open) {
@@ -53,6 +65,14 @@ export function slide(p, dx, dz, r, open) {
     if (dx && !blocked(p.x + dx, p.z, r, open)) p.x += dx; else if (dz && !blocked(p.x, p.z + dz, r, open)) p.z += dz;
     else for (const c of ROUND) { const ox = p.x - c[0], oz = p.z - c[1], d = Math.hypot(ox, oz); if (d < c[2] + r + 0.4) { const s = Math.sign(ox * dz - oz * dx) || 1, l = Math.hypot(dx, dz) * 0.8, tx = p.x - oz / d * l * s + ox / d * 0.02, tz = p.z + ox / d * l * s + oz / d * 0.02; if (!blocked(tx, tz, r, open)) { p.x = tx; p.z = tz; } } }
   } return p;
+}
+/**
+ * Somebody walking with their head and shoulders cannot fiddle their way round a corner. If the way ahead is shut, this says how far to bend the path (radians, + is to the left), or 0 if it is free.
+ * keep: how it bent a moment ago, so it never dithers in front of a corner.
+ */
+export function bend(x, z, yaw, open, keep = 0) {
+  const far = 1.5, run = (a) => { const sx = -Math.sin(a) * 0.3, sz = -Math.cos(a) * 0.3; let d = 0, px = x, pz = z; while (d < far) { px += sx; pz += sz; if (blocked(px, pz, BODY, open)) break; d += 0.3; } return d; }; const ahead = run(yaw); if (ahead >= far) return 0;
+  let best = 0, bc = 1e9; for (let a = 0.35; a < 2.2; a += 0.35) for (const s of [1, -1]) { const d = run(yaw + s * a), c = a + (keep && s !== Math.sign(keep) ? 1.1 : 0) + (far - d) * 1.6; if (d > ahead + 0.2 && c < bc) { bc = c; best = s * a; } } return best;
 }
 /** Can you see from here to there? */
 export function clear(x0, z0, x1, z1, open, pad = 0) {

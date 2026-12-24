@@ -26,7 +26,7 @@ export function slip(err, file, line, origin) {
 export class Stats {
   /** app: the game. It is looked at twice a second; nothing in the game has to know. */
   constructor(app) {
-    if (quiet()) return; this.app = app; this.q = new Set(); this.x = []; this.done = new Set(); this.slips = 0; this.match = null; this.ws = null; const safe = (f) => (...a) => { try { f(...a); } catch {} };
+    if (quiet()) { try { delete localStorage.fd_day; } catch {} return; } this.app = app; this.q = new Set(); this.x = []; this.done = new Set(); this.slips = 0; this.match = null; this.ws = null; const safe = (f) => (...a) => { try { f(...a); } catch {} };
     const day = Math.floor(Date.now() / 864e5); try { const last = localStorage.fd_day, b = last === undefined ? (localStorage.fd_token ? '' : 'new') : back(+last, day); localStorage.fd_day = day; if (b) this.add(`back:${b}`); } catch {} // storage refused: then we do not know, and say nothing. The same for whoever was here before we began to count
     this.add('visit'); this.add(`from:${from(document.referrer, location.search, location.hostname)}`); this.link = new URLSearchParams(location.search).has('room') && performance.getEntriesByType?.('navigation')[0]?.type !== 'reload';
     this.hid = document.hidden; document.addEventListener('visibilitychange', safe(() => { if (document.hidden) { this.hid = true; this.send(); } })); addEventListener('pagehide', safe(() => { this.leave(); this.send(); })); // closed in the middle of a match: those are the ones we most need to hear about. Not when merely hidden, because people come back from another app

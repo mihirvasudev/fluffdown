@@ -1,8 +1,9 @@
 // The first few bytes to arrive. Opens the line to the server at once, while the game itself is still on its way, then starts it.
 try { const ws = globalThis.__early = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/play`); setTimeout(() => { if (globalThis.__early === ws) { globalThis.__early = null; ws.close(); } }, 9000); } catch {} // src/net.js takes it over; unclaimed, it goes
 const store = (k, v) => { try { if (v === undefined) return sessionStorage[k]; sessionStorage[k] = v; } catch {} };
-/** A new version went live and the old pieces are gone: fetch the new page, once a minute at most. */
-addEventListener('vite:preloadError', (e) => { const last = +store('fd_new') || 0; if (Date.now() - last < 60000) return; e.preventDefault(); store('fd_new', Date.now()); location.reload(); });
+const playing = () => { const a = globalThis.__app; return !!a?.game && !a.game.over; };
+/** A new version went live and the old pieces are gone: fetch the new page, once a minute at most. Never in the middle of a match, and only once the server answers: while it restarts, a reload would end on an error page that nobody comes back from. */
+addEventListener('vite:preloadError', () => { if (playing() || Date.now() - (+store('fd_new') || 0) < 60000) return; fetch('/healthz', { cache: 'no-store' }).then((r) => { if (!r.ok || playing()) return; store('fd_new', Date.now()); location.reload(); }).catch(() => {}); });
 const sheet = () => new Promise((ok) => { const l = document.querySelector('body link[rel=stylesheet]'); if (!l || l.sheet) return ok(); l.onload = l.onerror = ok; setTimeout(ok, 6000); });
 const page = document.readyState === 'loading' ? new Promise((ok) => document.addEventListener('readystatechange', ok, { once: true })) : null;
 const cover = () => document.querySelector('#boot');
@@ -17,4 +18,4 @@ async function start() {
 start();
 /** Body tracking is big. Someone who has used the camera before will want it again, so it comes over quietly once the town is up; then the camera starts in a moment. */
 const again = () => { try { return JSON.parse(localStorage.fd_cam) === 'on'; } catch { return false; } };
-addEventListener('load', () => setTimeout(() => { if (!again() || navigator.connection?.saveData) return; const idle = globalThis.requestIdleCallback || setTimeout; idle(() => import('./models.js').then((m) => m.stock(__MP__)).catch(() => {})); }, 6000));
+addEventListener('load', () => setTimeout(() => { if (!again() || navigator.connection?.saveData) return; const idle = globalThis.requestIdleCallback || setTimeout; idle(async () => { try { const m = await import('./models.js'); await m.stock(__MP__); } catch {} }); }, 6000));

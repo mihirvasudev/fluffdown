@@ -7,6 +7,6 @@ const SAY = [['Miss!', 'Splat!', 'Whoops!'], ['OK!'], ['Great!', 'Nice!'], ['Per
 /** Your own result, stamped right above the move cards. */
 export function verdict(q, sub = '', word) { edge(KIND[q]); return lay(`verdict ${KIND[q]}`, `<b>${word || pick(SAY[q])}</b><span>${sub}</span>`, 900); }
 /** Tennis: the whole screen stops for a point. */
-export function pointSplash(won, a, b, why) { edge(won ? 'gold' : 'bad'); return lay(`splash ${won ? 'gold' : 'bad'}`, `<i></i><b>${won ? 'Point!' : 'Missed!'}</b><p><span class="${won ? 'up' : ''}">${a}</span><em>–</em><span class="${won ? '' : 'up'}">${b}</span></p><small>${why}</small>`, 1900); }
+export function pointSplash(won, a, b, why) { edge(won ? 'gold' : 'bad'); return lay(`splash ${won ? 'gold' : 'bad'}`, `<i></i><b>${won ? 'Point!' : 'Their point'}</b><p><span class="${won ? 'up' : ''}">${a}</span><em>–</em><span class="${won ? '' : 'up'}">${b}</span></p><small>${why}</small>`, 1900); }
 /** End of the match: spinning rays, the winner full size, the result in letters you can read from the next room. */
 export function finale(res, art, line, say) { const words = say || { win: 'You win!', lose: 'You lose!', tie: 'It’s a tie!' }[res]; const d = lay(`finale ${res}`, `<i></i><b>${words.split(' ').map((w) => `<u>${[...w].map((c, i) => `<span style="--i:${i}">${c}</span>`).join('')}</u>`).join(' ')}</b><small>${line}</small>`, 3300); if (art) d.insertBefore(art, d.children[1]); return d; }

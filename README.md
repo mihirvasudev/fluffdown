@@ -11,7 +11,7 @@ A cartoon town where you walk about, meet people and robots, and play games with
 **Play it now: https://fluffdown.com**
 
     npm install
-    npm run dev      # http://localhost:5190
+    npm run dev      # http://localhost:5190, for this computer only
     npm test
     npm run phone    # play on your phone through a temporary https link (needs cloudflared)
     npm run sound    # make the music and effects with ElevenLabs (needs `elevenlabs auth login` and ffmpeg)

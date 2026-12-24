@@ -13,8 +13,11 @@
 .mv{left:0;bottom:0;width:var(--W);height:var(--H);transform-origin:50% 100%;will-change:transform;z-index:1}.mv.cur{z-index:3}
 .mv i{position:absolute;inset:0;border:6px solid var(--ink);border-radius:22px 30px 20px 32px;background:repeating-conic-gradient(from 0deg at 50% 46%,#fff5 0 12deg,#fff0 12deg 24deg),var(--c);box-shadow:0 0 0 4px #fffdf4,0 9px 0 4px #1a1220aa}
 .mv img{position:absolute;left:50%;top:-5%;width:104%;height:auto;aspect-ratio:1;transform:translateX(-50%);transform-origin:50% 92%;max-width:none}
-.mv b{position:absolute;left:6px;right:6px;bottom:6px;height:19%;display:grid;place-items:center;text-align:center;background:var(--ink);color:#fffdf4;border-radius:0 0 15px 25px;font:400 calc(var(--W)*.115)/1 var(--disp);white-space:nowrap}
+.mv b{position:absolute;left:6px;right:6px;bottom:6px;height:19%;display:grid;place-items:center;text-align:center;background:var(--ink);color:#fffdf4;border-radius:0 0 15px 25px;font:400 calc(var(--W)*.104)/1 var(--disp);white-space:nowrap}
 .mv em{position:absolute;right:-7%;top:-6%;width:37%;aspect-ratio:1;border-radius:50%;background:#fffdf4;border:5px solid var(--ink);color:var(--ink);padding:5%}.mv em svg{width:100%;height:100%;display:block}
+.mv u{position:absolute;left:-7%;top:-5%;padding:.12em .3em .16em;background:#ff4a3d;color:#fffdf4;border:5px solid var(--ink);border-radius:14px 10px 16px 11px;font:400 calc(var(--W)*.17)/1 var(--disp);text-decoration:none;rotate:-8deg}
+/* still open: the right pose counts a little longer, but the next card is the big one now */
+.mv.late{z-index:0;filter:brightness(.72)}.lane.bare .ring,.lane.bare .say.now{opacity:0}.mv.free img{animation:wild .9s ease-in-out infinite alternate}@keyframes wild{from{rotate:-9deg}to{rotate:9deg}}
 .mv.flop{filter:grayscale(1) brightness(.75)}
 .dg .ring{left:var(--x);bottom:var(--y);width:calc(var(--W) + 22px);height:calc(var(--H) + 22px);margin-bottom:-11px;border:9px solid #fffdf4;outline:3px solid var(--ink);box-shadow:inset 0 0 0 3px var(--ink);border-radius:30px 38px 28px 40px;z-index:2;pointer-events:none}.hot .ring{border-color:#3dff9a}.hot .mv.cur i{box-shadow:0 0 0 7px #3dff9a,0 0 0 11px var(--ink)}
 .say{font:400 1.25rem/1 var(--disp);color:var(--paper);-webkit-text-stroke:.24em var(--ink);paint-order:stroke fill;white-space:nowrap;z-index:22}.say.now{left:calc(var(--x) - var(--W)*.5);bottom:calc(var(--y) + var(--H) + 20px)}.say.then{left:var(--nx);translate:-50% 0;bottom:calc(var(--y) + var(--H)*var(--n) + 22px)}.hot .say.now{color:#3dff9a;font-size:2.1rem}
@@ -23,12 +26,17 @@
 /* the button for the next move fills with its colour and is full on the beat */
 .dg .pad button{position:relative;overflow:hidden;background:color-mix(in srgb,var(--c) 42%,#fffdf4)}.dg .pad button i{position:absolute;inset:0;background:var(--c);transform:scaleY(0);transform-origin:50% 100%}.dg .pad button svg{position:relative}.dg .pad button.want i{transform:scaleY(var(--p,0))}.dg .pad button:active{background:#fffdf4}
 .dg .combo{display:none}.pad button.want{scale:1.1;outline:4px solid var(--ink);z-index:1}
+/* longer words are smaller, so that they stay on one line and off your face */
+.verdict.late b{font-size:clamp(2rem,4.6vw,3.8rem)}.dg .bigmsg.long{top:14%;font-size:clamp(1.9rem,5vw,4.2rem);white-space:nowrap}
 /* the super only turns up when you can use it */
 .dg .charge{left:auto;right:calc(24px + var(--sr));bottom:calc(24px + var(--sb));top:auto;opacity:0;pointer-events:none;width:130px;height:130px}.dg .charge.full{opacity:1;pointer-events:auto}.dg .charge.full span{font-size:1.5rem}
 @media (pointer:coarse){.dg .pad{display:grid}}
 @media (max-width:980px) and (min-height:561px){
+.verdict.late b,.cammode .verdict.late b{font-size:8.4vw}.dg .bigmsg.long{top:21%;font-size:8.6vw;white-space:normal;text-wrap:balance}
 .who{font-size:1.35rem}.dg .charge{top:auto;left:auto;right:12px;bottom:calc(36vh + var(--sb));width:104px;height:104px}
-.dg .sect{text-align:left;padding:0 0 0 8px;font-size:1.1rem}
+.dg .sect{text-align:left;padding:0 0 0 8px;font-size:1.1rem}.cammode .dg .sect{font-size:1.35rem}
+/* the camera picture stands on the right: big words keep to its left */
+body:has(#selfie.on) .dg .bigmsg:not(.count){right:100px;padding:0 0 0 14px;font-size:10.4vw}body:has(#selfie.on) .dg .bigmsg.long{font-size:8.2vw}
 }
-@media (max-height:560px){.dg .charge{right:auto;left:50%;bottom:calc(8px + var(--sb));width:92px;height:92px}.who{font-size:1.15rem;border-width:3px}.who.them{font-size:.9rem}}
-.cammode .dg .lane{left:0;bottom:var(--sb);scale:1}@media (prefers-reduced-motion:reduce){.rays{animation:none}}
+@media (max-height:560px){.verdict.late b,.cammode .verdict.late b{font-size:12vh}.dg .bigmsg:not(.count){top:17%;font-size:11vh;white-space:nowrap}body:has(#hud.dg) .verdict{bottom:calc(112px + var(--sb))}body:has(#hud.dg) .verdict b{font-size:17vh}/* what is coming on top, how it went below it: never on each other */.dg .charge{right:auto;left:50%;bottom:calc(8px + var(--sb));width:92px;height:92px}.who{font-size:1.15rem;border-width:3px}.who.them{font-size:.9rem}}
+.cammode .dg .lane{left:0;bottom:var(--sb);scale:1}@media (prefers-reduced-motion:reduce){.rays,.mv.free img{animation:none}}

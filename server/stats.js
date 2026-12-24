@@ -8,10 +8,11 @@ import { GAMES } from '../shared/games.js';
 import { SONGS } from '../shared/songs.js';
 import { COUNTRIES, cleanCountry } from '../shared/catalog.js';
 import { netKey } from './wire.js';
+import { alone, unread } from './store.js';
 const DAY = 864e5, dayOf = (t) => new Date(t).toISOString().slice(0, 10), G = Object.keys(GAMES), five = [0, 1, 2, 3, 4], each = (a, l) => l.map((x) => `${a}:${x}`), pairs = (a, l) => G.flatMap((g) => each(`${a}:${g}`, l));
 export const FEW = 5, KEEP = 400, MAX_BYTES = 4e6, MAX_LANDS = 30, MAX_ERRORS = 40, MIN_KEY = 24, MAX_SEEN = 200000, MAX_NETS = 20000;
 /** What one internet connection may add to the totals in a day. Far more than a school or a phone company's shared address needs, far less than a script can send. When a share is used up we stop counting; the game goes on as if nothing had happened. A quit only counts together with its match, so it needs no share of its own. */
-export const SHARE = { people: 600, match: 2400, room: 300, friend: 300, visit: 1500, facts: 15000, err: 100 }, GLANCE = 3000; // a match left within three seconds is not a match
+export const SHARE = { people: 600, match: 2400, room: 300, friend: 300, visit: 1500, facts: 40000, err: 100 }, GLANCE = 3000; // a match left within three seconds is not a match
 /** The only error types there are. The same list as in src/stats.js, which is not on the live server; the test compares them. */
 export const TYPES = ['Error', 'TypeError', 'ReferenceError', 'RangeError', 'SyntaxError', 'EvalError', 'URIError', 'AggregateError', 'NetworkError', 'NotAllowedError', 'InvalidStateError', 'AbortError', 'QuotaExceededError', 'NotSupportedError', 'SecurityError'];
 /** Does this request ask not to be tracked? */
@@ -101,7 +102,7 @@ export class Stats {
     this.both(run, `end:${g}:${run.how}`); this.both(run, `secs:${g}`, Math.min(3600, Math.round((this.now() - run.at) / 1000))); this.both(run, `res:${g}:${run.how === 'bot' || GAMES[g].team ? res : res === 'tie' ? 'draw' : 'duo'}`);
   }
   /** Someone went away in the middle of a match: when, and was it on purpose? */
-  quit(c) { const run = c?.run; if (!run) return; c.run = null; if (!this.counts(run)) return; const s = (this.now() - run.at) / 1000; this.both(run, `quit:${run.game}:${c.ws?.readyState > 1 ? 'lost' : s < 15 ? 0 : s < 45 ? 1 : s < 90 ? 2 : 3}`); }
+  quit(c) { const run = c?.run; if (!run) return; c.run = null; if (!this.counts(run)) return; const s = (this.now() - run.at) / 1000; this.both(run, `quit:${run.game}:${(c.real || c).ws?.readyState > 1 ? 'lost' : s < 15 ? 0 : s < 45 ? 1 : s < 90 ? 2 : 3}`); }
 
   // ---------- what pages say ----------
   /** One internet connection may send 80 notes at once, then one a second. Kept under a scrambled address, in memory only. A connection that has been quiet for a moment is forgotten: it would start with 80 again anyway. */
@@ -123,7 +124,7 @@ export class Stats {
   shape(d) { if (!d || typeof d !== 'object' || !d.days || typeof d.days !== 'object') throw new Error('not a numbers file'); const o = {}; for (const k in d.days) if (/^\d{4}-\d\d-\d\d$/.test(k) && d.days[k] && typeof d.days[k] === 'object') o[k] = join(empty(), d.days[k]); return o; }
   /** The file, or if it is damaged or gone the newest daily copy, which is then saved as the file straight away. A damaged file is kept aside until its day is over. */
   first() {
-    try { const m = this.mark(), o = this.shape(JSON.parse(fs.readFileSync(this.file, 'utf8'))); this.stamp = m; return o; } catch (e) { if (e.code !== 'ENOENT') { this.moan(e); try { fs.renameSync(this.file, `${this.file}.bad`); } catch {} } }
+    try { const m = this.mark(), o = this.shape(JSON.parse(fs.readFileSync(this.file, 'utf8'))); this.stamp = m; return o; } catch (e) { if (e.code !== 'ENOENT') { this.moan(e); if (!unread(e)) try { fs.renameSync(this.file, `${this.file}.bad`); } catch {} } }
     const old = five.map((i) => `${this.file}.day${i}`).filter((f) => fs.existsSync(f)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs); for (const f of old) try { const o = this.shape(JSON.parse(fs.readFileSync(f, 'utf8'))); this.save = true; console.error('stats: restored from', path.basename(f)); return o; } catch {} return {};
   }
   /** Damaged and half-written files can still hold a day with its small groups, so they go when that day is over. */
@@ -139,9 +140,13 @@ export class Stats {
   flush() { return (this.busy = (this.busy || Promise.resolve()).then(() => this.write()).catch((e) => this.moan(e))); }
   /** Only what is new is added to whatever is on disk, so when a new version of the game starts while the old one is still finishing, neither loses the other's numbers. */
   async write() {
-    this.roll(); if (!this.file || (!this.save && !Object.keys(this.pend).length)) return; const pend = this.pend; this.pend = {}; this.save = true;
+    this.roll(); if (!this.file || (!this.save && !Object.keys(this.pend).length)) return; return alone(this.file, () => this.merge());
+  }
+  async merge() {
+    const pend = this.pend; this.pend = {}; this.save = true;
     try {
-      if (this.mark() !== this.stamp) { let disk = null; try { disk = this.shape(JSON.parse(await fs.promises.readFile(this.file, 'utf8'))); } catch {} if (disk) { for (const l of [pend, this.pend]) for (const k in l) join(disk[k] ||= empty(), l[k]); this.days = disk; this.text = {}; } }
+      if (this.mark() !== this.stamp) { let disk = null; try { disk = this.shape(JSON.parse(await fs.promises.readFile(this.file, 'utf8'))); } catch (e) { if (unread(e)) throw e; } if (disk) { for (const l of [pend, this.pend]) for (const k in l) join(disk[k] ||= empty(), l[k]); this.days = disk; this.text = {}; } }
+      for (const k in this.pend) join(pend[k] ||= empty(), this.pend[k]); this.pend = {}; // counted while we were reading: it goes into this very file, so it is not waiting any more
       this.dirty = new Set(Object.keys(pend)); for (const k in pend) delete this.text[k]; this.trim();
       const day = this.day, all = Object.keys(this.days).sort(), old = all.filter((k) => k < day), pack = (l) => `{"v":1,"days":{${l.map((k) => `"${k}":${k === day ? JSON.stringify(this.days[k]) : (this.text[k] ||= JSON.stringify(this.days[k]))}`).join(',')}}}`, text = pack(all), copy = this.copied !== day && old.length ? pack(old) : '', tmp = `${this.file}.${this.id}.tmp`; this.save = false;
       await fs.promises.writeFile(tmp, text, { mode: 0o600 }); const m = this.mark(tmp); await fs.promises.rename(tmp, this.file); this.stamp = m;
@@ -152,14 +157,16 @@ export class Stats {
 
   // ---------- showing it ----------
   /** Everything the page needs for one choice. days: 1, 7 or 30. who: '' for everybody, 'd:phone', 'c:in'. Small groups are already gone when it leaves here, and "other" cannot be asked for by itself.
-      done: the days of this choice that are over, since we began to count. "A day" on the page means the average of those: today is not finished, and days before we began are not days without visitors.
+      done: the days of this choice that are over, since we began to count. hid: how many more there were on which this group was too small to show, so nobody knows its number; they are in no average.
+      "A day" on the page means the average of those: today is not finished, and days before we began are not days without visitors.
       full and busy: how often a connection used up its share, and on how many days there was no room to count everybody. */
   view(days = 7, who = '') {
-    this.roll(); const n = [1, 7, 30].includes(days) ? days : 7, t0 = this.now(), names = (a, b) => Array.from({ length: b - a }, (_, i) => dayOf(t0 - (b - 1 - i) * DAY)), folded = new Map(), get = (k) => { if (!folded.has(k)) folded.set(k, this.days[k] ? (this.days[k].shut ? this.days[k] : fold(this.days[k])) : null); return folded.get(k); };
-    const [s, g] = /^(d:(phone|desk)|c:(earth|[a-z]{2}))$/.test(who) ? who.split(':') : [], cut = (d) => (!d ? {} : s ? d[s][g] || {} : d.t), sum = (l) => l.reduce((a, k) => plus(a, cut(get(k))), {}), all = Object.keys(this.days).sort(), now = names(0, n), done = now.filter((k) => k < this.day && all.length && k >= all[0]), before = names(n, n * 2), lands = {}, kinds = {}, e = {}, note = { full: 0, busy: 0 };
+    this.roll(); const n = [1, 7, 30].includes(days) ? days : 7, t0 = this.now(), miss = (d, x, y) => !!d && !d[x][y] && (!!d[x].other || (!Object.keys(d[x]).length && d.t.people > 0)), names = (a, b) => Array.from({ length: b - a }, (_, i) => dayOf(t0 - (b - 1 - i) * DAY)), folded = new Map(), get = (k) => { if (!folded.has(k)) folded.set(k, this.days[k] ? (this.days[k].shut ? this.days[k] : fold(this.days[k])) : null); return folded.get(k); };
+    const [s, g] = /^(d:(phone|desk)|c:(earth|[a-z]{2}))$/.test(who) ? who.split(':') : [], cut = (d) => (!d ? {} : s ? d[s][g] || {} : d.t), sum = (l) => l.reduce((a, k) => plus(a, cut(get(k))), {}), all = Object.keys(this.days).sort(), now = names(0, n), over = now.filter((k) => k < this.day && all.length && k >= all[0]), done = s ? over.filter((k) => !miss(get(k), s, g)) : over, before = names(n, n * 2), lands = {}, kinds = {}, e = {}, note = { full: 0, busy: 0 };
     for (const k of now) { const d = get(k); if (!d) continue; for (const [o, l] of [[lands, d.c], [kinds, d.d]]) for (const c in l) { const x = o[c] ||= [{}, 0]; plus(x[0], l[c]); if (k < this.day) x[1] += l[c].people || 0; } plus(e, d.e, mistake); note.full += d.t.full || 0; if (d.t.busy) note.busy++; }
+    for (const [o, x] of [[lands, 'c'], [kinds, 'd']]) for (const c in o) { const n = c === 'other' ? over.length : over.filter((k) => !miss(get(k), x, c)).length; o[c][1] = n ? o[c][1] / n * done.length : 0; } // the page divides by the number of days in done
     const tot = (t, p) => Object.keys(t).reduce((a, k) => a + (k.startsWith(p) ? t[k] : 0), 0), order = (o) => Object.entries(o).map(([c, x]) => [c, ...x]).sort((a, b) => (a[0] === 'other') - (b[0] === 'other') || (b[1].people || 0) - (a[1].people || 0));
-    return { at: t0, today: this.day, since: all[0] || this.day, days: n, who: s ? who : '', live: this.live() || {}, few: FEW, share: SHARE, ...note, series: names(0, Math.max(7, n)).filter((k) => k === this.day || (all.length && k >= all[0])).map((k) => { const t = cut(get(k)); return { day: k, visits: t.visit || 0, people: t.people || 0, players: t.players || 0, starts: tot(t, 'start:'), ends: tot(t, 'end:') }; }), t: sum(now), done: { n: done.length, t: sum(done) }, prev: n > 1 && all[0] <= before[0] ? sum(before) : null, peak: Math.max(0, ...now.map((k) => get(k)?.peak || 0)), lands: order(lands), kinds: order(kinds), errors: Object.entries(e).sort((a, b) => b[1] - a[1]).slice(0, 8), games: G.map((id) => [id, GAMES[id].name]), songs: SONGS.map((x) => [x.id, x.title]) };
+    return { at: t0, today: this.day, since: all[0] || this.day, days: n, who: s ? who : '', live: this.live() || {}, few: FEW, share: SHARE, ...note, series: names(0, Math.max(7, n)).filter((k) => k === this.day || (all.length && k >= all[0])).map((k) => { const t = cut(get(k)); return { day: k, visits: t.visit || 0, people: t.people || 0, players: t.players || 0, starts: tot(t, 'start:'), ends: tot(t, 'end:'), ...(s && miss(get(k), s, g) ? { hid: true } : {}) }; }), t: sum(now), done: { n: done.length, t: sum(done), hid: over.length - done.length }, prev: n > 1 && all[0] <= before[0] && !(s && before.some((k) => miss(get(k), s, g))) ? sum(before) : null, peak: Math.max(0, ...now.map((k) => get(k)?.peak || 0)), lands: order(lands), kinds: order(kinds), errors: Object.entries(e).sort((a, b) => b[1] - a[1]).slice(0, 8), games: G.map((id) => [id, GAMES[id].name]), songs: SONGS.map((x) => [x.id, x.title]) };
   }
 
   // ---------- over http ----------

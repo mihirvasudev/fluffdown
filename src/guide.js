@@ -143,7 +143,7 @@ export class Guide {
   press(k) {
     if (this.game !== 'dance' || !this.live || this.L.state !== 'try') return; const c = this.cards[this.next], id = this.L.id; if (id === 'super') return this.strike('noodle', 0.7);
     if (id === 'pose') { this.strike(k === c.k ? c.m : 'noodle', 1.6); if (k === c.k) { this.lane.hit(0, 3, 0); this.off = true; this.win(); } else this.oops('Not that one!'); return; }
-    const err = (this.beat() - c.b) * this.spb; if (Math.abs(err) > TAP) { if (err > -1.1) this.oops('Too soon!'); return; } this.strike(k === c.k ? c.m : 'noodle'); this.judge(gradeTap(err, k === c.k));
+    const err = (this.beat() - c.b) * this.spb; if (Math.abs(err) > TAP) { if (err < 0 && err > -1.1) this.word('Wait for the ring!'); return; } this.strike(k === c.k ? c.m : 'noodle'); this.judge(gradeTap(err, k === c.k));
   }
   judge(q) { const i = this.next; this.lane.hit(i, q, 0); if (!q) { this.av[0].tumble(0.6); this.oops('Whoops!'); this.app.audio.flinch(); } else this.win(q); if (this.L.state === 'try') this.deal(i + 1); else this.off = true; }
   super() {
@@ -187,8 +187,9 @@ export class Guide {
   /** Up, down or across: the same three things the match listens for. */
   swing(s) {
     if (!this.live || this.L.state !== 'try') return; const dir = swingDir(s), b = this.b, id = this.L.id; this.app.audio.fx('whoosh'); this.anim(0, s.vx < 0 ? -1 : 1, dir);
-    if (!b || !b.by || b.u < 0.3) return; if (b.u < (id === 'rally' ? 0.74 : 0.85)) return this.oops('Too soon!');
-    const want = id === 'aim' ? (this.L.have ? 'down' : 'up') : ''; if (want && dir !== want) { b.boing = 0.6; this.app.audio.fx('bonk'); this.W.burst(this.pos_, 0.5); return this.oops('Other way!'); }
+    const want = id === 'aim' ? (this.L.have ? 'down' : 'up') : ''; if (!b || !b.by || b.u < 0.3) return;
+    if (b.u < (id === 'rally' ? 0.74 : 0.85)) { if (!want || dir === want) b.early = { dir, side: s.vx < 0 ? -1 : 1 }; return this.word('Wait for green!'); } // as in the match, an early swing is kept and meets the ball when it is there; nobody has failed at anything
+    if (want && dir !== want) { b.boing = 0.6; this.app.audio.fx('bonk'); this.W.burst(this.pos_, 0.5); return this.oops('Other way!'); }
     this.strikeBall(id === 'swing' ? 'side' : dir); this.win(b.u > 0.9 ? 3 : 2);
   }
   /** The good bit. Up: into the clouds. Down: a burning smash. Across: right past his moustache. */
@@ -207,6 +208,7 @@ export class Guide {
         const left = 1 - b.u, slow = id === 'rally' ? (left < 0.2 && left > -0.12 ? 0.42 : 1) : cl(left * 6 + 0.02, 0, 1), was = b.u; b.u += dt / b.T * slow; if (id !== 'rally') b.u = Math.min(b.u, 0.995); green = left < (id === 'rally' ? 0.2 : 0.1) && on; if (green && !b.told) { b.told = true; app.audio.fx(id === 'rally' ? 'count' : 'slowmo'); }
         if (was < 0.66 && b.u >= 0.66) { app.audio.fx('bounce'); this.at(b, this.pos_); W.wave(this.pos_.x, this.pos_.z); } if (b.u > 1.28) { this.b = null; this.toss = 0.35; if (on) { this.oops('Whoops!'); me.tumble(0.6); } }
       } else { b.u += dt / b.T; if (b.u >= 1 && !b.hit) { b.hit = true; this.land(b); } if (b.u > 1.5) { this.b = null; this.toss = 0.25; } }
+      if (green && this.b?.early) { const e = this.b.early; green = false; this.anim(0, e.side, e.dir); this.strikeBall(id === 'swing' ? 'side' : e.dir); this.win(2); }
       if (!L.state.match(/try|praise/)) this.b = null;
     }
     b = this.b; m.visible = !!b; if (b) { this.at(this.b, this.pos_); if (b.by && green && id !== 'rally') this.pos_.y += Math.sin(this.t * 9) * 0.05; if (b.boing > 0) { b.boing -= dt; this.pos_.y += Math.abs(Math.sin(b.boing * 5.2)) * 1.1; } m.position.copy(this.pos_); if (b.hit) m.position.y += (b.u - 1) * 3; m.rotation.x += dt * 9; m.rotation.y += dt * 5; if (b.dir === 'down' && !b.hit) W.sparks.emit({ at: m.position, n: 3, colors: ['#ff6a2e', '#ffd23f', '#f4402c'], size: 0.5, speed: 1.2, life: 0.45 }); if (b.dir === 'up' && !b.hit) W.sparks.emit({ at: m.position, n: 1, colors: ['#7fd8ff', '#ffffff', '#ff8fb8'], size: 0.35, speed: 0.8, life: 0.6 }); }
