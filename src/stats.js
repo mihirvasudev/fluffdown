@@ -50,7 +50,7 @@ export class Stats {
     const { app } = this, { tracker: T, net } = app; if (app.seeking || app.guide || app.game) this.once('step:pick');
     // the camera: allowed, refused, missing, or allowed but the tracker did not load
     if (T.starting && T.starting !== this.cam) { this.cam = T.starting; T.starting.then(() => {}, (e) => { if (e?.name === 'NotAllowedError') this.once('cam:no'); else if (['NotFoundError', 'NotReadableError', 'OverconstrainedError', 'Insecure'].includes(e?.name)) this.once('cam:none'); else this.once('track'); }); }
-    if (T.state === 'on') this.once('cam:yes'); if (this.wasCam === null && app.cam === 'off') this.once('cam:no'); this.wasCam = app.cam ?? null;
+    if (T.state === 'on') this.once('cam:yes'); if (T.health?.state === 'unable') this.once('track'); // choosing touch or keys is not a refusal: the browser never asked
     // the line: how far away the server is, and whether it was ever lost in this visit (once: on a bad connection it comes and goes)
     const ws = net?.line || null; if (ws && ws !== this.ws) { if (this.ws) this.once('drop'); this.ws = ws; this.wsAt = performance.now(); } if (ws && net.rtt < 900 && !this.done.has('ping') && performance.now() - this.wsAt > 4000) { this.done.add('ping'); this.add(`ping:${step(net.rtt, PING)}`); }
     // the guide

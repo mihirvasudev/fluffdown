@@ -25,7 +25,11 @@ class Euro { // smooth when still, instant when fast
 const WHY = { NotAllowedError: 'refused', SecurityError: 'refused', NotReadableError: 'busy', AbortError: 'busy', TrackStartError: 'busy', NotFoundError: 'missing', DevicesNotFoundError: 'missing', OverconstrainedError: 'missing', Insecure: 'insecure' };
 /** Darker than this (0 to 255) the models get smoother pictures, and if nobody can be seen, the card says that it is dark. An ordinary room has 80 to 160. */
 const DIM = 50;
-const AGAIN = [500, 1000, 2000, 4000, 8000], named = (name, m = name) => Object.assign(new Error(m), { name }), hidden = () => !!globalThis.document?.hidden;
+const AGAIN = [500, 1000, 2000, 4000, 8000, 8000, 30000], named = (name, m = name) => Object.assign(new Error(m), { name }), hidden = () => !!globalThis.document?.hidden;
+/** What the page itself is missing on an old device, in one word, or ''. The worker looks more closely (src/track-worker.js). */
+const lacks = () => (typeof Worker === 'undefined' ? 'worker' : typeof WebAssembly === 'undefined' ? 'wasm' : typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined' ? 'canvas' : '');
+/** Can workers be modules here? Only asked when one did not start. The address is broken on purpose: a browser that knows them has read `type` before it notices, and nothing is loaded. */
+const modules = () => { let yes = false; try { new Worker('http://:', { get type() { yes = true; return 'module'; } }).terminate(); } catch {} return yes; };
 /** Webcam -> avatar pose. The video element never leaves this page; nothing here records or uploads. */
 /** One arm, one swing (tennis). far: how long a swing is at least, in shoulder widths. part, most: and how quick, as a part of this player's own swings, but never more than most. same: ms in which a second stretch belongs to the same swing, more: how much stronger it must be to take its place. back, weak: an arm on its way back. other: ms the other arm may help. wait, lift: a hand that comes from below, gets no higher than this (shoulder widths above the shoulders) and is no quicker than this part of an ordinary swing is only being raised. chop: a hand that is suddenly below the picture swung if it went at least so fast */
 const ARC = { far: 0.35, part: 0.2, most: 5, same: 420, more: 1.1, back: 1100, weak: 0.7, other: 700, wait: 0.35, lift: 0.65, chop: 0.45 };
@@ -35,7 +39,7 @@ export class Tracker {
     this.mover = new Mover(); this.eyes = new MotionEyes(); this.fists_ = this.hands = new Hands(); this.head = this.mover.head; this.playing = this.bare = this.mixed = false;
     // for shared use and for the recorder: what a fight holds comes from the move finder
     const M = this.mover; this.body = { get guard() { return M.guard; }, get charge() { return M.charge; }, get raise() { return M.raise; } };
-    this.wanted = false; this.trouble = ''; this.tries = this.hurt = this.bad = this.soft = 0; this.health = { state: 'off', fps: 0, since: 0, why: '' }; this.onHealth = null; this.lags = []; this.delay = 120; this.sawAt = this.picAt = this.ansAt = -1e9;
+    this.never = ''; this.duds = this.falls = 0; this.took = null; /* never: why this device cannot track at all, duds: set-ups that failed in a row, falls: breakdowns without 20 good seconds between them */ this.wanted = false; this.trouble = ''; this.tries = this.hurt = this.bad = this.soft = 0; this.health = { state: 'off', fps: 0, since: 0, why: '' }; this.onHealth = null; this.lags = []; this.delay = 120; this.sawAt = this.picAt = this.ansAt = -1e9;
   }
   mode(m) { this.bare = m === 'bare'; this.playing = m === 'play'; this.mixed = m === 'brawl'; const M = this.mover; M.reset(this.mixed ? 'fight' : this.playing ? 'punch' : ''); this.hands = this.playing ? M.hands : this.fists_; this.fists_.reset(); this.head.reset(); this.hand.reset(); this.pow.length = 0; this.see = this.cand = ''; this.ok = false; this.lm = null; this.fing = null; }
   /** Bare hands only, or the whole body (dance and tennis). */
@@ -51,15 +55,17 @@ export class Tracker {
   // ---------- staying alive ----------
   // `wanted` is what the game asks for, `state` what there is: 'off', 'camera' (asking for it), 'model' (pictures come, the models are still loading) or 'on'. Everything that takes time belongs to a `run`; stop() and every failure
   // end the run, so an old one can never finish into a new one. health says it all in one word, and is what the player gets to see.
+  // Two words for models that do not run: 'models' = the download failed, it goes on trying by itself. 'unable' = final: this device cannot do it (health.why says what: 'canvas', 'webgl', 'wasm', 'worker', 'setup', or 'breaks' = it broke down
+  // again and again). Then the camera is off, nothing is tried any more, and only ask() (a button) has another go.
   /**
    * Switch it on, and keep it on until stop(). The promise tells how the first try went: true = on, false = stopped meanwhile, or an error whose name says why. Whatever happens, it goes on trying by itself.
    * Only after a refusal it waits to be asked: ask() is for a button that the player has pressed.
    */
   start() {
-    if (!this.wanted) { this.wanted = true; this.tries = this.bad = 0; if (this.trouble !== 'refused') this.trouble = ''; } this.watchdog(); if (this.state === 'on') return Promise.resolve(true); if (this.starting) return this.starting; if (this.state === 'model') return this.brain().then(() => true, () => false);
+    if (!this.wanted) { this.wanted = true; this.tries = this.bad = this.falls = 0; if (this.trouble !== 'refused') this.trouble = ''; } this.never ||= lacks(); if (this.never || this.trouble === 'unable') { this.give(this.never || this.why); return Promise.resolve(false); } this.watchdog(); if (this.state === 'on') return Promise.resolve(true); if (this.starting) return this.starting; if (this.state === 'model') return this.brain().then(() => true, () => false);
     if (this.trouble === 'refused') { this.mark(); this.allowed(); return Promise.resolve(false); } return this.go();
   }
-  ask() { this.wanted = true; this.trouble = ''; this.tries = this.bad = 0; this.watchdog(); if (this.state !== 'off') this.halt(); return this.go(); }
+  ask() { this.wanted = true; this.trouble = ''; this.never = lacks(); this.tries = this.bad = this.duds = this.falls = 0; if (this.never) { this.give(this.never); return Promise.resolve(false); } this.watchdog(); if (this.state !== 'off') this.halt(); return this.go(); }
   go() { clearTimeout(this.again); const run = (this.run = {}), p = this._start(run).finally(() => { if (this.starting === p) this.starting = null; }); return (this.starting = p); }
   async _start(run) {
     const gone = () => run !== this.run; let s = null;
@@ -68,12 +74,12 @@ export class Tracker {
       const size = { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } }, get = (video) => navigator.mediaDevices.getUserMedia({ video, audio: false }); try { s = await get({ ...size, facingMode: 'user' }); } catch (e) { if (e?.name !== 'OverconstrainedError' || gone()) throw e; s = await get(true); }
       if (gone()) { s.getTracks().forEach((t) => t.stop()); return false; } this.stream = s; const tr = s.getVideoTracks()[0]; if (!tr) throw named('NotFoundError'); this.muted = false;
       tr.onended = () => { if (!gone()) this.fail('stuck'); }; tr.onmute = () => { if (!gone()) { this.muted = true; this.mark(); } }; tr.onunmute = () => { this.muted = false; this.picAt = performance.now(); }; // unplugged, or taken back by the phone; covered up by the system for a while
-      const v = document.createElement('video'); v.playsInline = v.muted = true; v.srcObject = s; let to; try { await Promise.race([v.play(), new Promise((_, no) => { to = setTimeout(() => no(named('NoPicture')), 5000); })]); } finally { clearTimeout(to); } if (gone()) return false;
+      const v = document.createElement('video'); v.playsInline = v.muted = true; v.srcObject = s; let to; try { await Promise.race([v.play().catch((e) => { throw named('NoPicture', e?.message); }) /* the browser did not want to play it: that is not the player saying no */, new Promise((_, no) => { to = setTimeout(() => no(named('NoPicture')), 5000); })]); } finally { clearTimeout(to); } if (gone()) return false;
       this.video = v; this.vt = -1; this.pt = 0; this.fresh = 0; this.trouble = ''; this.picAt = this.newAt = performance.now(); this.eyes.reset(); this.state = 'model'; this.mark(); this.loop(run);
     } catch (e) { s?.getTracks().forEach((t) => t.stop()); if (gone()) return false; this.fail(WHY[e?.name] || 'stuck', e); throw e; }
     try { await this.brain(); } catch (e) { if (gone()) return false; this.heal('load'); throw e; } if (gone()) return false; this.ready_(); return true;
   }
-  ready_() { this.hand.reset(); this.state = 'on'; this.busy = false; this.ansAt = this.picAt = performance.now(); this.lookAt = 0; this.emptyAt = this.ansAt; this.mark(); if (this.fresh) this.ship(); }
+  ready_() { this.hand.reset(); this.state = 'on'; this.onAt = performance.now(); this.busy = false; this.ansAt = this.picAt = performance.now(); this.lookAt = 0; this.emptyAt = this.ansAt; this.mark(); if (this.fresh) this.ship(); }
   /** The player or the game says stop: no more trying. */
   stop() { this.wanted = false; clearTimeout(this.again); clearInterval(this.dog); this.dog = 0; this.halt(); if (this.trouble !== 'refused') this.trouble = ''; this.mark(); }
   /** Ends this run, whatever it was doing, and lets go of the camera. */
@@ -84,7 +90,10 @@ export class Tracker {
   blind() { this.see = this.cand = ''; this.ok = false; this.lm = null; this.arc = null; this.arms_ = null; this.hand.reset(); this.mover.lost(performance.now()); }
   /** The one way out for everything that can go wrong with the camera. It says why, and tries again: after 0.5, 1, 2, 4 and then every 8 seconds. */
   fail(why, e) { if (e) console.warn('camera', e.name, e.message); this.halt(); this.trouble = why; this.mark(); if (why === 'refused') this.allowed(); else if (why !== 'insecure') this.retry(); }
-  retry(ms = AGAIN[Math.min(this.tries++, AGAIN.length - 1)]) { clearTimeout(this.again); if (this.wanted && !hidden()) this.again = setTimeout(() => { if (this.wanted && this.state === 'off' && !this.starting) this.go().catch(() => {}); }, ms); }
+  /** The end of trying, quietly: camera off, models gone, keys and touch play on. */
+  give(why) { this.halt(); this.w?.terminate(); this.w = this.ready = null; clearTimeout(this.again); this.trouble = 'unable'; this.why = why; this.mark(); }
+  /** A camera that never gives a picture is left alone after half a minute: on an iPhone every try may bring the question again. A button, coming back to the page or plugging in a camera starts afresh. */
+  retry(ms = AGAIN[Math.min(this.tries++, AGAIN.length - 1)]) { clearTimeout(this.again); if (this.trouble === 'stuck' && this.tries > 6) return; if (this.wanted && !hidden()) this.again = setTimeout(() => { if (this.wanted && this.state === 'off' && !this.starting) this.go().catch(() => {}); }, ms); }
   /** Refused: only a button asks again. But if the player changes it in the browser itself, that is a yes, too. blocked: the browser will not even ask any more. */
   async allowed() { try { const p = (this.perm ||= await navigator.permissions.query({ name: 'camera' })), look = () => { this.blocked = p.state === 'denied'; if (p.state === 'granted' && this.trouble === 'refused' && this.wanted && this.state === 'off') { this.trouble = ''; this.tries = 0; this.go().catch(() => {}); } this.mark(); }; p.onchange = look; look(); } catch {} }
   /**
@@ -96,25 +105,25 @@ export class Tracker {
     return new Promise((ok) => { const L = globalThis, go = () => { clearInterval(iv); L.removeEventListener?.('keydown', go); L.removeEventListener?.('pointerdown', go); ok(); }, iv = setInterval(() => { if (late()) go(); }, 60); L.addEventListener?.('keydown', go); L.addEventListener?.('pointerdown', go); });
   }
   /** Back from another tab or program. */
-  wake() { this.tickAt = 0; this.picAt = this.newAt = this.ansAt = performance.now(); if (this.wanted && this.state === 'off' && !this.starting && this.trouble !== 'refused') { this.tries = 0; this.retry(50); } }
+  wake() { this.tickAt = 0; this.picAt = this.newAt = this.ansAt = performance.now(); const v = this.video; if (this.wanted && this.stream) { if (this.stream.getVideoTracks()[0]?.readyState === 'ended') return this.fail('stuck'); if (v?.paused) v.play().catch(() => {}); } /* a phone takes the camera away from a page out of sight, sometimes without a word */ if (this.wanted && this.state === 'off' && !this.starting && !['refused', 'unable'].includes(this.trouble)) { this.tries = 0; this.retry(50); } }
 
   // ---------- the models ----------
   /** The models live in a worker. It is made when it is first needed, or a little earlier: prepare() loads everything quietly, without the camera, so that a match does not start blind. */
   prepare(kind = this.playing ? 'play' : '') { return this.brain(kind).then(() => true, () => false); }
   brain(kind = this.playing ? 'play' : '') {
-    if (this.ready) return this.ready; const cpu = this.hurt > 1; let w;
+    if (this.ready) return this.ready; this.never ||= lacks(); if (this.never) return Promise.reject(new Error(`This device cannot track: ${this.never}`)); const cpu = this.hurt > 1; let w;
     return (this.ready = new Promise((ok, no) => {
-      const to = setTimeout(() => bad(new Error('The body tracker took too long to load')), 60000), bad = (e) => { clearTimeout(to); if (this.w === w) { this.w = this.ready = null; this.busy = false; } w?.terminate(); no(e); }; let up = false;
-      w = this.w = new Worker(new URL('./track-worker.js', import.meta.url), { type: 'module' }); this.busy = false; this.soft = this.making = 0;
-      w.onerror = (e) => { e.preventDefault?.(); if (this.w !== w) return; if (up) this.heal('died'); else bad(new Error(e.message || 'Tracker failed')); };
-      w.onmessage = ({ data }) => { if (this.w !== w) return; if (data.ready) { clearTimeout(to); up = true; ok(); } else if (data.error) bad(new Error(data.error)); else if (data.making) this.making = performance.now(); else if (data.made) { this.making = 0; this.ansAt = performance.now(); } else this.hear(data); };
+      let to; const wait = () => { clearTimeout(to); to = setTimeout(() => bad(new Error('The body tracker took too long to load')), 45000); } /* as long as something still arrives, a slow line gets all the time it needs */, bad = (e, d) => { clearTimeout(to); if (d && !d.lost) { this.duds += d.why === 'webgl?' ? 2 : 1; if (!['setup', 'webgl?'].includes(d.why) || this.duds > 2) this.never = d.why.replace('?', ''); } if (this.w === w) { this.w = this.ready = null; this.busy = false; } w?.terminate(); no(e); }; let up = false;
+      wait(); w = this.w = new Worker(new URL('./track-worker.js', import.meta.url), { type: 'module' }); this.busy = false; this.soft = this.making = 0;
+      w.onerror = (e) => { e.preventDefault?.(); if (this.w !== w) return; if (up) this.heal('died'); else bad(new Error(e.message || 'Tracker failed'), modules() ? null : { why: 'worker' }); };
+      w.onmessage = ({ data }) => { if (this.w !== w) return; if (data.moving) { if (!up) wait(); } else if (data.ready) { clearTimeout(to); up = true; this.took = data.took; this.duds = 0; ok(); } else if (data.error) { console.warn('tracker', data.error); bad(new Error(data.error), data); } else if (data.making) { this.making = performance.now(); if (!up) wait(); } else if (data.made) { this.making = 0; this.took = data.took; this.ansAt = performance.now(); } else this.hear(data); };
       w.postMessage({ init: location.origin, first: kind === 'play' ? ['hand', 'face'] : ['pose', 'hand'], cpu });
     }));
   }
   /** The models died, hang, or see nothing where there is plenty: throw them away and make new ones, the second time without the graphics chip. Pictures and motion eyes go on meanwhile. */
   heal(why) {
-    if (why !== 'load') { console.warn('tracker', why); this.hurt++; } this.w?.terminate(); this.w = this.ready = null; this.busy = false; this.why = why; const run = this.run; if (!run || !this.wanted) return; if (this.state === 'on') { this.state = 'model'; this.blind(); } this.mark(); clearTimeout(this.fix);
-    this.fix = setTimeout(() => { if (run !== this.run) return; this.brain().then(() => { if (run === this.run) { this.bad = 0; this.ready_(); } }, () => { if (run === this.run) { this.bad++; this.heal('load'); } }); }, why === 'load' ? AGAIN[Math.min(this.bad + 1, 4)] : 0);
+    if (why !== 'load') { console.warn('tracker', why); this.hurt++; if (why !== 'blind') this.falls++; } if ((this.never || this.falls > 4) && this.wanted) return this.give(this.never || 'breaks'); this.w?.terminate(); this.w = this.ready = null; this.busy = false; this.why = why; const run = this.run; if (!run || !this.wanted) return; if (this.state === 'on') { this.state = 'model'; this.blind(); } this.mark(); clearTimeout(this.fix);
+    this.fix = setTimeout(() => { if (run !== this.run) return; this.brain().then(() => { if (run === this.run) { this.bad = 0; this.ready_(); } }, () => { if (run === this.run) { this.bad++; this.heal('load'); } }); }, why === 'load' ? AGAIN[Math.min(this.bad + 1, AGAIN.length - 1)] : 0);
   }
   /** An answer from the worker. */
   hear(d) {
@@ -139,20 +148,23 @@ export class Tracker {
   }
   async ship() {
     const v = this.video, w = this.w, t = this.fresh, run = this.run; if (!w || !v) return; this.busy = true; this.fresh = 0; this.sentAt = performance.now(); let f = null;
-    try { f = await (this.odd > 2 ? createImageBitmap(this.copy(v)) : createImageBitmap(v)); } catch { this.odd = (this.odd || 0) + 1; } // some browsers cannot take a picture straight out of a video: go by way of a canvas
+    try { f = await (this.odd > 2 ? createImageBitmap(this.copy(v)) : createImageBitmap(v)); } catch { this.odd = (this.odd || 0) + 1; } if (f && f.width !== f.height && f.width > f.height !== v.videoWidth > v.videoHeight) { f.close(); f = null; this.odd = 9; } /* lying on its side: a phone held upright, and a browser that forgot to turn the picture */ // some browsers cannot take a picture straight out of a video: go by way of a canvas
     if (run !== this.run || w !== this.w || !f) { f?.close(); if (w === this.w) this.busy = false; return; } w.postMessage({ frame: f, play: this.playing, hands: this.bare, dim: this.motion?.light < DIM, t }, [f]);
   }
   copy(v) { const c = (this.cv ||= document.createElement('canvas')); if (c.width !== v.videoWidth || c.height !== v.videoHeight) { c.width = v.videoWidth; c.height = v.videoHeight; } c.getContext('2d', { alpha: false }).drawImage(v, 0, 0); return c; }
 
   // ---------- how is it going? ----------
-  watchdog() { if (this.dog) return; this.tickAt = performance.now(); this.dog = setInterval(() => this.check(), 500); if (!this.plug && navigator.mediaDevices?.addEventListener) { this.plug = true; navigator.mediaDevices.addEventListener('devicechange', () => { if (this.wanted && this.state === 'off' && !this.starting && !['refused', 'insecure'].includes(this.trouble)) { this.tries = 0; this.retry(200); } }); } }
+  watchdog() { if (this.dog) return; this.tickAt = performance.now(); this.dog = setInterval(() => this.check(), 500); if (!this.plug && navigator.mediaDevices?.addEventListener) { this.plug = true; navigator.mediaDevices.addEventListener('devicechange', async () => { const more = await this.plugged(); if (this.wanted && this.state === 'off' && !this.starting && !['refused', 'insecure', 'unable'].includes(this.trouble) && (more || this.trouble !== 'stuck')) { this.tries = 0; this.retry(200); } }); this.plugged(); } }
+  /** Is there a camera we have not met yet? Some browsers report a change whenever a camera is opened or closed: that alone must not start the asking all over again. */
+  async plugged() { const met = (this.met ||= { n: 0, ids: new Set() }); let l = []; try { l = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput'); } catch {} const more = l.length > met.n || l.some((d) => d.deviceId && !met.ids.has(d.deviceId)); met.n = Math.max(met.n, l.length); for (const d of l) if (d.deviceId) met.ids.add(d.deviceId); return more; }
   /** Twice a second: is everything still moving? A page that was asleep itself, or in the background, blames nobody. */
   check() {
     const now = performance.now(), slept = now - (this.tickAt || now) > 1200; this.tickAt = now; if (slept || hidden()) { this.picAt = this.ansAt = now; this.tickAt = now; return this.mark(); } const v = this.video;
     if ((this.state === 'on' || this.state === 'model') && v) {
-      if (now - this.picAt > 650 && v.paused) v.play().catch(() => {}); if (now - this.picAt > 1500) return this.fail('stuck', named('NoPicture'));
+      if (now - this.picAt > 650 && v.paused) v.play().catch(() => {}); if (now - this.picAt > (this.muted ? 5000 : 1500)) return this.fail('stuck', named('NoPicture')); /* muted: a call, or the page has just come back. The phone gives the camera back by itself, and asking again would only disturb that */
       if (this.motion?.still > 2000 && !this.motion.dark && !this.thawed) { this.thawed = true; return this.fail('stuck', named('Frozen')); } if (this.motion?.still < 500 && now - (this.newAt || 0) < 500) this.thawed = false; } // a real picture always trembles a little. If it is still the same after a new start, it is just a very clean picture
     if (this.state === 'on') {
+      if (now - this.onAt > 20000 && now - this.ansAt < 1000) { this.falls = 0; this.tries = 0; }
       const lag = this.lags.length ? mid(this.lags) : 100, limit = this.making ? 15000 : cl(lag * 8, this.lookAt ? 1800 : 8000, 8000); if (this.busy && now - Math.max(this.ansAt, this.sentAt || 0, this.making || 0) > limit) return this.heal('hangs');
       // The worker itself tries something else with every picture. Plenty of movement in good light, and still nobody for six seconds: on some devices the graphics chip gives nonsense, so use the processor. If that sees nobody either, it was not the chip: go back to it, it is much faster
       if (now - this.sawAt < 1000) { this.stirs = 0; this.emptyAt = now; if (this.cured) this.cured = 2; } else if (this.stirs > 30 && now - Math.max(this.emptyAt || 0, this.healedAt || -1e9) > 6000 && (this.cured || 0) < 2) { const back = !!this.cured; this.cured = back ? 2 : 1; this.stirs = 0; this.emptyAt = now; this.hurt = back ? -1 : Math.max(1, this.hurt); return this.heal('blind'); }

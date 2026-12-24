@@ -49,5 +49,5 @@ test('a new game gets the camera again, and the full time afterwards', () => {
 test('the page uses this rule, once a second, and has no second one', () => {
   const s = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), privacy = fs.readFileSync(new URL('../public/privacy.html', import.meta.url), 'utf8'); assert.match(s, /setInterval\(\(\) => camRest\.tick\(\), 1000\)/); assert.equal(REST, 20000); assert.match(privacy, /about 20 seconds after you are back in town/);
   const vis = s.slice(s.indexOf("addEventListener('visibilitychange'"), s.indexOf("addEventListener('webglcontextlost'")); assert.match(vis, /document\.hidden\) \{ camRest\.tick\(\)/, 'at once, not a second later'); assert.match(vis, /camRest\.back\(\)/); assert.doesNotMatch(vis, /tracker\.stop/);
-  assert.doesNotMatch(s.match(/tracker\.onHealth = .*/)[0], /camRest|rest\(/, 'what the camera sees never touches the count');
+  assert.doesNotMatch(s, /tracker\.onHealth/); assert.doesNotMatch(fs.readFileSync(new URL('../src/camcard.js', import.meta.url), 'utf8'), /camRest|\brest\(/, 'what the camera sees never touches the count');
 });

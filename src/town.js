@@ -72,7 +72,7 @@ export class Town {
     else if (m.t === 'say') this.speak(p, m.i); else if (m.t === 'act') this.act(p, m.i); else if (m.t === 'lolly') { if (p) this.give(p, m.i); }
     else if (m.t === 'snow') { const q = this.ps.get(m.to); if (XMAS && p && q && (p.bot || !this.app.muted)) this.toss(p, q); }
     else if (m.t === 'ball') { const b = this.ball; b.nx = m.x; b.nz = m.z; if (m.kick) { b.vh = 3.4; if (this.me && Math.hypot(b.x - this.me.x, b.z - this.me.z) < 7) this.app.audio.fx('hit', 0.4); } }
-    else if (m.t === 'ask') { if (p) this.asked(p, m.game); } else if (m.t === 'asked') this.ui.toast('Asked! Waiting for their answer…'); else if (m.t === 'no') this.ui.toast(m.code === 'busy' ? 'They can’t play right now. Try someone else!' : m.code === 'later' ? 'They said not now. Try them again in a minute.' : 'Not this time! Try someone else.');
+    else if (m.t === 'ask') { if (p) this.asked(p, m.game); } else if (m.t === 'asked') this.ui.toast('Asked! Waiting for their answer…'); else if (m.t === 'soon') this.ui.toast('Yes! They’re just getting ready…', 9000); else if (m.t === 'no') this.ui.toast(m.code === 'busy' ? 'They can’t play right now. Try someone else!' : m.code === 'later' ? 'They said not now. Try them again in a minute.' : 'Not this time! Try someone else.');
     else return false; return true;
   }
   count() { const n = [...this.ps.values()].filter((p) => !p.bot).length; $('.here').textContent = n > 1 ? `${n} people here` : 'Just you and the robots'; }

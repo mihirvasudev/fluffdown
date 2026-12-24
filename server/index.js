@@ -186,6 +186,8 @@ const on = {
     const say = asks.ask(c, p.c, { game: m.game, song: okSong(m.song), me: c.me.id, to: p.id }); if (say === 'no' || say === 'later') return tell(c, { t: 'no', id: p.id, code: say === 'no' ? 'later' : undefined }); // `code` makes the page say "They said not now", so only if they did
     if (say === 'new') { p.c.movedAt = now; tell(p.c, { t: 'ask', id: c.me.id, game: m.game }); } tell(c, { t: 'asked', id: p.id });
   },
+  /** Yes, in a moment. Whoever asked is told, and goes on waiting. */
+  soon(c, m) { const o = neighbour(c, m.id)?.c || neighbour(c, people.get(asks.from(c, m.id))?.me?.id)?.c; if (o && asks.soon(o, c)) tell(o, { t: 'soon', id: c.me.id }); },
   answer(c, m) {
     const o = neighbour(c, m.id)?.c || neighbour(c, people.get(asks.from(c, m.id))?.me?.id)?.c, a = o && asks.answer(o, c, !!m.yes); if (!a) return m.yes === true && !c.match ? tell(c, { t: 'no', id: m.id, code: 'busy' }) : undefined; // a yes always gets an answer
     if (!m.yes) return tell(o, { t: 'no', id: c.me.id });

@@ -7,7 +7,7 @@
 .rpanel{position:absolute;right:calc(3vw + var(--sr));top:50%;translate:0 -50%;width:min(430px,40vw);padding:26px 24px;text-align:center;max-height:calc(100% - 24px);overflow:auto}.rpanel h2{font-size:clamp(1.8rem,3vw,2.4rem);margin-bottom:12px}.rpanel p{margin:0 auto 10px;max-width:36ch}.rpanel .soft{margin:0 auto}.rpanel .acts{margin:6px 0 14px}.rpanel .acts .btn.go{font-size:1.8rem;width:100%}
 .rgo{font-size:2.1rem;width:100%;margin:4px 0 14px}.rcount{font:400 7rem/1 var(--disp);color:var(--b2);-webkit-text-stroke:.12em var(--ink);paint-order:stroke fill;margin:4px 0 12px}.rcount.bump{animation:slap .3s steps(5,end)}
 .rset .seg button{min-height:46px}.rsay{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin-top:12px}.rsay button{background:#fffaf0;border:3px solid var(--ink);font-weight:700;padding:.45em .7em;min-height:44px}
-.vnote{position:absolute;left:16px;right:16px;bottom:calc(18px + var(--sb));margin:0 auto;max-width:34em;text-align:center;background:var(--ink);color:var(--paper);font-weight:600;padding:.5em 1em;z-index:3}.set small{display:block;margin:-4px 0 12px;text-align:left}
+.set small{display:block;margin:-4px 0 12px;text-align:left}
 /* the camera can see all of you: arrows step aside */
 .dg.body .pad,.dg.body .mv em{display:none}
 @media (max-width:980px) and (min-height:561px){

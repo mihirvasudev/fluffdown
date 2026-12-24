@@ -30,9 +30,9 @@ export class Room {
   }
   say(s) { this.want = s; this.ui.net.send({ t: 'rdy', s }); }
   /** First dance or tennis ever, and your friend is not already waiting? Then learn it now. They see "Learning the moves" and nobody has to choose anything. */
-  async ready() { const { app, ui } = this; app.choice = this.game; app.song = this.song; if (this.pal?.s !== 2 && !this.taught && (await ui.needs(this.game)) && !this.gone && app.mode === 'room' && this.pal?.s !== 2) { this.taught = true; return this.learn(this.game, 2); } if (this.gone) return; ui.camera(); this.say(2); }
+  async ready() { const { app, ui } = this; if (!(await ui.decide()) || this.gone) return; app.choice = this.game; app.song = this.song; if (this.pal?.s !== 2 && !this.taught && (await ui.needs(this.game)) && !this.gone && app.mode === 'room' && this.pal?.s !== 2) { this.taught = true; return this.learn(this.game, 2); } if (this.gone) return; ui.camera(); this.say(2); }
   /** The guide borrows the screen. The room stays open, and `then` is what we tell the others afterwards. */
-  async learn(g, then = 0) { this.say(1); await this.ui.learn(g); if (!this.gone && this.app.mode === 'room') then ? this.ready() : this.say(0); }
+  async learn(g, then = 0) { if (!(await this.ui.decide()) || this.gone) return; this.say(1); await this.ui.learn(g); if (!this.gone && this.app.mode === 'room') then ? this.ready() : this.say(0); }
   startCount(ms) { this.stopCount(); const end = performance.now() + ms; let last = 9; const f = () => { const n = Math.max(1, Math.ceil((end - performance.now()) / 1000)); if (n !== last) { last = n; this.app.audio.fx('count', n); const h = $('.rcount', this.el || document); if (h) { h.textContent = n; h.classList.remove('bump'); void h.offsetWidth; h.classList.add('bump'); } } }; this.CT = setInterval(f, 60); setTimeout(f); }
   stopCount() { clearInterval(this.CT); this.CT = null; }
   async share() { const text = `${GAMES[this.game].team ? 'Fight zombies with' : `${GAMES[this.game].name}`} me on Fluffdown!`; if (isPhone && navigator.share) { try { await navigator.share({ title: 'Fluffdown', text, url: this.link }); } catch {} return; } this.copy(); }

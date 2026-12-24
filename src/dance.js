@@ -119,7 +119,7 @@ export class DanceGame {
     for (const i of [0, 1]) { this.shown[i] += (this.score[i] - this.shown[i]) * Math.min(1, dt * 9); const v = Math.round(this.shown[i]).toLocaleString(); if (this.sc[i].textContent !== v) this.sc[i].textContent = v; }
     this.standing(beat); const sum = this.shown[0] + this.shown[1]; this.$.tug.style.width = `${sum < 1 ? 50 : 50 + Math.max(-38, Math.min(38, (this.shown[0] - this.shown[1]) / (sum * 0.5 + 900) * 60))}%`;
     this.$.charge.style.setProperty('--c', this.charge[0]); this.$.charge.classList.toggle('full', this.charge[0] >= 1); { const w = this.charge[0] >= 1 ? (!tap && performance.now() - this.bodyAt < 30000 ? (this.raise.one(T.t) ? 'Hand up!' : 'Hands up!') : isPhone ? 'Tap me!' : 'Press space!') : 'Super'; if (this.superWas !== w) this.$.charge.lastElementChild.textContent = this.superWas = w; }
-    const tip = beat > 1 && beat < 15.5 && !this.over ? (T.state === 'on' ? `Strike the pose, or ${isPhone ? 'tap' : 'press'} the arrow` : `${isPhone ? 'Tap' : 'Press'} the arrow when you land!`) : ''; if (this.$.tip.textContent !== tip) this.$.tip.textContent = tip;
+    const tip = beat > 1 && beat < 15.5 && !this.over ? (T.state === 'on' ? 'Copy the pose!' : `${isPhone ? 'Tap' : 'Press'} the arrow when you land!`) : ''; if (this.$.tip.textContent !== tip) this.$.tip.textContent = tip;
   }
   /** What is coming is said four beats before it comes, while there is still time to lift your hands. */
   soon(beat, tap) {

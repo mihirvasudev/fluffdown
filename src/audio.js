@@ -98,7 +98,7 @@ export class Audio {
   /** The music itself flinches when you mess up. */
   flinch() { if (!this.on) return; const g = this.music.gain, t = this.c.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(0.14, t, 0.012); g.setTargetAtTime(0.62, t + 0.3, 0.07); }
   stop() { const p = this.playing; this.playing = null; if (p?.src) { p.g.gain.setTargetAtTime(0, this.c.currentTime, 0.05); p.src.stop(this.c.currentTime + 0.3); } }
-  tick() { const p = this.playing; if (!p || (p.src && this.c.currentTime > p.at)) return; const s16 = 60 / p.T.bpm / 4; for (;;) { const t = p.t0 + p.step * s16; if (t > this.c.currentTime + 0.14 || (p.src && t >= p.at - 0.01)) break; if (t > this.c.currentTime - 0.05) this.step(p, p.step, t + (p.step % 2 ? p.T.swing * s16 : 0), s16); p.step++; } }
+  tick() { const p = this.playing; if (!p || this.c.state === 'suspended' /* its clock stands still until the first tap */ || (p.src && this.c.currentTime > p.at)) return; const s16 = 60 / p.T.bpm / 4; for (;;) { const t = p.t0 + p.step * s16; if (t > this.c.currentTime + 0.14 || (p.src && t >= p.at - 0.01)) break; if (t > this.c.currentTime - 0.05) this.step(p, p.step, Math.max(0, t + (p.step % 2 ? p.T.swing * s16 : 0)), s16); p.step++; } }
   step(p, i, t, d) {
     const T = p.T, st = i % 16, bar = Math.floor(i / 16), beat = i / 4, sec = p.mode || sectionAt(beat), L = LAYERS[sec].split(' '), has = (k) => L.includes(k), ch = T.prog[bar % 4], sc = SC[T.scale], note = (deg, oct = 0) => T.root + sc[((deg % 7) + 7) % 7] + 12 * (Math.floor(deg / 7) + oct);
     if (sec === 'end') { if (beat >= 162) { this.playing = null; return; } if (beat === 160) { this.kick(t, 1.1); this.crash(t); [0, 2, 4, 7, 9].forEach((n) => this.pad(note(n), t, 2.2, 0.09)); } return; }

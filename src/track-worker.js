@@ -1,25 +1,57 @@
 // Runs body, hand and face tracking off the main thread. Frames arrive, numbers leave, frames are closed.
 import { FilesetResolver, PoseLandmarker, HandLandmarker, FaceDetector } from '@mediapipe/tasks-vision';
-import { model, POSE, HAND, FACE } from './models.js';
-let fs, n = 0, gone = 0, wristAt = -1e9; const got = {}, bring = (u) => (got[u] ||= model(u).catch((e) => { delete got[u]; throw e; })), M = {}, making = {}, KIND = { pose: [PoseLandmarker, POSE, { numPoses: 1, minPoseDetectionConfidence: 0.4, minPosePresenceConfidence: 0.4, minTrackingConfidence: 0.4 }], hand: [HandLandmarker, HAND, { numHands: 2 }], face: [FaceDetector, FACE, { minDetectionConfidence: 0.45, minSuppressionThreshold: 0.3 }] };
+import { model, count, POSE, HAND, FACE } from './models.js';
+let fs, n = 0, gone = 0, wristAt = -1e9; const got = {}, bring = (u) => (got[u] ||= model(u, moving).catch((e) => { delete got[u]; throw lost(e); })), M = {}, making = {}, KIND = { pose: [PoseLandmarker, POSE, { numPoses: 1, minPoseDetectionConfidence: 0.4, minPosePresenceConfidence: 0.4, minTrackingConfidence: 0.4 }], hand: [HandLandmarker, HAND, { numHands: 2 }], face: [FaceDetector, FACE, { minDetectionConfidence: 0.45, minSuppressionThreshold: 0.3 }] };
+// ---------- what this device can do ----------
+/** Only a real fault of the device is final. A download that broke off may heal, and is marked with `lost`. */
+const lost = (e) => { const x = e instanceof Error ? e : new Error(String(e)); x.lost = true; return x; }, nap = (ms) => new Promise((r) => setTimeout(r, ms));
+/** What an old device is missing, in one word, or ''. Then no second try can help (iPhones before iOS 17). `webgl?` is the one that may only be busy: the graphics chip gives nothing just now. */
+function lacks() {
+  if (typeof WebAssembly === 'undefined') return 'wasm'; if (typeof OffscreenCanvas === 'undefined') return 'canvas'; const get = (k) => { try { return new OffscreenCanvas(1, 1).getContext(k); } catch { return null; } }; if (!get('2d')) return 'canvas';
+  const g = get('webgl2'); g?.getExtension('WEBGL_lose_context')?.loseContext(); return g ? '' : typeof WebGL2RenderingContext === 'undefined' ? 'webgl' : 'webgl?';
+}
+/** Bytes are coming in: the page sees that a slow line is slow, and not dead. took: how long downloads (load) and setting up (set) took, in ms, apart from each other. */
+let movedAt = -1e9; const moving = () => { const t = performance.now(); if (t - movedAt > 400) { movedAt = t; postMessage({ moving: true }); } }, took = { load: {}, set: {} }, clock = (o, k, p) => { const t = performance.now(); return p.then((v) => { took[o][k] = Math.round(performance.now() - t); return v; }); };
+
+// ---------- setting up ----------
 // MediaPipe's loader puts a "factory" on `self` and uses it up. A module only runs once, so for the second tracker (or the CPU after a failed GPU) it would be missing: put it back each time, and set up one tracker at a time.
-let factory, line = Promise.resolve();
+let factory, engine, line = Promise.resolve(), under = '';
 /** An empty picture. The very first look is the slow one, because everything gets compiled: it happens on this, and not in the middle of play. */
 const blank = () => { const c = new OffscreenCanvas(320, 240); c.getContext('2d').fillRect(0, 0, 320, 240); return c; };
-/** Sets one tracker up, once. If its download fails, everything else goes on, and it may be tried again a little later. */
-const make = (k) => (M[k] ? Promise.resolve(M[k]) : (making[k] ||= (async () => {
-  const [K, url, o] = KIND[k], b = await bring(url), before = line; let free, bad; line = new Promise((r) => { free = r; }); await before;
-  postMessage({ making: k }); /* this blocks everything for a second or more: the page must not think that we died */ try { for (const delegate of SORT[k] || ['GPU', 'CPU']) try { self.ModuleFactory = factory; const x = await K.createFromOptions(fs, { baseOptions: { modelAssetBuffer: b.slice(), delegate }, canvas: new OffscreenCanvas(1, 1), runningMode: 'VIDEO', ...o }); x.detectForVideo(blank(), 1); how[k] = delegate; got[url] = undefined; return (M[k] = x); } catch (e) { bad = e; } throw bad; } finally { postMessage({ made: k }); free(); }
-})().catch((e) => { failed[k] = true; setTimeout(() => { making[k] = null; }, 15000); throw e; })));
-// Each one gets its own canvas from us: without it MediaPipe reads the NAME of the browser, and for Chrome or the Google app on an iPhone it reaches for `document`, which a worker does not have ("Tracking didn't load", 24 December).
-// The face model is so small that the processor is twice as fast as sending it to the graphics chip, which is busy drawing the game. The hand model is the other way round.
-const SORT = { face: ['CPU', 'GPU'] }, how = {}, failed = {}, want = (k) => { if (fs && !M[k] && !making[k]) make(k).catch(() => {}); };
-/** Everything downloads side by side. What this game needs first is set up first, and play starts as soon as that one is ready; the others follow. cpu: the graphics chip has let us down before, so use the processor. */
-async function init({ init: origin, first, cpu }) {
-  if (cpu) for (const k of ['pose', 'hand', 'face']) SORT[k] = ['CPU']; for (const k of first) bring(KIND[k][1]).catch(() => {}); fs ||= await FilesetResolver.forVisionTasks(`${origin}${__MP__}`, true); factory ||= (await import(/* @vite-ignore */ fs.wasmLoaderPath)).default;
-  let ok = false, bad; for (const k of [...first, 'pose']) if (!ok) try { await make(k); ok = true; } catch (e) { bad = e; } if (!ok) throw bad; // any one of them is enough to start playing
-  postMessage({ ready: true }); for (const k of [...first, 'pose', 'hand', 'face']) want(k);
+/** The engine is downloaded together with the models and compiled once for all three. Left alone MediaPipe starts only when the first model is there, and compiles it three times. */
+const power = () => (engine ||= clock('load', 'engine', (async () => {
+  const get = async () => { const r = await fetch(fs.wasmBinaryPath).catch((e) => { throw lost(e); }); if (!r.ok) throw lost(new Error(`engine ${r.status}`)); count(r, moving); return r; };
+  try { return await WebAssembly.compileStreaming(await get()); } catch (e) { if (e.lost) throw e; const b = await (await get()).arrayBuffer().catch((x) => { throw lost(x); }); return WebAssembly.compile(b); }
+})()).catch((e) => { engine = null; throw e; }));
+/**
+ * One tracker on the graphics chip or the processor. It always gets its own canvas from us: without one MediaPipe reads the NAME of the browser, and for Chrome, the Google app, Firefox or Edge on an iPhone it reaches for `document`, which a worker does not have.
+ * That was the "Tracking didn't load" of 24 December. For the same reason it gets no address for its loader (it would add a script to the page). Test: test/iphone.test.js
+ */
+async function build(K, o, buffer, delegate) {
+  const wasm = await power(); let x; self.ModuleFactory = factory;
+  try { x = await new Promise((ok, no) => { self.Module = { instantiateWasm: (imports, done) => { WebAssembly.instantiate(wasm, imports).then((i) => done(i, wasm), no); return {}; } }; K.createFromOptions({ ...fs, wasmLoaderPath: '' }, { baseOptions: { modelAssetBuffer: buffer, delegate }, canvas: new OffscreenCanvas(1, 1), runningMode: 'VIDEO', ...o }).then(ok, no); }); x.detectForVideo(blank(), 1); return x; } catch (e) { try { x?.close(); } catch {} throw e; }
 }
+/** Sets one tracker up, once. If its download fails, everything else goes on, and it may be tried again a little later. If the device cannot do it, it is tried once more and then left alone: every try stops everything for a second. */
+const make = (k) => (M[k] ? Promise.resolve(M[k]) : (making[k] ||= (async () => {
+  const [K, url, o] = KIND[k], [b] = await Promise.all([clock('load', k, bring(url)), power()]), before = line; let free, bad; line = new Promise((r) => { free = r; }); await before; under = k;
+  postMessage({ making: k }); /* this blocks everything for a second or more: the page must not think that we died */ try { for (const delegate of SORT[k] || ['GPU', 'CPU']) try { const x = await clock('set', k, build(K, o, b.slice(), delegate)); how[k] = delegate; got[url] = undefined; return (M[k] = x); } catch (e) { bad = e; } throw bad; } finally { under = ''; postMessage({ made: k, took }); free(); }
+})().catch((e) => { if (!e.lost) failed[k] = (failed[k] || 0) + 1; setTimeout(() => { making[k] = null; }, 15000); throw e; })));
+// The face model is so small that the processor is twice as fast as sending it to the graphics chip, which is busy drawing the game. The hand model is the other way round.
+const SORT = { face: ['CPU', 'GPU'] }, how = {}, failed = {}; let now = []; /* what may be fetched at present, see init */ const want = (k) => { if (now.includes(k) && !M[k] && !making[k] && !(failed[k] > 1)) make(k).catch(() => {}); };
+/**
+ * What this game needs first gets the line for itself, together with the engine; only the tiny face model comes along. If something else is there sooner and the first one is still on its way, play starts with that: a face can already steer.
+ * Whatever this game can do without comes last, when nothing it needs is still on its way.
+ * cpu: the graphics chip has let us down before, so use the processor.
+ */
+async function init({ init: origin, first, cpu }) {
+  const no = lacks(); if (no) throw Object.assign(new Error(`This device has no ${no}`), { why: no });
+  if (cpu) for (const k of ['pose', 'hand', 'face']) SORT[k] = ['CPU']; fs ||= await FilesetResolver.forVisionTasks(`${origin}${__MP__}`, true); for (const k of first.filter((k, i) => !i || k === 'face')) bring(KIND[k][1]).catch(() => {}); power().catch(() => {}); factory ||= (await import(/* @vite-ignore */ fs.wasmLoaderPath).catch((e) => { throw lost(e); })).default;
+  now = first; const [a, ...more] = first, late = async () => { await nap(300); while (under === a) await nap(40); }, all = [make(a), ...more.map((k) => (k === 'face' ? make(k) : bring(KIND[a][1]).catch(() => {}).then(() => make(k))))]; Promise.allSettled(all).then(() => { now = ['pose', 'hand', 'face']; for (const k of now) want(k); });
+  try { await Promise.any([all[0], ...all.slice(1).map((p) => p.then(late))]); } catch (e) { if (first.includes('pose')) throw e; await make('pose').catch((x) => { throw new AggregateError([...e.errors, x]); }); } // any one of them is enough to start playing
+  postMessage({ ready: true, took });
+}
+/** Why it did not work, for the page: `lost` may heal, everything else is the device. */
+const sorry = (e) => { const l = e?.errors || [e]; return { error: l.map((x) => String(x?.message || x)).join(' | '), lost: l.some((x) => x?.lost), why: e?.why || 'setup' }; };
 /**
  * DARK AND GRAINY PICTURES. The models shrink every picture to 128 to 224 dots themselves, and they do it by picking single dots. In a dark room every dot is mostly grain: the same player was found in 0 of 100 full pictures, but in 76 of
  * 100 when the picture had been shrunk SMOOTHLY first, because then many dots are averaged into one (making it brighter does not help, that makes the grain brighter, too). Once found, the full picture mostly does to follow a body, but arms are placed better, and hands are kept at all, in a small one.
@@ -77,12 +109,12 @@ const seen = (p) => (p.visibility ?? 1) > 0.5 && p.x > 0 && p.x < 1 && p.y > 0 &
 function play(frame, t) {
   eyes.a = frame.width / frame.height; let l, face, lm, sent = false; const due = t - looked > 70 + cl((cost.hand + cost.face - 30) * 1.2, 0, 60); /* a slow device looks at the face less often, so that hands stay quick */ if (M.hand) { l = look(frame, t, eyes.reach(t)); if (due && M.face) { postMessage({ t, hands: l, play: true, more: true }); sent = true; } }
   if (due && M.face) { looked = t; face = timed('face', () => eyes.face(M.face, frame, t)); } none = eyes.on ? 0 : none + 1;
-  if (none ? none % 4 === 0 : t - helped > 1000 + cost.pose * 12) { if (M.pose) { helped = t; const r = timed('pose', () => body(frame, t)).landmarks[0]; lm = r || null; if (r) eyes.hint(r, t); } else want('pose'); } if (!M.face) want('face'); if (!M.hand) want('hand');
+  if (none ? none % 4 === 0 : t - helped > 1000 + cost.pose * 12) { if (M.pose) { helped = t; const r = timed('pose', () => body(frame, t)).landmarks[0]; lm = r || null; if (r) eyes.hint(r, t); } else want('pose'); } if (!M.face) { now = ['hand', 'face', 'pose']; /* the game has changed: what it needs may come at once */ want('face'); } if (!M.hand) want('hand');
   postMessage({ t, hands: sent ? undefined : l, face, lm, play: true, cost: n++ % 30 ? undefined : { ...cost, how: { ...how }, zoom: eyes.zoom } });
 }
 /** undefined always means "did not look", and null or [] "looked, and nobody was there". */
 onmessage = async ({ data }) => {
-  if (data.init) return init(data).catch((e) => postMessage({ error: String(e?.message || e) }));
+  if (data.init) return init(data).catch((e) => postMessage(sorry(e)));
   const { frame, t } = data; let l; dim = !!data.dim;
   try {
     if (data.play) { asleep = 0; return play(frame, t); } if (!asleep++) eyes.reset();

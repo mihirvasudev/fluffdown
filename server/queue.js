@@ -82,6 +82,8 @@ export class Asks {
   }
   /** b answers a. What was asked, or null if there is no such question (any more). If it was shown twice, a no may come from the one they never saw, so a yes still counts. */
   answer(a, b, yes) { const q = this.get(a, b), t = this.now(); if (!q || (q.no && !(yes && q.twice))) return null; const late = t - q.at >= this.open; if (!yes) this.no(a, b); else if (!late) this.m.delete(this.key(a, b)); return late ? null : q; }
+  /** b said yes, but is still choosing how to play for the first time: once, 25 seconds more. */
+  soon(a, b) { const q = this.get(a, b), t = this.now(); if (!q || q.no || q.held || t - q.at >= this.open) return false; q.held = true; q.at = t + 25000; q.till = q.at + this.open + this.rest; return true; }
   /** Not now: leave them alone for a minute. */
   no(a, b) { const t = this.now(), q = this.get(a, b); this.m.set(this.key(a, b), Object.assign(q || { at: t }, { no: true, till: t + this.rest })); }
   /** They are playing together: whatever they asked each other is settled. */
