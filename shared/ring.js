@@ -1,6 +1,6 @@
 /** The planting ring: pure rules, no pictures. The server and the page both use it. */
 /** Seven spots, from left to right. The outer ones step back beside the fountain, the middle one sits close to the eye, so that there is room to stand in front of it. */
-export const SPOTS = [[-3.1, 4.4], [-2.55, 5.78], [-1.25, 6.45], [0, 5.65], [1.25, 6.45], [2.55, 5.78], [3.1, 4.4]]; // a phone in the middle sees all seven (design/step1-check.mjs)
+export const SPOTS = [[-3.1, 4.4], [-2.55, 5.78], [-1.25, 6.45], [0, 5.65], [1.25, 6.45], [2.55, 5.78], [3.1, 4.4]]; // a phone in the middle sees all seven 
 /** The one number for the distance between two neighbours, and the largest size of a thing in the ring, in metres. At home things may be bigger. */
 export const SPACING = 1.45, RING_W = 1.15, RING_H = 1.5;
 /** Where newcomers appear: clear of the ring. */

@@ -38,7 +38,8 @@ const sound = {
 
 // ---------- the page ----------
 /** Everything the first screen needs starts loading together, straight from the page, instead of one after the other as each file is discovered. The style sheet sits at the end of the body so the logo shows before it arrives. */
-const early = { name: 'early', apply: 'build', transformIndexHtml: { order: 'post', handler(html, { bundle, chunk }) {
+const early = { name: 'early', apply: 'build', transformIndexHtml: { order: 'post', handler(html, { bundle, chunk, filename }) {
+  if (filename && !/index\.html$/.test(filename)) return html; // other pages bring what they need themselves
   const all = Object.values(bundle), main = all.find((c) => c.type === 'chunk' && /\/src\/main\.js$/.test(c.facadeModuleId || '')); if (!main) return html; const js = new Set([main.fileName]); for (const f of js) for (const i of bundle[f]?.imports || []) js.add(i); js.delete(chunk?.fileName);
   const css = [...new Set([main, ...[...js].map((f) => bundle[f])].flatMap((c) => [...(c?.viteMetadata?.importedCss || [])]))], font = all.filter((c) => /(shrikhand-latin-400-normal|familjen-grotesk-latin-wght-normal).*\.woff2$/.test(c.fileName)).map((c) => c.fileName), snd = all.find((c) => /audio\/sounds-/.test(c.fileName))?.fileName;
   const head = [...[...js].map((f) => `<link rel="modulepreload" crossorigin href="/${f}">`), ...css.map((f) => `<link rel="preload" as="style" crossorigin href="/${f}">`), ...font.map((f) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="/${f}">`), ...(snd ? [`<meta name="sounds" content="/${snd}">`] : [])].join('\n');
@@ -47,7 +48,7 @@ const early = { name: 'early', apply: 'build', transformIndexHtml: { order: 'pos
 
 // ---------- squeezing ----------
 /** The big files are squeezed once here, so phones download about a quarter of the size. Results are kept next to node_modules: a file that has not changed is not squeezed again. */
-let out = 'dist'; const br = promisify(zlib.brotliCompress), KEEP = path.resolve('node_modules/.cache/squeeze');
+let out = 'dist'; const br = promisify(zlib.brotliCompress), KEEP = path.resolve(process.env.SQUEEZE_DIR || 'node_modules/.cache/squeeze');
 const squeeze = { name: 'squeeze', apply: 'build', configResolved(c) { out = path.resolve(c.root, c.build.outDir); }, closeBundle: { sequential: true, order: 'post', async handler() {
   if (!fs.existsSync(out)) return; fs.rmSync(path.join(out, 'audio'), { recursive: true, force: true }); fs.mkdirSync(KEEP, { recursive: true }); // the single sounds are all in the packs
   await Promise.all(fs.readdirSync(out, { recursive: true }).filter((f) => /\.(js|css|svg|wasm|json|html)$/.test(f)).map(async (f) => {
@@ -57,8 +58,9 @@ const squeeze = { name: 'squeeze', apply: 'build', configResolved(c) { out = pat
 } } };
 
 export default defineConfig({
+  ...(process.env.VITE_CACHE ? { cacheDir: process.env.VITE_CACHE } : {}),
   worker: { format: 'es' }, define: { __MP__: JSON.stringify(MP) },
-  build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 1500, modulePreload: { polyfill: false }, rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]/, priority: 9 }] } } } }, // three.js hardly ever changes, so it keeps its own long-lived file
+  build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 1500, modulePreload: { polyfill: false }, rolldownOptions: { input: { index: path.resolve('index.html'), turn: path.resolve('your-turn.html') }, output: { codeSplitting: { groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]/, priority: 9 }] } } } }, // three.js hardly ever changes, so it keeps its own long-lived file
   optimizeDeps: { include: ['@mediapipe/tasks-vision', 'three'] },
   plugins: [sound, early, squeeze, {
     name: 'mediapipe-wasm',

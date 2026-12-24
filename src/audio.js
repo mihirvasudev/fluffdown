@@ -156,7 +156,7 @@ export class Audio {
     if (n === 'sleigh') for (let i = 0; i < 9; i++) tone(3100 + (i * 7 % 5) * 420, 0.22, 0.05, 'sine', (i >> 1) * 0.09 + (i % 2) * 0.03);
     if (n === 'emote') [1, 1.5].forEach((r, i) => tone(k * r, 0.12, 0.14, 'sine', i * 0.07));
   }
-  // ---- the toys of the town: seeds, growing things, the sleepers ---- All made here, no files (design/things.md, chapter 12).
+  // ---- the toys of the town: seeds, growing things, the sleepers ---- All made here, no files.
   /** One short toy sound. semi: half tones above the key of the music that is playing. vol: 0 to 1, how near it is. secs: only for those that swell. At most six begin at once; what would be the seventh is left out. */
   toy(n, { semi = 0, vol = 1, secs = 1 } = {}) {
     if (!this.on || vol < 0.03 || (typeof document !== 'undefined' && document.hidden)) return; const c = this.c, t = c.currentTime + 0.005, busy = (this.toys ||= []); while (busy.length && busy[0] <= t) busy.shift(); if (busy.length > 5 && n !== 'sneeze') return; busy.push(t + 0.16); busy.sort((a, b) => a - b);

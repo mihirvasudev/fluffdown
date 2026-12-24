@@ -5,7 +5,7 @@ import { Lump } from './townworld.js';
 import { SPOTS, stone } from '../shared/ring.js';
 import { thing } from './things.js';
 export { SPOTS };
-/** Everything grows. Four small characters who cannot wait to be planted, seven beds, and the POP. Times and colours are those of design/things.json (chapter 5 of design/things.md). */
+/** Everything grows. Four small characters who cannot wait to be planted, seven beds, and the POP. */
 const { sin, cos, PI, abs, max, min, exp } = Math, cl = (v, a = 0, b = 1) => max(a, min(b, v)), ss = (a, b, v) => { const t = cl((v - a) / (b - a)); return t * t * (3 - 2 * t); }, out = (k) => 1 - (1 - k) ** 3, back = (k) => 1 + 2.9 * (k - 1) ** 3 + 1.9 * (k - 1) ** 2;
 const B = (r, a = 10, b = 7) => new THREE.SphereGeometry(r, a, b), D = (r, n = 10) => new THREE.CircleGeometry(r, n), T = (r, t, n = 14, arc) => new THREE.TorusGeometry(r, t, 5, n, arc), C = (a, b, h, n = 10) => new THREE.CylinderGeometry(a, b, h, n), lathe = (pts, n) => new THREE.LatheGeometry(new THREE.SplineCurve(pts.map((p) => new THREE.Vector2(...p))).getPoints(11), n), box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
 const FLUFF = '#fff6e6', DARK = '#241c2b', LEAF = '#5fc05a', LEAF2 = '#4fae54', SOIL = '#8a4a3c';

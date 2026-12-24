@@ -113,10 +113,10 @@ function enterRoom(o) { app.room?.leave(); app.room = new Room(app, { net, onlin
 function roomScreen() { closeTown(); drop(); app.rival = null; app.seeking = false; setCast([]); ui.innerHTML = ''; lounge(); app.room.show(); }
 /** The whole journey from the front page: tap, get in view, play. */
 async function go(g) { app.choice = g; goFull(); bring(g).catch(() => {}); if (!(await decide())) return; app.choice = g; wakeUp(g); if (audio.on) audio.load(tune(g, app.song)); const play = () => { app.choice = g; camera(); findSomeone(); }; lesson(g, play, play); }
-/** Zombies: on the same team, or on opposite ones? Two huge pictures, nothing else. */
+/** Zombies: on the same team, on opposite ones, or alone in the notebook? Three huge pictures, nothing else. The notebook is a page of its own. */
 function monsters() {
-  bring('zombies').catch(() => {}); const d = dialog(`<h2>Zombies!</h2><div class="two"><button class="huge zombies" data-g="zombies">${act('zombies')}<b>Team up vs zombies</b></button><button class="huge blast" data-g="blast">${act('blast')}<b>Blast each other</b></button></div><button class="btn small" id="n" data-back>Back</button>`); d.classList.add('mz');
-  d.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; closeDialog(); if (b.dataset.g) go(b.dataset.g); };
+  bring('zombies').catch(() => {}); const d = dialog(`<h2>Zombies!</h2><div class="two"><button class="huge zombies" data-g="zombies">${act('zombies')}<b>Team up vs zombies</b></button><button class="huge blast" data-g="blast">${act('blast')}<b>Blast each other</b></button><button class="huge paper" data-page="/your-turn.html"><b>Your turn!</b><i>New</i></button></div><button class="btn small" id="n" data-back>Back</button>`); d.classList.add('mz');
+  d.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.page) return void location.assign(b.dataset.page); closeDialog(); if (b.dataset.g) go(b.dataset.g); };
 }
 // ---------- learning to play ----------
 /** Is this the very first time somebody plays this? On a slow line we wait three seconds for the guide at most, then just play. */
