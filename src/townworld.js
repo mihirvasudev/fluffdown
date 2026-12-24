@@ -92,6 +92,6 @@ export function buildTown(W) {
   for (const [x, z] of [[12.4, 5.6], [-12.4, 4.4]]) T.add(lamp(x, z, W)); const houses = [[-27.5, -2.5, 5, 6.2, 1.1, '#ffb84d', '#8f2438', 1], [-6.5, -13.5, 6, 5.4, 0.1, '#7fd6c8', '#4a2354', 2], [6, -13.6, 5.6, 6.8, -0.08, '#ff8f7a', '#27307f', 3], [11.6, -13.2, 5, 5.2, -0.12, '#ffd76a', '#8f2438', 4], [27, -5, 5, 6.4, -1.05, '#b9a4f2', '#4a2354', 5]]; for (const [x, z, w, h, t, a, b, s] of houses) T.add(house(x, z, w, h, t, a, b, s));
   for (const [x, z, s] of [[-23.4, 5.4, 1], [-17.4, 9.6, 1.15], [24.4, 4.2, 1.1], [18.4, 9.4, 0.95], [-2.8, -12.4, 0.9], [15.4, -11.6, 1], [-11.4, -11.4, 1.1]]) T.add(tree(x, z, s, s > 1 ? '#2f9e5b' : '#7cc04a'));
   outline(T, 0.03); T.traverse((m) => { if (m.userData.hull) m.castShadow = false; }); W.scene.add(T); W.townG = T;
-  T.userData = { spin, moves, at: { houses, shop, star }, setTop: (l) => { top.length = 0; top.push(...l); board.userData.paint(); } }; return T;
+  T.userData = { spin, moves, at: { houses, shop, star, fountain: f }, setTop: (l) => { top.length = 0; top.push(...l); board.userData.paint(); } }; return T;
 }
 export const beachBall = () => { const m = mesh(ball(0.55, 26, 18), ink('#fff', { key: 'beach', paint: 'float k=mod(floor((atan(vRest.z,vRest.x)+3.1416)/6.2832*6.),3.);base=k<1.?uB:k<2.?uPaper:vec3(1.,.58,.02);if(abs(vRest.y)>.5)base=uPaper;' })); m.castShadow = false; return outline(m, 0.03); };

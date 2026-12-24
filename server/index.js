@@ -10,6 +10,7 @@ import { SONGS, shuffled } from '../shared/songs.js';
 import { validMove } from '../shared/pose.js';
 import { Robot } from '../shared/robot.js';
 import { Square, ROOM } from '../shared/square.js';
+import { earned, gain, seedOf } from '../shared/ring.js';
 import { Board } from './board.js';
 import { Store, Blocks } from './store.js';
 import { files } from './files.js';
@@ -19,7 +20,7 @@ import { Far } from './far.js';
 import { Stats, hush } from './stats.js';
 import { Queue, Asks } from './queue.js';
 import { post, acted, Lag, Meter, Nets, refuse, relayList, moan, PAYLOAD, KEEP, Tape, broke, played, settle } from './wire.js';
-import { randomProfile, cleanProfile, EMOTES, REPORTS } from '../shared/catalog.js';
+import { randomProfile, cleanProfile, season, EMOTES, REPORTS } from '../shared/catalog.js';
 
 if (process.env.ROLE === 'relay') { await import('./relay.js'); await new Promise(() => {}); } // the same package can run as a match server: then nothing below this line ever happens
 
@@ -49,12 +50,20 @@ function award(m, ps, bot) {
   const s = m.p.map((p) => p.score);
   ps.forEach((p, i) => { if (!p || !played(m, i)) return; const res = m.outcome?.(i) ?? (s[i] === s[1 - i] ? 'tie' : s[i] > s[1 - i] ? 'win' : 'lose'); const pts = timedOut(p.id) ? 0 : board.add(p.id, p.flag, res, bot, Date.now(), p.net); if (m.quit && i === m.gone) return; p.owed = { t: 'ranks', pts, bot, country: p.flag, place: board.place(p.flag) }; tell(p, p.owed); });
 }
+/** What everybody holds in their hand, by their scrambled number, in memory only: so it survives a broken line, and coming back does not bring a new first seed. Forgotten a day after the last visit. */
+const hands = new Map(), HANDS = 50000;
+function hand(c) { let h = hands.get(c.id); hands.delete(c.id); h ||= { seeds: { dance: 1 } }; h.at = Date.now(); hands.set(c.id, h); if (hands.size > HANDS) hands.delete(hands.keys().next().value); return h.seeds; }
+/** Whoever played a match to its end and hit at least once gets a seed of that game, win or lose, wherever it was refereed (earned() is kinder than played(), which guards the ranking). Not whoever walked out. full: they hold three of that kind already. The page is only told; it never says that it has one. */
+function seed(d, m) {
+  const k = seedOf(d.game); if (!k || season.xmas()) return;
+  d.ps.forEach((p, i) => { if (!p || i === m.gone || !earned(m, i)) return; const s = hand(p), got = gain(s, k); p.gift = { t: 'seed', k, n: s[k], ...(got ? {} : { full: 1 }) }; if (p.news) tell(p, p.gift); });
+}
 /** Starts a match for one or two people: on a match server if one is clearly closer to everybody, else right here. d: { game, song, wait, ps, bot (what the robot looks like), room }.
     how, when a match comes back from a match server: { quiet, ready } it had not begun, so only the referee changes; { moved } it had, so it starts afresh. */
 function play(d, how = {}) {
   const { game, song, ps, bot } = d; d.did ||= [0, 0]; d.tapes = [new Tape(), new Tape()]; const at = how.quiet || how.moved ? null : far.pick(ps); let r;
   const m = at ? far.play(at, d) : referee({ game, song, wait: d.wait, delay: (i) => ps[i]?.lag?.ms ?? null, send: (i, x) => { if (x.t === 'start') d.at ||= Date.now(); if (x.t === 'end') { m.win = x.winner; if (m.gone === 0 || m.gone === 1) x = { ...x, gone: m.gone }; } if (ps[i]) d.tapes[i].say(ps[i].ws, x); else r?.hear(x); }, onEnd: () => finish(d, m) });
-  ps.forEach((p, i) => { p.match = m; p.seat = i; p.rival = ps[1 - i] || null; p.lastRival = ps[1 - i]?.id || null; p.again = false; p.after = p.owed = null; p.flag = p.profile.country; p.play = d; if (d.room || bot || (how.moved && i !== how.by)) p.met = 0; }); // it began anew because of somebody else: free to go
+  ps.forEach((p, i) => { p.match = m; p.seat = i; p.rival = ps[1 - i] || null; p.lastRival = ps[1 - i]?.id || null; p.again = false; p.after = p.owed = p.gift = null; p.flag = p.profile.country; p.play = d; if (d.room || bot || (how.moved && i !== how.by)) p.met = 0; }); // it began anew because of somebody else: free to go
   if (!at) for (const p of ps) p?.lag?.ask(3); if (bot && !at) r = ps[0].robot = new Robot(m); if (!how.quiet && !how.moved) stats.start(ps, game, !!bot, song);
   if (how.quiet) { for (const p of ps) tell(p, { t: 'home' }); how.ready.forEach((x, i) => x && ps[i] && m.setReady(i)); return; }
   ps.forEach((p, i) => tell(p, { t: 'match', game, song, you: i, rival: bot ? { ...bot, bot: true } : ps[1 - i].profile, ...(bot ? {} : { friend: friends.are(p.id, ps[1 - i].id) }), ...(at ? { at: far.ticket(m, i) } : {}), ...(how.moved ? { moved: true } : {}) }));
@@ -62,7 +71,7 @@ function play(d, how = {}) {
 /** The end of a match, wherever it was played. */
 function finish(d, m) {
   const { ps, room, bot } = d, gone = m.gone, left = ps[gone]; if (!m.far) d.endAt = Date.now(); ps.forEach((p, i) => p !== left && line.played(p, !bot && played(m, i) && p.net !== ps[1 - i].net)); if (left) line.left(left, ps[1 - gone], { at: d.at, did: [d.did[gone], d.did[1 - gone]] });
-  ps.forEach((p, i) => { p.lastRival = ps[1 - i]?.id || null; if (room) p.match = p.rival = null; }); stats.end(ps, m); award(m, ps, !!bot); // friends simply go back to their room
+  ps.forEach((p, i) => { p.lastRival = ps[1 - i]?.id || null; if (room) p.match = p.rival = null; }); stats.end(ps, m); award(m, ps, !!bot); seed(d, m); // friends simply go back to their room
   if (room) { if (d.game === 'dance') room.song = fresh(ps[0], ps[1]); rooms.won(room, ps[m.win] || null); } // a new song is already waiting for the rematch; nobody beats anybody in a team game
   ps.forEach((p, i) => { const f = p.after; p.after = null; f?.(); if (i === gone) { if (p.away || p.ws.readyState !== 1) bye(p); else { if (!m.quit) tell(p, { t: 'left' }); leave(p); } } else if (p.away) setTimeout(() => p.away && p.play === d && bye(p), KEEP); }); // whoever did not make it back to the match server has lost it
 }
@@ -116,20 +125,26 @@ function lost(c, code) {
 /** Their page has found its way back, on a new line: it takes over from the old one. A second tab never says `back`, so it never does. */
 function resume(c, got) {
   const o = c.match || c.room ? null : [...away, ...clients].find((x) => x !== c && x.id === c.id && (x.away || far.plays(x.match, x.seat) || plays(x, 15000))); if (!o) return got !== undefined && tell(c, { t: 'lost' }); // got: it was playing here, and that is over. 15 seconds: a line that dies without a word takes that long to be noticed
-  const chair = rooms.seat(o); if (chair) chair.c = c; for (const k of ['match', 'seat', 'rival', 'lastRival', 'play', 'flag', 'met', 'again', 'run', 'heard', 'spot', 'room', 'robot', 'after', 'owed']) c[k] = o[k];
+  const chair = rooms.seat(o); if (chair) chair.c = c; for (const k of ['match', 'seat', 'rival', 'lastRival', 'play', 'flag', 'met', 'again', 'run', 'heard', 'spot', 'room', 'robot', 'after', 'owed', 'gift']) c[k] = o[k];
   if (c.match) { c.play.ps[c.seat] = c; if (!c.match.far) c.lag.ask(3); } if (c.rival) c.rival.rival = c; const was = o.away; away.delete(o); o.away = false; o.match = o.rival = o.room = o.run = o.robot = null; o.ws.terminate(); tell(c, { t: 'still' });
   if (was && c.match && !c.match.far && c.rival && !c.match.over) tell(c.rival, { t: 'hang', on: false });
   if (c.match ? !c.match.far : got !== undefined && c.play) c.play.tapes[c.seat].again(c.ws, got); if (c.room && !c.match) rooms.show(c.room); // friends whose match ended meanwhile are back in their room already, but have yet to hear how it ended
-  if (c.owed) tell(c, c.owed);
+  if (c.owed) tell(c, c.owed); if (c.gift && c.news) tell(c, c.gift); // it says how many they have now, so hearing it twice does no harm
 }
 // ---------- town squares ----------
 let squares = [];
-function exitTown(c) { if (!c.square) return; c.spot = [c.me.x, c.me.z]; c.square.leave(c.me); c.square = c.me = null; squares = squares.filter((s) => s.people.length); }
+/** The last one out goes to play a match: their square waits, standing still, for ten minutes, for everybody who was in it lately. So whoever comes back finds the ring as it was, and meets the next sleeper and not the first one again and again. By scrambled number, in memory only. */
+const naps = new Map(), NAP = 600000, NAPS = 400;
+function exitTown(c) {
+  const s = c.square; if (!s) return; c.spot = [c.me.x, c.me.z]; s.leave(c.me); c.square = c.me = null; s.left = Date.now(); // two friends go off together: whichever of them is back first has to find it
+  if (s.on) { hand(c); hands.get(c.id).eyes = s.eyes + (s.state === 'grow' ? 0 : 1); naps.delete(c.id); naps.set(c.id, s); if (naps.size > NAPS) naps.delete(naps.keys().next().value); } if (!s.people.length) squares = squares.filter((q) => q !== s);
+}
 /** A square holds sixteen people and six robots, then the next one opens. You land with your friends if they are out, else wherever it is busiest. */
 function enterTown(c, away) {
   exitTown(c); const solo = timedOut(c.id), ok = (s) => !solo && !s.solo && s !== away && s.people.length < ROOM - 6 && !s.people.some((p) => p.c.id === c.id || blocked(p.c, c));
-  const pals = (s) => s.people.filter((p) => p.c && friends.are(c.id, p.c.id)).length; let s = squares.filter(ok).sort((a, b) => pals(b) - pals(a) || b.people.length - a.people.length)[0]; if (!s) { s = new Square({ solo }); squares.push(s); } // reported players get a town of robots
-  c.square = s; c.me = s.join(c.profile, (m) => tell(c, m), c.spot); c.me.c = c;
+  const pals = (s) => s.people.filter((p) => p.c && friends.are(c.id, p.c.id)).length; const nap = naps.get(c.id); naps.delete(c.id); let s = squares.filter(ok).sort((a, b) => pals(b) - pals(a) || (b === nap) - (a === nap) || b.people.length - a.people.length)[0]; if (!s && nap && nap !== away && nap.solo === solo && !squares.includes(nap) && Date.now() - nap.left < NAP) squares.push(s = nap);
+  if (!s) { s = new Square({ solo, note: (k, p) => p.c && stats.add(k === 'wake' ? 'eye' : k, p.c) }); s.eyes = hands.get(c.id)?.eyes || 0; squares.push(s); } // reported players get a town of robots
+  c.square = s; c.me = s.join(c.profile, (m, text) => post(c.ws, m, text), c.spot, { n: c.news ? 1 : 0, seeds: hand(c), key: c.id }); c.me.c = c;
 }
 const neighbour = (c, id) => (c.square && Number.isInteger(id) ? c.square.who.get(id) : null);
 /** Who a block or report is about: a person in the same square, the match rival, or the friend in the room. */
@@ -147,6 +162,7 @@ const on = {
     if (typeof m.token !== 'string' || !/^[\w-]{16,64}$/.test(m.token)) return;
     const id = createHash('sha256').update(m.token).digest('hex').slice(0, 24); if (c.id && c.id !== id) return; // nobody changes who they are half way, for instance to dodge a report
     c.id = id;
+    if (m.n === 1) c.news = true; // this page understands bundled news and the ring (c.n is something else: the tally of its address)
     c.profile = cleanProfile(m.profile); people.set(c.id, c); stats.hello(c, m.s); rooms.profile(c); friends.seen(c);
     tell(c, { t: 'hello', v: send.version, ...(far.list.length ? { relays: far.list } : {}) }); far.time(c); if (store.d.people?.[c.id]?.q.length) friends.push(c, true); if (m.back === true) resume(c, m.got);
   },
@@ -173,12 +189,13 @@ const on = {
   robot(c, m) { if (isGame(m.game)) robotMatch(c, m.game, okSong(m.song)); },
   leave: walkOut,
   /** Everybody in the square sees somebody come and go, so nobody does it all the time. Asked again within a second: they stay where they are, and only their own page gets the picture again. */
-  town(c) { walkOut(c); rooms.quit(c); const t = Date.now(), s = c.square; if (s && t - (c.townAt || 0) < 1000) return tell(c, { t: 'town', you: c.me.id, all: [...s.who.values()].map((p) => s.card(p)), ball: s.ball }); if (slow(c)) return; c.townAt = t; enterTown(c); },
+  town(c) { walkOut(c); rooms.quit(c); const t = Date.now(), s = c.square; if (s && t - (c.townAt || 0) < 1000) return tell(c, s.picture(c.me)); if (slow(c)) return; c.townAt = t; enterTown(c); },
   untown: exitTown,
   walk(c, m) { if (c.square) c.square.walk(c.me, m.x, m.z); },
   say(c, m) { if (c.square) c.square.say(c.me, m.i); },
   act(c, m) { if (c.square) c.square.act(c.me, m.i); },
   lolly(c) { if (c.square) c.square.lolly(c.me); },
+  plant(c, m) { if (c.square) c.square.plant(c.me, m.i, m.k); },
   /** Challenge someone in the square. One open question for each pair, and a "not now" or no answer at all counts for a minute. */
   ask(c, m) {
     const p = neighbour(c, m.id), now = Date.now(); if (!p || p === c.me || !isGame(m.game) || now - (c.askedAt || 0) < 1500) return; c.askedAt = now;
@@ -258,6 +275,8 @@ server.on('upgrade', (req, sock, head) => {
 });
 setInterval(() => {
   for (const c of clients) { if (!c.alive) { c.ws.terminate(); continue; } c.alive = false; c.ws.ping(); c.joins = 0; }
+  for (const [id, h] of hands) { if (Date.now() - h.at < DAY) break; hands.delete(id); } // the longest unused come first
+  for (const [id, s] of naps) if (Date.now() - s.left >= NAP) naps.delete(id);
   rooms.sweep(); asks.sweep(); friends.rings.sweep(); blocks.sweep((id) => people.has(id));
 }, 20000).unref();
 setInterval(() => { for (const c of clients) if (c.book) friends.push(c); }, 1500).unref(); // an open friends list stays up to date

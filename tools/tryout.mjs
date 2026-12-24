@@ -1,0 +1,6 @@
+// The town as it is in July, on this Mac only: the planting ring is on, Christmas is off. First `npx vite build`, then `node tools/tryout.mjs [port]`, then open the address it prints. Ctrl+C ends it.
+// The server gets a clock that runs in July 2027 and its own small data file, so nothing real is counted or changed. Only a browser on this computer understands ?xmas=0; a phone keeps to its own calendar.
+import { spawn } from 'node:child_process'; import os from 'node:os'; import path from 'node:path';
+const port = +process.argv[2] || 5280, by = new Date(2027, 6, 1).getTime() - Date.now(), clock = `const D=Date;globalThis.Date=class extends D{constructor(...a){a.length?super(...a):super(D.now()+${by})}static now(){return D.now()+${by}}}`;
+const s = spawn(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(clock)}`, 'server/index.js'], { cwd: path.join(import.meta.dirname, '..'), stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, PORT: port, DATA_FILE: path.join(os.tmpdir(), 'fluffdown-tryout.json') } });
+s.stdout.once('data', () => console.log(`Open http://localhost:${port}/?xmas=0 (two windows are two children)`)); s.on('exit', (c) => process.exit(c ?? 0)); for (const k of ['SIGINT', 'SIGTERM']) process.on(k, () => s.kill());

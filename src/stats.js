@@ -53,6 +53,8 @@ export class Stats {
     if (T.state === 'on') this.once('cam:yes'); if (T.health?.state === 'unable') this.once('track'); // choosing touch or keys is not a refusal: the browser never asked
     // the line: how far away the server is, and whether it was ever lost in this visit (once: on a bad connection it comes and goes)
     const ws = net?.line || null; if (ws && ws !== this.ws) { if (this.ws) this.once('drop'); this.ws = ws; this.wsAt = performance.now(); } if (ws && net.rtt < 900 && !this.done.has('ping') && performance.now() - this.wsAt > 4000) { this.done.add('ping'); this.add(`ping:${step(net.rtt, PING)}`); }
+    // the ring: floated and flapped after the sneeze, or touched one of the sleepers. The town notes it in `did`. Plants and who saw a waking are counted by the server
+    for (const k of ['flap', 'tickle']) if (app.town?.did?.has(k)) this.once(k);
     // the guide
     if (app.guide && app.guide !== this.guide) { const G = this.guide = app.guide; G.running?.then(() => { if (!app.wait) this.add(`guide:${G.game}:${G.L?.skipped ? 'skip' : 'done'}`); }); } // pushed aside by a match that started: neither
     if (this.link && app.room?.pal?.here) { this.link = false; this.once('invite'); }

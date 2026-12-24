@@ -115,7 +115,7 @@ export class Audio {
     if (!p.mode && ['drop', 'final'].includes(sec) && st === 14 && bar % 2) this.hey(t);
   }
   osc(type, f, t, d, to, v, a = 0.005, det = 0) { const c = this.c, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = f; o.detune.value = det; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(to); o.start(t); o.stop(t + d + 0.02); return o; }
-  nz(t, d, v, type, f, q = 1, to = this.drums) { const c = this.c, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; b.type = type; b.frequency.setValueAtTime(f, t); b.Q.value = q; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(b).connect(g).connect(to); s.start(t, Math.random()); s.stop(t + d); return { b, g }; }
+  nz(t, d, v, type, f, q = 1, to = this.drums) { const c = this.c, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; s.loop = true; b.type = type; b.frequency.setValueAtTime(f, t); b.Q.value = q; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(b).connect(g).connect(to); s.start(t, Math.random()); s.stop(t + d); return { b, g }; }
   filt(f, q, to) { const b = this.c.createBiquadFilter(); b.type = 'lowpass'; b.frequency.value = f; b.Q.value = q; b.connect(to); return b; }
   kick(t, v = 1) { const o = this.osc('sine', 150, t, 0.34, this.drums, 0.95 * v, 0.002); o.frequency.setValueAtTime(165, t); o.frequency.exponentialRampToValueAtTime(44, t + 0.11); this.nz(t, 0.02, 0.25 * v, 'highpass', 2500); const g = this.duck.gain; g.setValueAtTime(0.32, t); g.linearRampToValueAtTime(1, t + 0.24); const w = Math.max(0, (t - this.c.currentTime) * 1000); setTimeout(() => { this.kickT = performance.now(); }, w); }
   clap(t, v, p = 1) { for (const k of [0, 0.011, 0.023]) this.nz(t + k, k ? 0.16 : 0.03, v, 'bandpass', 1500 * p, 0.9); }
@@ -156,6 +156,48 @@ export class Audio {
     if (n === 'sleigh') for (let i = 0; i < 9; i++) tone(3100 + (i * 7 % 5) * 420, 0.22, 0.05, 'sine', (i >> 1) * 0.09 + (i % 2) * 0.03);
     if (n === 'emote') [1, 1.5].forEach((r, i) => tone(k * r, 0.12, 0.14, 'sine', i * 0.07));
   }
+  // ---- the toys of the town: seeds, growing things, the sleepers ---- All made here, no files (design/things.md, chapter 12).
+  /** One short toy sound. semi: half tones above the key of the music that is playing. vol: 0 to 1, how near it is. secs: only for those that swell. At most six begin at once; what would be the seventh is left out. */
+  toy(n, { semi = 0, vol = 1, secs = 1 } = {}) {
+    if (!this.on || vol < 0.03 || (typeof document !== 'undefined' && document.hidden)) return; const c = this.c, t = c.currentTime + 0.005, busy = (this.toys ||= []); while (busy.length && busy[0] <= t) busy.shift(); if (busy.length > 5 && n !== 'sneeze') return; busy.push(t + 0.16); busy.sort((a, b) => a - b);
+    const S = c.createGain(), k = hz((this.playing?.T.root ?? 60) + 12 + semi), life = Math.max(2.5, secs + 1.5); S.gain.value = vol; S.connect(this.sfx); setTimeout(() => S.disconnect(), life * 1000 + 200);
+    /** A tone that glides along f: [[seconds, Hz], ...]. */
+    const say = (type, f, d, v, at = 0, to = S, a = 0.008) => { const o = this.osc(type, f[0][1], t + at, d, to, v, a); for (const [s, h] of f.slice(1)) o.frequency.exponentialRampToValueAtTime(h, t + at + s); return o; };
+    const band = (type, f, q, to = S) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.connect(to); return b; }, air = (d, v, type, f, q = 0.8, at = 0) => this.nz(t + at, d, v, type, f, q, S);
+    /** Air that swells instead of dying away. */
+    const swell = (d, v, type, f, to, at = 0) => { const { b, g } = this.nz(t + at, d + 0.12, 0.001, type, f, 0.9, S), G = g.gain; G.cancelScheduledValues(t + at); G.setValueAtTime(0.001, t + at); G.linearRampToValueAtTime(v, t + at + d); G.linearRampToValueAtTime(0.0001, t + at + d + 0.1); b.frequency.exponentialRampToValueAtTime(to, t + at + d); };
+    const wobble = (o, hzs, by) => { const l = c.createOscillator(), g = c.createGain(); l.frequency.value = hzs; g.gain.value = by; l.connect(g).connect(o.frequency); l.start(t); l.stop(t + life); };
+    if (n === 'boing') wobble(say('triangle', [[0, 180 * 2 ** (semi / 12)], [0.07, 520 * 2 ** (semi / 12)], [0.3, 260 * 2 ** (semi / 12)]], 0.7, 0.3), 14, 40);
+    else if (n === 'plip') say('sine', [[0, k], [0.04, k * 2]], 0.26, 0.2);
+    else if (n === 'dive') { const { b } = air(0.34, 0.34, 'bandpass', 500, 1.1); b.frequency.exponentialRampToValueAtTime(2400, t + 0.14); say('sine', [[0, 300], [0.18, 900]], 0.2, 0.1); }
+    else if (n === 'puff') { const { b } = air(0.32, 0.8, 'lowpass', 900); b.frequency.exponentialRampToValueAtTime(260, t + 0.18); }
+    else if (n === 'blub') say('sine', [[0, 150 * 2 ** (semi / 12)], [0.07, 400 * 2 ** (semi / 12)], [0.12, 230 * 2 ** (semi / 12)]], 0.3, 0.32);
+    else if (n === 'creak') { const o = say('sawtooth', [[0, 90], [0.38, 190]], 0.8, 0.42, 0, band('bandpass', 900, 2.5), 0.1); wobble(o, 23, 14); }
+    else if (n === 'pop!') { say('sine', [[0, 700], [0.09, 130]], 0.16, 0.5, 0, S, 0.002); air(0.07, 0.5, 'bandpass', 1900, 0.8); say('triangle', [[0, k], [0.02, k]], 0.3, 0.12, 0.03); }
+    else if (n === 'thump') { say('sine', [[0, 170], [0.1, 62]], 0.2, 0.45, 0, S, 0.003); air(0.09, 0.16, 'lowpass', 500); }
+    else if (n === 'bell') { say('sine', [[0, k]], 1.7, 0.16); say('sine', [[0, k * 4]], 0.3, 0.035); say('triangle', [[0, k / 2]], 0.6, 0.05); }
+    else if (n === 'note') { say('triangle', [[0, k]], 0.42, 0.17, 0, S, 0.004); say('sine', [[0, k * 2]], 0.2, 0.05); }
+    else if (n === 'giggle') for (let i = 0; i < 5; i++) say('sine', [[0, 900 - i * 70 + (i % 2) * 160], [0.05, 760 - i * 60]], 0.075, 0.15, i * 0.08);
+    else if (n === 'boop') { say('sine', [[0, 420], [0.07, 880], [0.2, 640]], 0.24, 0.32); say('square', [[0, 210], [0.07, 440], [0.2, 320]], 0.16, 0.035); }
+    else if (n === 'boo') wobble(say('triangle', [[0, 300], [0.42, 200]], 0.9, 0.38, 0, band('bandpass', 420, 1), 0.06), 7, 12);
+    else if (n === 'yawn') { const b = band('bandpass', 420, 1.6), d = secs; b.frequency.setValueAtTime(420, t); b.frequency.linearRampToValueAtTime(1100, t + d * 0.5); b.frequency.linearRampToValueAtTime(330, t + d); const o = say('triangle', [[0, 200], [d * 0.45, 330], [d, 120]], d + 0.1, 0.0001, 0, b), g = c.createGain(); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.5, t + d * 0.4); g.gain.linearRampToValueAtTime(0.001, t + d); o.disconnect(); o.connect(g).connect(b); wobble(o, 5, 5); }
+    else if (n === 'steam') { swell(0.3, 0.1, 'highpass', 2400, 4200); say('sine', [[0, 1250], [0.3, 1700]], 0.42, 0.05, 0.05); }
+    else if (n === 'cuckoo') { say('sine', [[0, k * 1.25]], 0.22, 0.24, 0, S, 0.015); say('sine', [[0, k]], 0.3, 0.24, 0.25, S, 0.015); }
+    else if (n === 'yip') say('sine', [[0, 620], [0.07, 1150]], 0.11, 0.2);
+    else if (n === 'grumble') wobble(say('sawtooth', [[0, 105], [0.5, 78]], 1.1, 0.34, 0, band('lowpass', 520, 1), 0.05), 21, 14);
+    else if (n === 'flap') for (const at of [0, 0.09]) air(0.13, 0.8, 'lowpass', 850 - at * 2000, 0.7, at);
+    else if (n === 'rustle') for (const at of [0, 0.11, 0.2]) air(0.12, 0.24, 'bandpass', 1500 + at * 3000, 0.9, at);
+    else if (n === 'rumble') { say('sine', [[0, 48], [0.35, 72], [0.9, 40]], 1, 0.42, 0, S, 0.12); air(0.7, 0.24, 'lowpass', 190); say('sine', [[0, 170], [0.3, 420]], 0.36, 0.12, 0.05); }
+    else if (n === 'ooh') { const b = band('lowpass', 900, 1); wobble(say('triangle', [[0, 250], [0.16, 420], [0.42, 360]], 0.9, 0.3, 0, b, 0.05), 6, 6); }
+    else if (n === 'sniff') { swell(0.13, 0.2, 'bandpass', 900, 2200); say('sine', [[0, k], [0.05, k]], 0.12, 0.08, 0.16); }
+    else if (n === 'aah') { const d = secs; swell(d * 0.9, 0.17, 'bandpass', 420, 1900); const o = say('triangle', [[0, 220], [d * 0.9, 620]], d, 0.0001, 0, S), g = c.createGain(); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.17, t + d * 0.85); g.gain.linearRampToValueAtTime(0.0001, t + d * 0.93); o.disconnect(); o.connect(g).connect(S); wobble(o, 9, 10); }
+    else if (n === 'sneeze') { const { b } = air(0.55, 0.85, 'bandpass', 2600, 0.6); b.frequency.exponentialRampToValueAtTime(420, t + 0.4); air(0.5, 0.55, 'lowpass', 340); say('triangle', [[0, 760], [0.3, 170]], 0.36, 0.36, 0, S, 0.003); [0, 4, 7, 12, 16].forEach((s, i) => say('sine', [[0, k * 2 ** (s / 12)]], 0.5, 0.07, 0.35 + i * 0.07)); }
+    else if (n === 'snore') { const { b, g } = this.nz(t, 1.15, 0.001, 'bandpass', 150, 1.6, S), G = g.gain; G.cancelScheduledValues(t); G.setValueAtTime(0.001, t); G.linearRampToValueAtTime(0.34, t + 0.7); G.linearRampToValueAtTime(0.0001, t + 1.1); b.frequency.linearRampToValueAtTime(330, t + 0.7); wobble(say('sawtooth', [[0, 62], [0.8, 74]], 0.95, 0.11, 0, band('lowpass', 230, 1), 0.3), 26, 7); }
+    else if (n === 'purr') wobble(say('sawtooth', [[0, 52], [1, 46]], 1.9, 0.24, 0, band('lowpass', 260, 1), 0.3), 24, 9);
+    else if (n === 'whistle') { say('sine', [[0, 900], [0.5, 1500], [0.9, 820]], 1, 0.07, 0.1, S, 0.3); air(0.5, 0.05, 'bandpass', 1300, 2); }
+  }
+  /** Hold the music back for a moment, or let it come again: the silence before somebody wakes. */
+  hush(on) { if (!this.on) return; const g = this.music.gain, t = this.c.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(on ? 0.07 : 0.62, t, on ? 0.16 : 0.5); }
   levels() { if (this.on) { this.an.getByteFrequencyData(this.fft); for (let i = 0; i < 16; i++) { const v = this.fft[2 + Math.floor(i * i * 0.36)] / 255; this.bands[i] = v; } } return this.bands; }
   kickNow() { const p = this.playing; if (p?.src) { const b = (this.c.currentTime - p.t0) * p.T.bpm / 60; return b < 0 || (!p.mode && (b > 161 || sectionAt(b) === 'intro')) ? 0 : Math.exp(-(b % 1) * 60 / p.T.bpm / 0.13); } return Math.exp(-(performance.now() - this.kickT) / 130); }
 }

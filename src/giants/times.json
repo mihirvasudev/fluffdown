@@ -1,0 +1,5 @@
+[
+  { "id": "peep", "ms": 12200, "sneeze": 8600 },
+  { "id": "snug", "ms": 14000, "sneeze": 10300 },
+  { "id": "boop", "ms": 14000, "sneeze": 11000 }
+]
