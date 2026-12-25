@@ -7,12 +7,12 @@ import { apart } from './line.js';
 const SOON = 30e3, LATE = 600e3, LOOKS = 12, PAUSE = 20e3, KEY = 'fd_ver';
 /** The rule alone, without a browser, so that it can be tried out (test/newer.test.js). look(): which version lies at our address? ours(js): is that us? Gives back what to do with every hello. */
 export function newer({ look, ours, free, reload, memory, wait = setTimeout, stop = clearTimeout, now = () => performance.now(), chance = Math.random }) {
-  let mine = '', want = '', n = 0, at = -PAUSE, T = 0, turn = 0;
+  let mine = '', want = '', n = 0, at = -PAUSE, T = 0;
   const done = (v) => { try { const l = memory[KEY] || ''; memory[KEY] = l; return l.split(' ').includes(v); } catch { return true; } };
   async function go() {
-    const ok = free(), v = want, my = ++turn; if (ok) n++; stop(T); T = wait(go, (n < LOOKS ? SOON : LATE) * (1 + chance())); if (!ok) return;
+    const ok = free(), v = want; if (ok) n++; stop(T); T = wait(go, (n < LOOKS ? SOON : LATE) * (1 + chance())); if (!ok) return;
     at = now(); let there = ''; try { there = await look(); } catch {} // no line, or no answer at all: the next look comes anyway
-    if (my !== turn || v !== want || there !== v || !free() || done(v)) return; // while we looked, a match may have begun or home may have changed again
+    if (v !== want || there !== v || !free() || done(v)) return; // while we looked, a match may have begun or home may have changed again
     memory[KEY] += ` ${v}`; stop(T); reload();
   }
   return (v, js) => {
