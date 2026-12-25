@@ -11,3 +11,5 @@ sound-raw
 .edge-keep
 .recordings
 .trailer
+# working papers that stay on this Mac: this repository is public
+design/HIDE-*.md

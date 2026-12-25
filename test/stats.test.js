@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import { GAMES } from '../shared/games.js';
-import { Stats, SAYS, FEW, KEEP, MAX_BYTES, MAX_NETS, MAX_SEEN, SHARE, TYPES, fold, hush } from '../server/stats.js';
+import { Stats, SAYS, WORLDS, FEW, KEEP, MAX_BYTES, MAX_NETS, MAX_SEEN, SHARE, TYPES, fold, hush } from '../server/stats.js';
 import { about, from, back, step, slip, quiet, lucky, ERR, Stats as Page } from '../src/stats.js';
 const DAY = 864e5, T0 = Date.UTC(2026, 11, 23, 12), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fd-stats-')); test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 const make = (o = {}) => { const clock = { t: T0 }, s = new Stats({ wait: 1e9, now: () => clock.t, own: new Set(['main.js']), ...o }); test.after(() => { clearInterval(s.T); clearInterval(s.H); }); return [s, clock]; }, note = (e, o = {}) => JSON.stringify({ c: 'in', d: 'phone', e, ...o }), person = (id, country = 'in') => ({ id: `id-${id}`, profile: { country, name: [1, 2, 3], look: { hat: 3 } }, ws: { readyState: 1 } });
@@ -126,6 +126,17 @@ test('the page sorts things into the right words, and only words the server know
   assert.deepEqual([NaN, 100, 99, 95, 80, 5].map((l) => back(l, 100)), ['new', '', 'next', 'week', 'month', 'long']); assert.equal(step(130, [50, 100, 200, 400]), 2); assert.equal(step(999, [1]), 1);
   // follow every ending of a pretend match and hold what it says against the server's list
   const p = Object.create(Page.prototype); Object.assign(p, { q: new Set(), done: new Set(), send() {} }); for (const game of ['dance', 'tennis', 'zombies', 'blast', 'fight']) for (const fps of [10, 25, 40, 50, 60]) { p.match = { game, used: new Set(['body', 'arm', 'hand', 'touch', 'keys', 'odd']), fps: fps * 10, n: 10 }; p.leave(); } assert.ok(p.q.size > 50); for (const k of p.q) assert.ok(SAYS.has(k), k);
+});
+test('the new zombie worlds: opened and played to the end, once a visit each, only as totals, and nothing from whoever asks not to be tracked', async () => {
+  const keys = ['navigator', 'localStorage', 'matchMedia', 'fetch'], was = keys.map((k) => Object.getOwnPropertyDescriptor(globalThis, k)), put = (k, v) => Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true }); let n = 0;
+  const visit = async (nav = {}, store = {}) => { const sent = []; put('navigator', { language: 'en-GB', sendBeacon: (u, b) => !!sent.push([u, b]), ...nav }); put('localStorage', store); put('matchMedia', () => ({ matches: true })); put('fetch', async (u, o) => { sent.push([u, o.body]); }); return [await import(`../src/page/count.js?${++n}`), sent]; };
+  try {
+    const [s] = make(), [C, sent] = await visit({}, { fd_profile: JSON.stringify({ country: 'in', name: [1, 2, 3], look: { hat: 3 } }), fd_token: 'who-i-am' }); for (const [w] of WORLDS) for (const x of ['open', 'open', 'end', 'end']) C.count(w, x);
+    assert.equal(sent.length, WORLDS.length * 2, 'twice the same is said once'); for (const [u, b] of sent) { assert.equal(u, '/tally'); assert.ok(!/who-i-am|hat|name/.test(b)); assert.deepEqual(Object.keys(JSON.parse(b)), ['c', 'd', 'e']); assert.equal(s.tally(b, net()), 1, b); } for (const [w] of WORLDS) for (const x of ['open', 'end']) assert.equal(s.today.c.in[`world:${w}:${x}`], 1); assert.equal(s.today.t.visit, undefined, 'the town counts visits, not they');
+    assert.deepEqual(s.view(1, '').worlds, WORLDS); const [N, none] = await visit(); N.count('turn', 'open'); assert.equal(JSON.parse(none[0][1]).c, 'gb', 'no character yet: the flag the town would give'); const [F, late] = await visit({ sendBeacon: undefined }, null); F.count('turn', 'open'); assert.equal(late.length, 1, 'an old browser without a memory');
+    assert.equal(String(C.quiet), String(quiet), 'the same rule as in the town'); for (const no of [{ globalPrivacyControl: true }, { doNotTrack: '1' }, { doNotTrack: 'yes' }, { webdriver: true }]) { const [Q, out] = await visit(no); Q.count('turn', 'open'); Q.count('turn', 'end'); assert.equal(out.length, 0); }
+  } finally { keys.forEach((k, i) => (was[i] ? Object.defineProperty(globalThis, k, was[i]) : delete globalThis[k])); }
+  const page = fs.readFileSync(new URL('../src/page/main.js', import.meta.url), 'utf8'); for (const x of ['open', 'end']) assert.ok(page.includes(`count('turn', '${x}')`)); assert.ok(!/from '[^']*\/stats\.js'/.test(fs.readFileSync(new URL('../src/page/count.js', import.meta.url), 'utf8')), 'the town must not get a file more because of it');
 });
 test('an error is its type and the place in our own file, whatever the browser calls it, and never what it says', () => {
   const O = 'https://f.com', at = (f, l, c) => [`${O}/assets/${f}`, l, c], e = (name, message, stack) => ({ name, message, stack });

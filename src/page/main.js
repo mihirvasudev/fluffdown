@@ -5,6 +5,8 @@ import { createLook } from './look.js';
 import { createHands, HAND } from './hands.js';
 import { createSound } from './sound.js';
 import { WAYS, SPOKEN } from './words.js';
+import { corner, onward, settle, ways } from './porch.js';
+import { count } from './count.js';
 import { stayAwake } from '../phone.js';
 import { REST } from '../camrest.js';
 import { safe } from '../oops.js';
@@ -12,23 +14,21 @@ const $ = (s) => document.querySelector(s), canvas = $('#c'), front = $('#front'
 /** No graphics, no notebook: one drawn man who is sorry, and the way back to the game. */
 function sorry(e) { console.warn('no graphics', e?.message); document.body.classList.add('pg-sorry'); $('#front').innerHTML = `<h1>YOUR TURN</h1><svg viewBox="0 0 120 150" aria-hidden="true" fill="none" stroke="#2140ad" stroke-width="4" stroke-linecap="round"><circle cx="60" cy="42" r="26"/><path d="M51 40v3M69 40v3M52 56q8-6 16 0M55 15l-4-9M60 14V4M65 15l5-8M60 68c-16 0-20 20-19 38h38c1-18-3-38-19-38M42 78q-20 10-8 24M78 78q20 10 8 24M52 106v30h-9M68 106v30h9"/></svg><a href="/" aria-label="${SPOKEN.back}">&larr; Fluffdown</a>`; }
 let look; try { look = createLook(canvas, { calm }); } catch (e) { sorry(e); throw e; }
-const hands = createHands({ canvas, hud: $('#hud') }), sound = createSound(), V = newView(); let S = start(1, { calm }), run = false, last = 0, n = 0, way = 'fingers', paused = false, bot = null, hold = false;
-$('#go').innerHTML = HAND; const ways = $('#ways'); ways.innerHTML = `<button data-w="fingers" class="on">${matchMedia('(pointer:coarse)').matches ? WAYS.thumb : WAYS.mouse}</button><button data-w="camera">${WAYS.camera}</button>`;
-const mark = (w) => { way = w; for (const x of ways.children) { x.classList.toggle('on', x.dataset.w === w); x.setAttribute('aria-pressed', x.dataset.w === w); } }; mark('fingers'); try { if (JSON.parse(localStorage.fd_cam || '""') === 'on') mark('camera'); } catch { /* no memory here */ } // chosen in the game already? Then the same here, and Play is all there is to press
+const hands = createHands({ canvas, hud: $('#hud') }), sound = createSound(), V = newView(); let S = start(1, { calm }), run = false, last = 0, n = 0, paused = false, bot = null, hold = false;
+$('#go').innerHTML = HAND; corner(SPOKEN, sound, () => run); count('turn', 'open');
 /** Whoever takes the thumb instead has the camera off at once. And if it was still being asked for, he does not wait any longer: it begins. */
-ways.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; mark(b.dataset.w); if (way === 'camera') return; const was = skip; if (hands.way !== 'fingers') hands.use('fingers'); was?.(); };
-const mute = document.createElement('button'); mute.className = 'pg-mute'; mute.textContent = '♪'; mute.setAttribute('aria-label', SPOKEN.mute); mute.setAttribute('aria-pressed', 'false'); mute.onclick = () => { const m = mute.getAttribute('aria-pressed') !== 'true'; mute.setAttribute('aria-pressed', m); sound.mute(m); }; $('#hud').append(mute); const home = document.createElement('a'); home.className = 'pg-home'; home.href = '/'; home.setAttribute('aria-label', SPOKEN.back); home.innerHTML = '<svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="#17161c" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 20 20 7l14 13M10 17v16h20V17M17 33v-9h6v9"/></svg>'; $('#hud').append(home);
+const W = ways(WAYS, (way) => { if (way === 'camera') return; const was = skip; if (hands.way !== 'fingers') hands.use('fingers'); was?.(); });
 const IDLE = input(); let skip = null, away = false, restT = 0;
 /** With the camera the game waits until it can see: at most 25 s, or until somebody presses again or takes the thumb. With fingers it starts at once. */
 async function begin() {
-  if (run) return; if (skip) return skip(); clearTimeout(restT); sound.start(); const want = way;
+  if (run || front.classList.contains('soon')) return; if (skip) return skip(); clearTimeout(restT); sound.start(); const want = W.way;
   if (want === 'camera') { if (hands.way !== 'camera' || !hands.tracker?.wanted) { let bored = false; $('#go').classList.add('wait'); await Promise.race([hands.use('camera'), new Promise((r) => { const no = () => { bored = true; r(); }, t = setTimeout(no, 25000); skip = () => { clearTimeout(t); no(); }; })]); skip = null; $('#go').classList.remove('wait'); if (bored) hands.use('fingers'); } } else if (hands.way !== want) hands.use(want);
-  const no = way === 'camera' && hands.way !== 'camera'; if (hands.way !== way) mark(hands.way);
+  const no = W.way === 'camera' && hands.way !== 'camera'; if (hands.way !== W.way) W.mark(hands.way);
   S = start(+q.get('seed') || (Date.now() % 1e6) + n, { calm, again: n }); n++; Object.assign(V, newView()); look.reset?.(S); hands.start(); if (no) hands.nocam(); stayAwake(true); front.classList.add('off'); run = true; document.activeElement?.blur?.();
 }
 /** The camera may see one raised hand more ("again"), and is off 20 seconds after the end at the latest, as public/privacy.html promises. */
-function finish() { run = false; hands.stop(); stayAwake(false); front.classList.remove('off'); $('#go').setAttribute('aria-label', SPOKEN.again); clearTimeout(restT); if (hands.way === 'camera') restT = setTimeout(() => { if (!run) hands.rest(); }, REST - 2000); }
-$('#go').onclick = begin; addEventListener('keydown', (e) => { if (!run && !e.repeat && (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyF') && !e.target.closest?.('button')) { e.preventDefault(); begin(); } });
+function finish() { run = false; settle(front); hands.stop(); stayAwake(false); count('turn', 'end'); if (__HIDE__) onward('/nobody-home.html', 'Nobody home!', W); /* only where that page is in the build */ front.classList.remove('off'); $('#go').setAttribute('aria-label', SPOKEN.again); clearTimeout(restT); if (hands.way === 'camera') restT = setTimeout(() => { if (!run) hands.rest(); }, REST - 2000); }
+$('#go').onclick = begin; addEventListener('keydown', (e) => { if (!run && !e.repeat && (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyF') && !e.target.closest?.('button,a')) { e.preventDefault(); begin(); } });
 /** One picture of the game: dt may be long after a hiccup, the rules get it in small bites. */
 function advance(dt) {
   const inp = bot && run ? bot(S, dt) : hands.read(dt); if (bot) $('.pg-hand')?.classList.toggle('on', run && !!inp.hand); // in films one sees the button being pressed
