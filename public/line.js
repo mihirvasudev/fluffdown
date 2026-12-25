@@ -15,7 +15,8 @@
   const go = () => {
     B = d.querySelector('#boot'); pet = d.querySelector('#pet'); if (!pet) return; n = Math.random() * 7 | 0; if (/[?&]room=/.test(location.search)) B.classList.add('room');
     let g = B.querySelector(':checked')?.value; try { g ||= sessionStorage.fd_pick; delete sessionStorage.fd_pick; } catch {} for (const r of B.querySelectorAll('input')) if (r.value === g) { r.checked = true; pick(g); } // src/boot.js remembers it when the page has to be fetched again
-    B.addEventListener('change', (e) => pick(e.target.value)); for (const t of ['pointermove', 'pointerdown', 'touchstart']) d.addEventListener(t, look, { passive: true });
+    B.addEventListener('change', (e) => pick(e.target.value)); B.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.type === 'radio') e.target.click(); }); // as on every other button
+    for (const t of ['pointermove', 'pointerdown', 'touchstart']) d.addEventListener(t, look, { passive: true });
     pet.onpointerdown = () => { up = 0; if (!calm) H = setTimeout(blow, 260); }; pet.oncontextmenu = () => false; pet.onclick = () => { if (!up) poke(); up = 0; };
     for (const t of ['pointerup', 'pointercancel']) d.addEventListener(t, () => { clearTimeout(H); whizz(); });
   };

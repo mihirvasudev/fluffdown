@@ -43,7 +43,7 @@
 .play input{position:absolute;inset:0;z-index:2;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .dance{--g:#ffc91f}.tennis{--g:#19b5a5}.zombies{--g:#8b55e0}.fight{--g:#ff6a3a}
 @keyframes bop{0%,60%,100%{scale:1}12%{scale:1.045 .965}26%{scale:.975 1.035}40%{scale:1.01 .995}}
-@media (max-height:560px){.play{--ph:25vh}}
+@media (max-height:560px){.play{--ph:25vh}#boot{--w:24vh}}
 @media (max-width:980px) and (min-height:561px){.play{--ph:25dvh;left:10px;right:10px;bottom:calc(16px + var(--sb));grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:15px 10px}.play .big{padding:0 8px}.play .big:before{border-width:5px;box-shadow:0 7px 0 var(--ink);border-radius:26px 40px 22px 44px/36px 24px 42px 26px}.play .big b{margin:auto 5% auto auto;font-size:min(8.6vw,5.4dvh)}}
 /* The pictures come last (src/boot.js), and take no room before the town's own rules for them are there. */
 :where(#boot) .act{position:absolute;height:0;overflow:hidden}#boot .act img{opacity:1;animation:none}
@@ -53,8 +53,8 @@
 .play .big:has(:focus-visible){outline:4px solid #2f6df0;outline-offset:4px}
 #pet{order:-1;position:relative;width:var(--w);aspect-ratio:1;padding:0;border:0;background:none;cursor:pointer}
 #pet:before{content:'';position:absolute;z-index:-1;inset:-34% -36% -38%;border-radius:50%;background:#fff4d2;border:7px solid var(--ink)}
-#pet svg{position:relative;display:block;width:100%;overflow:visible;pointer-events:none;transform-origin:50% 94%;transition:transform .2s var(--pop);animation:hopp .62s cubic-bezier(.3,0,.6,1) infinite alternate;fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
-@keyframes hopp{from{transform:scale(1.1,.88)}to{transform:translateY(-22%) scale(.95,1.06)}}
+#pet svg{position:relative;display:block;width:100%;overflow:visible;pointer-events:none;transform-origin:50% 94%;transition:transform .2s var(--pop);animation:bt-hop .62s cubic-bezier(.3,0,.6,1) infinite alternate;fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+@keyframes bt-hop{from{transform:scale(1.1,.88)}to{transform:translateY(-22%) scale(.95,1.06)}}
 /* Not tied to #pet: inside a <use> nothing would match any more. */
 .cr{fill:var(--r,#f4402c)}.cw{fill:#fff1d6}.cy{fill:#ffc91f}.cv{fill:#ff8fc0}.ce{fill:#ffb27a}
 .cp{translate:calc(var(--x,0)*1.4px) calc(var(--y,0)*.9px)}
@@ -68,18 +68,18 @@
 #boot[data-s=flat] svg>:not(.k),#boot[data-s=puff] .n,#boot[data-s=whizz] .n,#boot[data-s=dizzy] .z,#boot[data-s=dizzy] .o .cp{display:none}
 #boot[data-s=flat] .k,#boot[data-s=puff] .b,#boot[data-s=whizz] .b,#boot[data-s=whizz] .c,#boot[data-s=dizzy] .d,#boot[data-s=puff] .o,#boot[data-s=whizz] .o,#boot[data-s=dizzy] .o{display:inline}
 #boot[data-s] svg{animation:none}
-#boot[data-s=flat] use{transform-origin:50% 73%;animation:blink .56s steps(1)}
-#boot[data-s=pop] svg{animation:pop .5s}
+#boot[data-s=flat] use{transform-origin:50% 73%;animation:bt-wink .56s steps(1)}
+#boot[data-s=pop] svg{animation:bt-pop .5s}
 #boot[data-s=puff] svg{transform:scale(1.7);transform-origin:50% 60%;transition:transform 2.6s cubic-bezier(.2,.6,.4,1)}
 #boot[data-s=puff]>b i{transform:translate(-.3em,.45em) rotate(-22deg);transition:transform 2.6s .2s}#boot[data-s=puff]>b i+i{transform:translate(.3em,.45em) rotate(24deg)}
-#boot[data-s=whizz] svg{transform-origin:50% 60%;animation:whizz var(--d) linear}
+#boot[data-s=whizz] svg{transform-origin:50% 60%;animation:bt-fly var(--d) linear}
 #boot[data-s=dizzy] svg{transform:rotate(-24deg)}
 #boot[data-s=whizz] svg{z-index:3}
-@keyframes blink{0%,60%,to{scale:1}45%,75%{scale:1 .1}}
-@keyframes pop{0%{transform:scale(1.5,.1)}35%{transform:translateY(-34%) scale(.8,1.3)}65%{transform:scale(1.15,.8)}85%{transform:scale(.96,1.06)}}
-@keyframes whizz{0%{transform:scale(1.7)}14%{transform:translate(-26vw,-8vh) rotate(-70deg) scale(1.55)}28%{transform:translate(6vw,16vh) rotate(-190deg) scale(1.45)}42%{transform:translate(30vw,-10vh) rotate(-330deg) scale(1.35)}58%{transform:translate(90vw,-20vh) rotate(-420deg) scale(1.25)}58.01%{transform:translate(-90vw,10vh) rotate(-420deg) scale(1.25)}76%{transform:translate(-14vw,24vh) rotate(-520deg) scale(1.1)}90%{transform:translate(8vw,-16vh) rotate(-660deg)}to{transform:rotate(-744deg)}}
-@keyframes peek{0%,55%,to{translate:0}20%{translate:-1.4px .9px}40%{translate:1.4px .9px}}
-#boot:not([style]) .cp{animation:peek 4s infinite steps(1)}
+@keyframes bt-wink{0%,60%,to{scale:1}45%,75%{scale:1 .1}}
+@keyframes bt-pop{0%{transform:scale(1.5,.1)}35%{transform:translateY(-34%) scale(.8,1.3)}65%{transform:scale(1.15,.8)}85%{transform:scale(.96,1.06)}}
+@keyframes bt-fly{0%{transform:scale(1.7)}14%{transform:translate(-26vw,-8vh) rotate(-70deg) scale(1.55)}28%{transform:translate(6vw,16vh) rotate(-190deg) scale(1.45)}42%{transform:translate(30vw,-10vh) rotate(-330deg) scale(1.35)}58%{transform:translate(90vw,-20vh) rotate(-420deg) scale(1.25)}58.01%{transform:translate(-90vw,10vh) rotate(-420deg) scale(1.25)}76%{transform:translate(-14vw,24vh) rotate(-520deg) scale(1.1)}90%{transform:translate(8vw,-16vh) rotate(-660deg)}to{transform:rotate(-744deg)}}
+@keyframes bt-peek{0%,55%,to{translate:0}20%{translate:-1.4px .9px}40%{translate:1.4px .9px}}
+#boot:not([style]) .cp{animation:bt-peek 4s infinite steps(1)}
 #boot.q,#boot.q~#ui{z-index:1}#boot.off{opacity:0}#boot.off,#boot.off *{pointer-events:none!important}
 #boot.room{padding:0}#boot.room .play{display:none}
 @media (prefers-reduced-motion:reduce){#boot *,#boot :before{animation:none!important}}
