@@ -8,7 +8,7 @@ import { Judge, Raise, Solo, Lights, Slips, Doze, Fuse, why, TIME, FADE, STAY, N
 import { Match, SUPER_WAIT, GIFT, worth } from '../shared/match.js';
 import { Robot } from '../shared/robot.js';
 import { SONGS, END } from '../shared/songs.js';
-import { MOVES, movePose, matchPose, wristsUp } from '../shared/pose.js';
+import { restPose, setArm, MOVES, movePose, matchPose, wristsUp } from '../shared/pose.js';
 // ---------- a clock of our own ----------
 const clock = { now: 1e6, q: [], id: 1 }; Object.defineProperty(globalThis, 'performance', { configurable: true, value: { now: () => clock.now, mark() {}, measure() {} } });
 globalThis.setTimeout = (f, ms = 0) => { clock.q.push({ id: clock.id, at: clock.now + Math.max(0, ms), f }); return clock.id++; }; globalThis.clearTimeout = (id) => { const i = clock.q.findIndex((x) => x.id === id); if (i >= 0) clock.q.splice(i, 1); }; globalThis.setInterval = () => 0; globalThis.clearInterval = () => {};
@@ -202,6 +202,11 @@ test('a rival with a flaw gets the stage at five moments, and nothing else moves
   const first = (k) => plays.find((x) => x[1] === k); assert.ok(Math.abs(first('enter')[2]) < 0.01, 'the entrance is over by the first beat'); assert.equal(moved, 0, 'while he belongs to the show nobody else moves him'); assert.ok(first('wait')[0] > 17 && first('wait')[0] < 24, 'as soon as everybody dozes off'); assert.ok(plays.some(([b, k, s]) => k === 'stop' && s === 0.25 && b > 39.9 && b < 41), 'and up again with the first tap');
   assert.ok(plays.some(([b, k, hit]) => k === 'trip' && b > 49.5 && Math.abs(hit - M.G.want_) < 0.01), 'an idea is told beforehand, and the accident falls on its card'); assert.ok(plays.some(([b, k, hit]) => k === 'trip' && Math.abs(hit - b) < 0.2), 'an ordinary miss has its accident now'); assert.equal(M.falls.filter(([, i]) => i).length, 0, 'none of the usual falls while there is a gag for it');
   for (const win of [0, 1]) { plays.length = 0; const E = match(null, { until: 3, press: (G) => { if (!G.show) put(G); } }); E.G.finish(win); for (let t = 0; t < 2.5; t += 1 / 40) { clock.now += 25; E.G.update(1 / 40); } assert.deepEqual(plays.map((x) => x[1]).filter((k) => /win|lose/.test(k)), [win ? 'win' : 'lose']); }
+});
+test('somebody asleep in front of a camera only has to move, not to be right, and whoever moves never dozes off', () => {
+  const hang = (a, b) => { const p = restPose(); for (const o of [0, 6]) setArm(p, o, a, b); return p; }, wave = (t) => hang(20 + 18 * Math.sin(t * 9), 8 + 30 * Math.sin(t * 9)), seen = [], look = (G, b) => { seen.push([b, G.doze.on]); };
+  const from = 50.4, M = match((t, s) => ({ pose: t / s < from ? hang(9, 5) : wave(t), lm: REST }), { until: 52, press: look }); assert.ok(seen.some(([b, on]) => on && b > from - 0.3 && b < from), 'who stands still sleeps'); assert.ok(seen.filter(([b]) => b > from + 0.8).every(([, on]) => !on), 'moving is enough'); assert.equal(M.sent.filter((e) => e.q > 0 && e.at > from - 1).length, 0, 'no card was right'); assert.ok(M.sent.some((e) => e.q > 0) && seen.filter(([b, on]) => on && b < from).length > 400, 'hanging arms are right by accident now and then, and nobody wakes up from that');
+  seen.length = 0; match((t) => ({ pose: wave(t), lm: REST }), { until: 80, press: (G, b) => { look(G, b); if (b > 13 && !G.did) { G.did = true; G.press('ArrowUp'); } } }); assert.ok(seen.every(([, on]) => !on), 'and one tap long ago changes nothing about that');
 });
 test('before the first card a robot begins by itself, with your first card at the end, and stops as soon as you do something', () => {
   const asked = (press, bot = true) => { const l = []; match(null, { until: 11, bot, press: (G, b) => { if (!G.inv) { G.inv = true; const f = G.invite; G.invite = function (...a) { const was = this.copy; f.apply(this, a); if (this.copy && this.copy !== was) l.push([Math.round(a[0]), this.copy.m, this.cards[0].m]); }; } press?.(G, b); } }); return l; };

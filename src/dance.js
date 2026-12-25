@@ -4,7 +4,7 @@ import { Ribbon } from './fx.js';
 import { Lane, HUE } from './lane.js';
 import { buzz, isPhone } from './phone.js';
 import { groove, windUp, nod, into } from './groove.js';
-import { Judge, Raise, Solo, Lights, Slips, Doze, Fuse, why } from './judge.js';
+import { Judge, Raise, Solo, Lights, Slips, Doze, Alive, Fuse, why } from './judge.js';
 import { Fall, KINDS } from './falls.js';
 import { Strings, Coil } from './strings.js';
 import { SONGS, sectionAt, END } from '../shared/songs.js';
@@ -42,9 +42,9 @@ export class DanceGame {
     this.pads = [0, 1].map((i) => { const m = new THREE.Mesh(new THREE.CircleGeometry(i ? 0.95 : 1.2, 48).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color(SIDE[i]) } }, vertexShader: 'varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform vec3 c;varying vec2 v;void main(){float r=length(v);gl_FragColor=vec4(r>.92||(r<.74&&r>.68)?vec3(.01,.006,.014):c*(r<.68?.72:1.),1.);}' })); this.g.add(m); return m; }); W.calmStage(0); app.hud.classList.add('dg');
     this.rib = [0, 1].map((i) => [0, 1].map((h) => { const r = new Ribbon(h ? '#fff1d6' : SIDE[i], i ? 0.1 : 0.17); this.g.add(r.mesh); return r; }));
     this.spot = [-1, 1].map((s) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 1.35, 9, 40, 1, true).translate(0, 4.5, 0), new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color('#fff4cf') }, a: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.BackSide, vertexShader: 'varying float h;varying vec3 n,w;void main(){h=position.y/9.;n=normalMatrix*normal;vec4 m=modelViewMatrix*vec4(position,1.);w=normalize(-m.xyz);gl_Position=projectionMatrix*m;}', fragmentShader: 'uniform vec3 c;uniform float a;varying float h;varying vec3 n,w;void main(){if(h>.02+a*.98)discard;gl_FragColor=vec4(c,.3*step(.02,a));}' })); this.g.add(m); return m; });
-    this.score = [0, 0]; this.shown = [0, 0]; this.combo = [0, 0]; this.charge = [0, 0]; this.J = new Judge(this.S.chart, 60 / this.S.bpm); this.raise = new Raise(); this.solo = new Solo(app.seat); this.told = [0, 1].map(() => ({ solo: 0, supers: 0, run: 0 })); this.bodyAt = -9e9; this.sec = ''; this.sendT = 0; this.sent = this.cand = this.rivalMove = 0; this.want = ''; this.upT = 0; this.keyPose = null; this.hist = [];
+    this.score = [0, 0]; this.shown = [0, 0]; this.wrote = [0, 0]; this.combo = [0, 0]; this.charge = [0, 0]; this.J = new Judge(this.S.chart, 60 / this.S.bpm); this.raise = new Raise(); this.solo = new Solo(app.seat); this.told = [0, 1].map(() => ({ solo: 0, supers: 0, run: 0 })); this.bodyAt = -9e9; this.sec = ''; this.sendT = 0; this.sent = this.cand = this.rivalMove = 0; this.want = ''; this.upT = 0; this.keyPose = null; this.hist = [];
     // the party: the light, the falls, falling asleep, what the supers did to whom, and a few poses to write into
-    this.lights = new Lights(); this.fall = [0, 1].map((i) => new Fall(this.av[i], i ? -1 : 1, SIZE[i], W.calm)); this.slips = [0, 1].map(() => new Slips(W.calm ? KINDS.filter((k) => k !== 'spin') : KINDS)); this.doze = new Doze(); this.worn = [{}, {}]; this.av.forEach((a) => { a.wear = {}; }); this.hush = [0, 0]; this.guest = [0, 0]; this.turns = [0, 0, 0, 0]; this.wp = restPose(); this.np = restPose(); this.rp = restPose(); this.names = ['You', RIVALS[rivalOf(rival)]?.name || 'Rival']; this.wordT = [0, 0]; this.wide = [0, 0];
+    this.lights = new Lights(); this.fall = [0, 1].map((i) => new Fall(this.av[i], i ? -1 : 1, SIZE[i], W.calm)); this.slips = [0, 1].map(() => new Slips(W.calm ? KINDS.filter((k) => k !== 'spin') : KINDS)); this.doze = new Doze(); this.life = new Alive(); this.worn = [{}, {}]; this.av.forEach((a) => { a.wear = {}; }); this.hush = [0, 0]; this.guest = [0, 0]; this.turns = [0, 0, 0, 0]; this.wp = restPose(); this.np = restPose(); this.rp = restPose(); this.names = ['You', RIVALS[rivalOf(rival)]?.name || 'Rival']; this.wordT = [0, 0]; this.wide = [0, 0];
     if (link.bot) { this.puppet = new Strings(this.g, KEYS.map((k) => HUE[k])); this.neck = new Coil(this.av[1]); }
     this.hud(); link.send({ t: 'ready' }); this.beat = -99; W.aim([0, 2.4, 9.4], [0, 1.7, 0], 2.2);
     this.onKey = (e) => { if (e.repeat) return; if (KEYS.includes(e.key)) { e.preventDefault(); this.press(e.key); } if (e.key === ' ') { e.preventDefault(); this.superMe(); } }; addEventListener('keydown', this.onKey);
@@ -81,10 +81,10 @@ export class DanceGame {
     if (m.t === 'start') { this.t0 = performance.now() + m.at - this.link.now(); app.audio.play(this.S.id, this.t0); app.closeVersus(this.t0 - performance.now() - (this.show ? 3100 : 2100)); /* an entrance wants to be seen */ this.counts = [3, 2, 1, 0]; this.doze.stir(this.t0 / 1000); this.joke('enter', { hit: this.t0 }); }
     if (m.t === 'pose' && validMove(m.m)) { this.rivalMove = m.m; if (m.m && this.sec === `solo${app.seat}`) this.visit(1); }
     if (m.t !== 'ev') return; const who = m.who === app.seat ? 0 : 1, a = this.av[who]; if (m.score !== undefined) this.score[who] = m.score;
-    if (m.k === 'gag' && m.yes === 'trip') this.idea = this.joke('trip', { hit: this.t0 + this.cards[m.i].b * 60000 / this.S.bpm }) ? m.i + m.n : 0; // a proud one says beforehand which cards an idea of his own will cost him
+    if (m.k === 'gag' && m.yes === 'trip' && this.cards[m.i]) this.idea = this.joke('trip', { hit: this.t0 + this.cards[m.i].b * 60000 / this.S.bpm }) ? m.i + m.n : 0; // a proud one says beforehand which cards an idea of his own will cost him
     if (m.k === 'g') {
       this.told[who].run = Math.max(this.told[who].run, m.combo); if (m.fx && !who) this.loaded = m.fx;
-      this.charge[who] = m.charge; if (!who) { this.pend = Math.max(0, (this.pend || 0) - 1); return; } this.combo[1] = m.combo; this.his = (this.his || 0) + 1; if ((this.doze.on || this.pulling) && this.link.bot) return; this.react(1, m.q); if (m.q) this.tell(1, `+${m.pts}`, 'pts', 800);
+      this.charge[who] = m.charge; if (!who) return; this.combo[1] = m.combo; this.his = (this.his || 0) + 1; if ((this.doze.on || this.pulling) && this.link.bot) return; this.react(1, m.q); if (m.q) this.tell(1, `+${m.pts}`, 'pts', 800);
     }
     if (m.k === 'f') {
       this.told[who].solo += m.pts; if (m.v > 0.45) { for (const h of a.handW) W.burst(h, 0.3 + m.v * 0.5); W.wave(a.root.position.x, 0.6, 2); } if (who ? m.pts > 9 : m.v > 0.12) this.tell(who, `+${m.pts}`, who ? 'pts' : m.v > 0.55 ? 'q3' : m.v > 0.3 ? 'q2' : 'q1', 420); if (!who) { if (m.v > 0.3) app.audio.fx('grade', m.v > 0.55 ? 3 : 2); else if (m.v < 0.12) this.doze.miss(); }
@@ -150,7 +150,7 @@ export class DanceGame {
   hats(on) { if (on === !!this.mixed) return; this.mixed = on; const [a, b] = this.av.map((x) => x.hat), A = a.parent, B = b.parent; A.add(b); B.add(a); this.app.audio.toy('pop!', { vol: 0.6 }); }
   /** Judged here and shown at once; the referee's score follows a moment later. */
   grade({ i, q, late, wound }) {
-    const { app } = this, c = this.cards[i], had = this.combo[0], { combo: n, pts } = worth(q, c.b, had, late), now = performance.now() / 1000; this.combo[0] = n; this.held(); this.coil = null; if (!q) this.doze.miss(); else if (!this.tapping()) this.stir();
+    const { app } = this, c = this.cards[i], had = this.combo[0], { combo: n, pts } = worth(q, c.b, had, late), now = performance.now() / 1000; this.combo[0] = n; this.held(); this.coil = null; if (!q) this.doze.miss(); else if (!this.doze.on && !this.tapping()) this.stir(); /* somebody asleep can be right by accident, and sleeps on */
     this.parade.hit(i, q, n, this.doze.on); this.link.send({ t: 'ev', e: { k: 'g', i, q, ...(late && { l: 1 }) } }); this.react(0, q, (this.cards[i + 1]?.b * 60 || 9e9) / this.S.bpm - this.time()); if (q) app.audio.fx('grade', q); if (wound) this.av[0].hop(this.W.calm ? 1.2 : 2.9);
     if (q) this.tell(0, late ? `Phew! +${pts}` : n > 9 ? `+${pts}` : `${['', 'Nice!', 'Great!', 'Perfect!'][q]} +${pts}`, `q${q}`); if (app.tracker.see !== 'body' && !this.doze.on) buzz(q ? (q === 3 ? 25 : 10) : 30); if (q === 3 && n < 10 && Math.random() < 0.5) app.audio.say('perfect');
     if (n && n !== had && n > 9 && n % 5 === 0) this.streak(n, now); if (i === this.cards.length - 1) this.lights.party(now, 99, true); // the last card: from here on it is all party
@@ -175,7 +175,7 @@ export class DanceGame {
   }
   /** One pull at one cord, and it does what that cord does. */
   pull(n) {
-    const P = this.pulling, { app, W } = this, a = this.av[1], now = performance.now(); if (P.blown) return this.free(KEYS[n]); P.n++; P.m = FREE[n][1 + (this.turns[n]++ % 4)]; P.at = now; this.puppet.pull(n); this.link.send({ t: 'ev', e: { k: 'pull', m: n } }); app.audio.toy('note', { semi: FREE[n][0] - 12 }); app.audio.toy('plip', { semi: FREE[n][0] + 12, vol: 0.4 }); buzz(8); a.hop(W.calm ? 0.8 : 1.7); W.wave(a.root.position.x, a.root.position.z, 0); a.setFace(P.fuse.heat(now / 1000) > 0.6 ? 'wow' : 'happy', 0.9);
+    const P = this.pulling, { app, W } = this, a = this.av[1], now = performance.now(); if (P.blown) { this.free(KEYS[n]); this.copy = null; return; } P.n++; P.m = FREE[n][1 + (this.turns[n]++ % 4)]; P.at = now; this.puppet.pull(n); this.link.send({ t: 'ev', e: { k: 'pull', m: n } }); app.audio.toy('note', { semi: FREE[n][0] - 12 }); app.audio.toy('plip', { semi: FREE[n][0] + 12, vol: 0.4 }); buzz(8); a.hop(W.calm ? 0.8 : 1.7); W.wave(a.root.position.x, a.root.position.z, 0); a.setFace(P.fuse.heat(now / 1000) > 0.6 ? 'wow' : 'happy', 0.9);
     if (P.fuse.pull(now / 1000)) this.blow(now);
   }
   /** One pull too many: the head jumps off on its spring, the body dances on for a beat and sits down. That was its solo. */
@@ -219,7 +219,7 @@ export class DanceGame {
     this.av.forEach((a, i) => { const [x, z] = this.at(i), [X, Z] = this.at(1 - i), v = now < this.guest[i] ? 1 : 0, g = (this.came ||= [0, 0]); g[i] += (v - g[i]) * Math.min(1, dt * 12); const k = g[i], pz = this.fall[i].pz * (i ? 1 : -1); a.root.position.set(x + (X - x) * k * 0.62, 0, z + (Z - z) * k * 0.7 + pz); this.spot[i].position.set(x, 0, z); this.pads[i].position.set(x, 0.02, z); });
     const sec = beat < 0 ? 'intro' : sectionAt(beat); if (sec !== this.sec) this.section(sec); const theirs = `solo${1 - app.seat}`; if (this.link.bot && !this.over) this.strings(sec === theirs && beat < PULL && !this.doze.on);
     const p = this.pose(dance, dt), T = app.tracker, body = T.see === 'body', arm = T.see === 'arm' && !this.tapping(); if (body !== this.body) { this.body = body; document.body.classList.toggle('cammode', body); app.hud.classList.toggle('body', body); this.parade.layout(); }
-    if (this.t0 && !this.over) { if ((body && this.av[0].energy > 0.34 && !this.keyPose) || (arm && Math.max(...T.act) > 0.6)) this.stir(); this.sleepy(secs); } // a body that moves is awake
+    if (this.t0 && !this.over) { if (this.life.see(secs, body && T.ok && T.pose) || (arm && Math.max(...T.act) > 0.6)) this.stir(); this.sleepy(secs); } // a body that moves is awake
     // ---- judge ---- Everything counts at once: a tap or key (in press), your whole body, or whatever one free arm manages.
     const tap = this.tapping(), how = tap ? '' : body ? 'body' : arm ? 'arm' : ''; if (T.lm) this.bodyAt = now;
     if (this.t0 && !this.over) { const g = this.J.see({ t, how, tap, ok: T.ok, pose: T.pose, fore: T.fore, pic: T.t, bare: !T.lm, arm: (m) => T.arm(m) }); if (g) { if (g.q && (how === 'arm' || g.wound)) this.strike(this.S.chart[g.i][1], 1.1); this.grade(g); } }
@@ -250,8 +250,8 @@ export class DanceGame {
   /** Both numbers, and the one thing that shows who is ahead: the bar. For the last sixteen beats a cloth hangs over all three. */
   scores(beat, dt) {
     const hide = beat >= COVER && !this.open; if (hide !== !!this.hidden) { this.hidden = hide; this.app.hud.classList.toggle('cloth', hide); if (hide) this.app.audio.toy('flap'); }
-    for (const i of [0, 1]) { this.shown[i] += (this.score[i] - this.shown[i]) * Math.min(1, dt * 9); const v = hide ? '???' : Math.round(this.shown[i]).toLocaleString(); if (this.sc[i].textContent !== v) this.sc[i].textContent = v; }
-    const sum = this.shown[0] + this.shown[1]; this.$.tug.style.width = `${sum < 1 || hide ? 50 : 50 + Math.max(-38, Math.min(38, (this.shown[0] - this.shown[1]) / (sum * 0.5 + 900) * 60))}%`; const d = this.score[0] - this.score[1], up = Math.abs(d) < 250 ? 0 : Math.sign(d); if (up && up !== this.led) { if (up > 0 && this.led && !hide && beat < COVER) this.app.audio.fx('lead'); this.led = up; }
+    for (const i of [0, 1]) { this.shown[i] += (this.score[i] - this.shown[i]) * Math.min(1, dt * 9); const v = hide ? -1 : Math.round(this.shown[i]); if (v !== this.wrote[i]) { this.wrote[i] = v; this.sc[i].textContent = hide ? '???' : v.toLocaleString(); } }
+    const sum = this.shown[0] + this.shown[1]; const bar = (sum < 1 || hide ? 50 : 50 + Math.max(-38, Math.min(38, (this.shown[0] - this.shown[1]) / (sum * 0.5 + 900) * 60))).toFixed(1); if (bar !== this.barWas) this.$.tug.style.width = `${this.barWas = bar}%`; const d = this.score[0] - this.score[1], up = Math.abs(d) < 250 ? 0 : Math.sign(d); if (up && up !== this.led) { if (up > 0 && this.led && !hide && beat < COVER) this.app.audio.fx('lead'); this.led = up; }
   }
   /** What is coming is said four beats before it comes, while there is still time to lift your hands. */
   soon(beat) {
@@ -284,5 +284,5 @@ export class DanceGame {
   flop(i, kind = this.W.calm ? 'plank' : ['plank', 'squash', 'split'][Math.floor(Math.random() * 3)]) { if (this.gone) return; this.av[i].setFace('oops', 99); this.fall[i].start(kind, 99); }
   /** Dancing on after it is decided: whoever won dances, whoever lost lies there. */
   ending(dance, now) { const u = (now - this.endAt) / 1000, k = MOVE_KEYS[(Math.floor(dance) * 7) % MOVE_KEYS.length]; this.av.forEach((a, i) => { if (u < SHOWN) { nod(0, this.rp); this.rp[29] = 0.2; this.rp[31] = -0.3; this.rp[28] = i ? -0.5 : 0.5; setArm(this.rp, 0, 30, 150); setArm(this.rp, 6, 30, 150); a.setPose(this.rp); } else if (this.champ < 0 || i === this.champ) a.setPose(into(this.rp, k)); }); }
-  dispose() { this.gone = true; removeEventListener('keydown', this.onKey); this.parade.dispose(); this.puppet?.dispose(); this.neck?.dispose(); this.W.scene.remove(this.g); this.av.forEach((a) => a.dispose()); this.W.calmStage(false); this.W.doze(false); this.app.hud.classList.remove('dg', 'cloth'); this.rib.flat().forEach((r) => r.g.dispose()); for (const m of [...this.pads, ...this.spot]) { m.geometry.dispose(); m.material.dispose(); } this.app.audio.hush(false); this.app.audio.stop(); this.app.hud.innerHTML = ''; this.W.lines = 0; for (const x of [this.sayT, this.noteT, ...this.wordT]) clearTimeout(x); }
+  dispose() { this.gone = true; removeEventListener('keydown', this.onKey); this.parade.dispose(); this.puppet?.dispose(); this.neck?.dispose(); this.W.scene.remove(this.g); this.av.forEach((a) => a.dispose()); this.show?.dispose?.(); this.W.calmStage(false); this.W.doze(false); this.app.hud.classList.remove('dg', 'cloth'); this.rib.flat().forEach((r) => r.g.dispose()); for (const m of [...this.pads, ...this.spot]) { m.geometry.dispose(); m.material.dispose(); } this.app.audio.hush(false); this.app.audio.stop(); this.app.hud.innerHTML = ''; this.W.lines = 0; for (const x of [this.sayT, this.noteT, ...this.wordT]) clearTimeout(x); }
 }

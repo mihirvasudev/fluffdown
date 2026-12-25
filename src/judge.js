@@ -115,6 +115,12 @@ export class Doze {
   miss() { this.by++; }
   see(t) { if (!this.on && this.by > 1 && t - this.last > NAP) return (this.on = true); return false; }
 }
+/** Does somebody in front of the camera move? This asks the body and not its figure, because the figure may be asleep. */
+export class Alive {
+  constructor() { this.p = null; this.at = 0; }
+  /** pose: what the camera sees, or nothing. True if the arms have turned by 14 degrees on average, or the whole body went somewhere, within a third of a second. */
+  see(t, pose) { if (!pose) { this.p = null; return false; } const q = this.p, yes = !!q && (apart(pose, q) > 14 || Math.abs(pose[30] - q[30]) + Math.abs(pose[31] - q[31]) > 0.5); if (!q || yes || t - this.at > 0.33) { (this.p ||= new Float32Array(pose.length)).set(pose); this.at = t; } return yes; }
+}
 /** The strings of a robot. Every pull is a move of its; more than about six in a second, and it comes apart. Never before it has danced a little. */
 export class Fuse {
   constructor(rnd = Math.random) { this.most = 6 + Math.floor(rnd() * 3); this.l = []; this.n = 0; this.blown = false; }
