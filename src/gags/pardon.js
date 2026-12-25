@@ -50,7 +50,7 @@ const please = {
   },
 };
 /** Two in a narrow corridor: he makes way to one side, to the other, back again, and your ball wants to go exactly there, too. */
-const after = {
+const corridor = {
   id: 'corridor', hit: 0.95, len: 3, play(s, u) {
     const nose = s.on('head', 0, -0.1, 0.66);
     if (u < 0.95) { // sign: three long steps, and every time an arm that says "after you"
@@ -94,11 +94,11 @@ const ghost = {
     if (u > 0.46 && u < 0.86) s.freeze(); else if (u > 0.86 && u < 1.34) { s.look('wow', 1.5); s.put(s.thing('holes', holes), s.on('head', 0, 0.09, 0.47), s.big); if (s.once('look')) s.toy('boo'); }
   },
 };
-const frame = () => lump([[box(0.16, 2.6, 0.24, 0.03), PAPER, -0.76, 1.3], [box(0.16, 2.6, 0.24, 0.03), PAPER, 0.76, 1.3], [box(1.86, 0.2, 0.28, 0.04), PAPER, 0, 2.62]]);
+const doorway = () => lump([[box(0.16, 2.6, 0.24, 0.03), PAPER, -0.76, 1.3], [box(0.16, 2.6, 0.24, 0.03), PAPER, 0.76, 1.3], [box(1.86, 0.2, 0.28, 0.04), PAPER, 0, 2.62]]);
 /** The leaf of the door hangs on its left side: that is its zero. */
 const leaf = () => lump([[box(1.34, 2.5, 0.09, 0.03), '#f4402c', 0.67, 1.26], [box(0.9, 0.86, 0.13, 0.03), '#c22a1c', 0.67, 1.86], [box(0.9, 0.98, 0.13, 0.03), '#c22a1c', 0.67, 0.7], [ball(0.085, 14, 10), '#ffc91f', 1.18, 1.22, 0.1], [ball(0.085, 14, 10), '#ffc91f', 1.18, 1.22, -0.1]]);
 /** The door: where it is, how far it tips, how far it is open, how big. It is never seen as in a mirror. */
-const door = (s, x, y, z, roll, open, size = 1) => { const d = s.side; s.put(s.thing('frame', frame), s.at(x, y, z), size, roll * d); s.put(s.thing('leaf', leaf), s.at(x - 0.67 * Math.cos(roll) * d * size, y + 0.67 * Math.sin(roll) * size, z + 0.05), size, roll * d, -2 * open * d); };
+const door = (s, x, y, z, roll, open, size = 1) => { const d = s.side; s.put(s.thing('doorway', doorway), s.at(x, y, z), size, roll * d); s.put(s.thing('leaf', leaf), s.at(x - 0.67 * Math.cos(roll) * d * size, y + 0.67 * Math.sin(roll) * size, z + 0.05), size, roll * d, -2 * open * d); };
 /** Nobody can shake hands with a racket in it: as long as the door is there, they are away. */
 const away = (s) => { s.put(s.racket(0), s.at(0, -9)); s.put(s.racket(1), s.at(0, -9)); };
 /** He brings his own door along, so that he can knock. And then he bows in the doorway, with those antlers. */
@@ -164,4 +164,4 @@ const eggcup = {
     if (u > 2.36 && s.once('out')) s.toy('pop!'); if (u > 2.5 && u < 3.05) { s.look('wow', 1.75); if (s.once('look')) s.toy('boop'); } else s.face(u < 2.5 ? 'wow' : 'happy');
   },
 };
-export default { trip: [flip, please, after], save: [antlers], cheer: [bravo, ghost], enter: [knock], again: [again], wait: [tea], lose: [faint], win: [eggcup] };
+export default { trip: [flip, please, corridor], save: [antlers], cheer: [bravo, ghost], enter: [knock], again: [again], wait: [tea], lose: [faint], win: [eggcup] };
