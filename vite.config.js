@@ -4,6 +4,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { promisify } from 'node:util';
+import { lineNames } from './server/files.js';
 const hash = (b) => createHash('sha256').update(b).digest('base64url').replace(/[-_]/g, 'x').slice(0, 10), read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } };
 // Serve MediaPipe's wasm ourselves so tracking code never comes from a third party. Its address carries the version, so browsers and CDNs may keep it for good.
 const pkg = path.resolve('node_modules/@mediapipe/tasks-vision'), src = path.join(pkg, 'wasm'), MP = `/mp/${JSON.parse(read(path.join(pkg, 'package.json'))).version}`;
@@ -46,6 +47,14 @@ const early = { name: 'early', apply: 'build', transformIndexHtml: { order: 'pos
   return html.replace(/<link rel="(?:modulepreload|stylesheet)"[^>]*>\s*/g, '').replace('</head>', `${head}\n</head>`).replace('</body>', `${css.map((f) => `<link rel="stylesheet" crossorigin href="/${f}">`).join('')}\n</body>`);
 } } };
 
+/** LINE_HOST="live.example.com example.azurewebsites.net": the page comes from a machine near the visitor, and the game's line goes straight to home under these names (src/line.js: who goes there, and what the second name is for). They are written into every page, before public/line.js, which knocks at once. Without LINE_HOST nothing is written, and everything stays at one address. */
+export function lineMeta(html, text) {
+  if (!text?.trim()) return html; const l = lineNames(text), given = new Set(text.toLowerCase().trim().split(/[\s,]+/)); // a typing mistake here would leave everybody without a line, so it stops the build
+  if (l.length !== given.size || !/^[^.]+\.[^.]+\./.test(l[0]) || !html.includes('<meta charset="utf-8" />')) throw new Error(`LINE_HOST="${text}" cannot be used. It takes names with spaces between them, and the first one has to lie below the address of the page: live.example.com for a page at example.com`);
+  return html.replace('<meta charset="utf-8" />', (m) => `${m}\n<meta name="line" content="${l.join(' ')}">`);
+}
+const line = { name: 'line', apply: 'build', transformIndexHtml: (html) => lineMeta(html, process.env.LINE_HOST) };
+
 // ---------- squeezing ----------
 /** The big files are squeezed once here, so phones download about a quarter of the size. Results are kept next to node_modules: a file that has not changed is not squeezed again. */
 let out = 'dist'; const br = promisify(zlib.brotliCompress), KEEP = path.resolve(process.env.SQUEEZE_DIR || 'node_modules/.cache/squeeze');
@@ -62,7 +71,7 @@ export default defineConfig({
   worker: { format: 'es' }, define: { __MP__: JSON.stringify(MP) },
   build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 1500, modulePreload: { polyfill: false }, rolldownOptions: { input: { index: path.resolve('index.html'), turn: path.resolve('your-turn.html') }, output: { codeSplitting: { groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]/, priority: 9 }] } } } }, // three.js hardly ever changes, so it keeps its own long-lived file
   optimizeDeps: { include: ['@mediapipe/tasks-vision', 'three'] },
-  plugins: [sound, early, squeeze, {
+  plugins: [sound, early, line, squeeze, {
     name: 'mediapipe-wasm',
     configureServer(s) {
       s.middlewares.use(MP, (req, res, next) => {

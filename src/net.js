@@ -1,6 +1,7 @@
 import { referee } from '../shared/games.js';
 import { Robot } from '../shared/robot.js';
 import { about } from './stats.js';
+import { lines } from './line.js';
 const perf = () => performance.now(), nap = (ms) => new Promise((r) => setTimeout(r, ms));
 /**
  * The shared clock. Every ping gives one guess of the difference between the server's clock and ours, wrong by at most half its round trip.
@@ -21,12 +22,13 @@ export class Clock {
   /** At most 15 thousandths faster or slower than real time (more if it is far out), and always forwards. */
   now(t = this.perf()) { const d = Math.max(0, t - this.at), e = this.goal - this.off, s = d * (Math.abs(e) > 120 ? 0.2 : 0.015); this.at = Math.max(this.at, t); this.off += Math.max(-s, Math.min(s, e)); return t + this.off; }
 }
-/** Open a line. On a bad network the very first knock can get lost, and the browser waits seconds before it knocks again: so knock twice and take whichever opens first. */
-export function dial(url, { ms = 8000, first = null, again = 2200 } = {}) {
+/** Open a line. On a bad network the very first knock can get lost, and the browser waits seconds before it knocks again: so knock twice and take whichever opens first.
+    other: another name of the same server, for the second knock. If the first name leads nowhere at all, that comes at once. */
+export function dial(url, { ms = 8000, first = null, again = 2200, other = url } = {}) {
   return new Promise((ok, no) => {
-    const all = []; let done = false, left = 0; const end = (ws) => { if (done) return; done = true; clearTimeout(a); clearTimeout(b); for (const x of all) if (x !== ws) { x.onopen = x.onclose = x.onerror = null; try { x.close(); } catch {} } if (ws) { ws.onopen = ws.onclose = ws.onerror = null; ok(ws); } else no(new Error('offline')); };
-    const knock = (ws) => { try { ws ||= new WebSocket(url); } catch { return end(); } all.push(ws); left++; if (ws.readyState === 1) return end(ws); ws.onopen = () => end(ws); ws.onerror = () => {}; ws.onclose = () => { if (--left <= 0) end(); }; };
-    const a = setTimeout(() => knock(), again), b = setTimeout(() => end(), ms); knock(first);
+    const all = []; let done = false, left = 0, more = other !== url; const end = (ws) => { if (done) return; done = true; clearTimeout(a); clearTimeout(b); for (const x of all) if (x !== ws) { x.onopen = x.onclose = x.onerror = null; try { x.close(); } catch {} } if (ws) { ws.onopen = ws.onclose = ws.onerror = null; ok(ws); } else no(new Error('offline')); };
+    const knock = (to, ws) => { try { ws ||= new WebSocket(to); } catch { return end(); } all.push(ws); left++; if (ws.readyState === 1) return end(ws); ws.onopen = () => end(ws); ws.onerror = () => {}; ws.onclose = () => { if (--left > 0) return; if (more) second(); else end(); }; }, second = () => { clearTimeout(a); more = false; knock(other); };
+    const a = setTimeout(second, again), b = setTimeout(() => end(), ms); knock(url, first);
   });
 }
 const CALM = 4000, BRISK = 1500, KEEP = 10000, AWAY = 4010; // how often we ask whether the line is alive, normally and in a match; how long a server keeps our seat; and what we say when we drop a dead line but are coming back
@@ -67,7 +69,7 @@ export class Net {
     return (this.p = (async () => {
       const early = globalThis.__early; globalThis.__early = null; // the page opened a line before this code had even arrived
       try {
-        const ws = await dial(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/play`, { first: early && early.readyState < 2 ? early : null, ...(this.seat ? { ms: 3000, again: 900 } : {}) });
+        const [url, other] = lines(), ws = await dial(url, { other, first: early && early.readyState < 2 ? early : null, ...(this.seat ? { ms: 3000, again: 900 } : {}) });
         await new Promise((ok, no) => {
           const to = setTimeout(() => L.end(), 7000); let known = false;
           const L = this.line = new Line(ws, { clock: this.clock, hear: (m) => { if (m.t === 'hello') { clearTimeout(to); known = true; if (m.relays) this.relays = m.relays; ok(); } if (m.t === 'home') { this.far?.back(); return; } if (m.t === 'still') { this.missed = false; this.seated(true); return; } if (m.t === 'lost') { if (this.seat) this.offline(); return; } this.count(m); if (m.t === 'left') this.far?.stop(); if (m.t === 'room') this.room = true; if (m.t === 'room' || m.t === 'match') this.missed = false; if (m.t === 'key') { this.keep(); return; } if (m.t === 'nohome') { this.bye = !!m.later; if (m.ok) try { localStorage.removeItem(HOMEKEY); } catch {} } if (m.t === 'hello' && this.bye) this.send({ t: 'nohome', sure: true }); /* the server was started again before it had deleted our home: ask once more */ this.onMsg(m); if (m.t === 'hello' && m.relays) this.scout(); }, lost: () => { clearTimeout(to); this.up = false; this.p = null; this.line = null; no(new Error('offline')); if (!known) return; if (this.far?.in) { this.missed = true; this.rejoin(); } else if (this.playing?.on) this.hold(); else this.offline(); } });

@@ -1,8 +1,8 @@
 // Starts the game. (The line to the server has been opened before that, by public/line.js.)
 const store = (k, v) => { try { if (v === undefined) return sessionStorage[k]; sessionStorage[k] = v; } catch {} };
 const playing = () => { const a = globalThis.__app; return !!a?.game && !a.game.over; };
-/** A new version went live and the old pieces are gone: fetch the new page, once a minute at most. Never in the middle of a match, and only once the server answers: while it restarts, a reload would end on an error page that nobody comes back from. */
-addEventListener('vite:preloadError', () => { if (playing() || Date.now() - (+store('fd_new') || 0) < 60000) return; fetch('/healthz', { cache: 'no-store' }).then((r) => { if (!r.ok || playing()) return; store('fd_new', Date.now()); location.reload(); }).catch(() => {}); });
+/** A new version went live and the old pieces are gone: fetch the new page, once a minute at most. Never in the middle of a match, and only once the server answers: while it restarts, a reload would end on an error page that nobody comes back from. If the page does not come from home (src/line.js), it is the page itself that has to answer. */
+addEventListener('vite:preloadError', () => { if (playing() || Date.now() - (+store('fd_new') || 0) < 60000) return; fetch(document.querySelector('meta[name=line]') ? '/' : '/healthz', { cache: 'no-store' }).then((r) => { if (!r.ok || playing()) return; store('fd_new', Date.now()); location.reload(); }).catch(() => {}); });
 const sheet = () => new Promise((ok) => { const l = document.querySelector('body link[rel=stylesheet]'); if (!l || l.sheet) return ok(); l.onload = l.onerror = ok; setTimeout(ok, 6000); });
 const page = document.readyState === 'loading' ? new Promise((ok) => document.addEventListener('readystatechange', ok, { once: true })) : null;
 const cover = () => document.querySelector('#boot');

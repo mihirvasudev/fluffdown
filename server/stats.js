@@ -7,7 +7,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import { GAMES } from '../shared/games.js';
 import { SONGS } from '../shared/songs.js';
 import { COUNTRIES, cleanCountry } from '../shared/catalog.js';
-import { netKey } from './wire.js';
+import { below, netKey, ours } from './wire.js';
 import { alone, unread } from './store.js';
 const DAY = 864e5, dayOf = (t) => new Date(t).toISOString().slice(0, 10), G = Object.keys(GAMES), five = [0, 1, 2, 3, 4], each = (a, l) => l.map((x) => `${a}:${x}`), pairs = (a, l) => G.flatMap((g) => each(`${a}:${g}`, l));
 export const FEW = 5, KEEP = 400, MAX_BYTES = 5e6, MAX_LANDS = 30, MAX_ERRORS = 40, MIN_KEY = 24, MAX_SEEN = 200000, MAX_NETS = 20000;
@@ -48,8 +48,8 @@ export function fold(day) {
 
 export class Stats {
   /** file: where to keep it (null: nowhere). dist: the built game, to know which files are ours. clients(): everybody who is connected; only the ones who may be counted are looked at. */
-  constructor({ file = null, dist = null, key = '', proxy = false, clients = () => [], now = Date.now, own = null, wait = 60000 } = {}) {
-    Object.assign(this, { file, proxy, clients, now, own, days: {}, pend: {}, text: {}, nets: new Map(), bad: new Map(), stamp: '', id: randomBytes(4).readUInt32LE() }); this.key = typeof key === 'string' && key.length >= MIN_KEY ? key : ''; if (key && !this.key) console.error(`STATS_KEY needs at least ${MIN_KEY} characters: the numbers page stays closed`);
+  constructor({ file = null, dist = null, key = '', proxy = false, host = '', clients = () => [], now = Date.now, own = null, wait = 60000 } = {}) {
+    Object.assign(this, { file, proxy, host, clients, now, own, days: {}, pend: {}, text: {}, nets: new Map(), bad: new Map(), stamp: '', id: randomBytes(4).readUInt32LE() }); this.key = typeof key === 'string' && key.length >= MIN_KEY ? key : ''; if (key && !this.key) console.error(`STATS_KEY needs at least ${MIN_KEY} characters: the numbers page stays closed`);
     // Counting must never hurt the game: whatever goes wrong in here stays in here.
     for (const k of ['hello', 'start', 'end', 'quit', 'add']) { const f = this[k].bind(this); this[k] = (...a) => { try { return f(...a); } catch (e) { this.moan(e); } }; }
     try { const a = path.join(dist || '', 'assets'), l = dist && fs.existsSync(a) ? fs.readdirSync(a) : []; this.own ||= new Set(l.filter((f) => f.endsWith('.js')).flatMap((f) => [f, f.replace(/-[\w-]{8}\.js$/, '.js')])); const f = (n) => { const x = l.find((y) => y.startsWith(n) && y.endsWith('.woff2')); return x && `/assets/${x}`; }; this.html = page({ title: f('shrikhand-latin-400'), body: f('familjen-grotesk-latin-wght') }); } catch (e) { this.own ||= new Set(); this.moan(e); }
@@ -181,7 +181,8 @@ export class Stats {
     if (p !== '/tally' && p !== '/stats') return false; const end = (code, h = {}, b) => { res.writeHead(code, { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...h }).end(b); }, ip = () => netKey(req, this.proxy, this.salt);
     try {
       this.roll(); const o = req.headers.origin, site = req.headers['sec-fetch-site']; let same = !!o || site === 'same-origin'; if (o) try { same = new URL(o).host === req.headers.host; } catch { same = false; }
-      if (p === '/tally') { if (req.method !== 'POST') { end(405, { allow: 'POST' }); return true; } if (!same || hush(req)) { req.resume(); end(204); return true; } this.read(req, (text) => { this.tally(text, ip()); end(204); }, () => end(413, { connection: 'close' })); return true; } // always the same answer, counted or not
+      if (p === '/tally') { if (req.method !== 'POST') { end(405, { allow: 'POST' }); return true; } // the page itself may come from another address (src/line.js). Our policy asks browsers not to say where somebody comes from, and some take that so seriously that a beacon has the origin "null": then sec-fetch-site knows, which no page can write itself
+        same ||= ours(o, this.host) || (o === 'null' && (site === 'same-origin' || (site === 'same-site' && below(req.headers.host, this.host)))); if (!same || hush(req)) { req.resume(); end(204); return true; } this.read(req, (text) => { this.tally(text, ip()); end(204); }, () => end(413, { connection: 'close' })); return true; } // always the same answer, counted or not
       if (!this.key || !this.html) { req.resume(); end(404, { 'content-type': 'text/plain' }, 'Not found'); return true; }
       if (req.method === 'GET' || req.method === 'HEAD') { end(200, this.html.head, req.method === 'GET' ? this.html.body : undefined); return true; }
       if (req.method !== 'POST') { end(405, { allow: 'GET, POST' }); return true; } const json = (code, x) => end(code, { 'content-type': 'application/json' }, JSON.stringify(x)); if (!same && (o || site)) { req.resume(); json(403, { no: 'site' }); return true; } // other websites may not even try; a program such as tools/stats.mjs sends neither header
