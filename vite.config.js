@@ -11,7 +11,7 @@ const files = fs.readdirSync(src).filter((f) => f.startsWith('vision_wasm_module
 
 // ---------- sound ----------
 // public/audio stays the source: one mp3 per sound. The page gets them as a few packs, one per game or group of games that share them, each under a name that changes only when its content does.
-const USES = { menu: ['main', 'town', 'room', 'friends'], dance: ['dance', 'lane', 'guide'], tennis: ['tennis', 'tennisfx', '../shared/tennis', 'guide'], arena: ['arena', 'arenafx', 'arenafolk', 'fair', '../shared/arena', '../shared/fair'], fight: ['fight', 'fightfx', 'fightgags', '../shared/bout', '../shared/body'] };
+const USES = { menu: ['main', 'town', 'room', 'friends'], dance: ['dance', 'lane', 'guide', 'gags', 'gags/dance'], tennis: ['tennis', 'tennisfx', '../shared/tennis', 'guide', 'gags', ...['flump', 'dozy', 'pardon', 'clonk', 'blip', 'copycat'].map((k) => `gags/${k}`)], arena: ['arena', 'arenafx', 'arenafolk', 'fair', '../shared/arena', '../shared/fair', 'gags', 'gags/fair'], fight: ['fight', 'fightfx', 'fightgags', '../shared/bout', '../shared/body'] };
 const ENDING = /^(v_)?(win|lose|tie|who|cheer|roll)[abc]?$/; // every game ends with these, and nothing before a game needs them
 const ALIAS = { pop: 'tap', back: 'shut', emote: 'chat', hit: 'smash', count: 'go' };
 /** Which sounds each game asks for, read from its own source: every quoted word that is the name of a sound, and names built like `round${n}`. */
