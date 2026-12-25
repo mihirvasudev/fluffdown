@@ -4,6 +4,8 @@ import { seg, ease, mix, hump, fall, spring, lump, ball, box, tor, PAPER, INK, L
 import { cup, bubble as glass } from '../rivals.js';
 
 const PINK = '#ff4f9a', GOLD = '#ffc91f', COURT = '#2466c9', HALF = Math.PI / 2;
+/** A box with sharp corners, for what is thin or small: a round one has a thousand triangles. */
+const flat = (x, y, z) => new THREE.BoxGeometry(x, y, z);
 
 /** Everything on him sinks. k: how fast asleep. */
 const nod = (s, u, k) => { s.arms(mix(40, 18, k), mix(100, 72, k), mix(40, 18, k), mix(100, 66, k)); s.p[5] = s.p[11] = 0.8; s.p[LEAN] = 0.16 * k; s.p[TILT] = 0.5 * k; s.p[NOD] = 0.3 * k; s.p[HIGH] = -0.16 - 0.18 * k; s.groove = 0.25 * (1 - k); };
@@ -77,15 +79,15 @@ const hover = {
   },
 };
 
-const cushion = () => lump([[box(1, 0.72, 0.3, 0.14), PAPER], ...[-0.24, 0, 0.24].map((x) => [box(0.1, 0.66, 0.31, 0.05), PINK, x])], 0.035);
+const cushion = () => lump([[box(1, 0.72, 0.3, 0.14), PAPER], ...[-0.24, 0, 0.24].map((x) => [flat(0.07, 0.6, 0.312), PINK, x])], 0.035);
 /** The people throw him something. It is the best thing they could have thrown. */
 const pillow = {
   id: 'pillow', hit: 0.46, len: 1.8, play(s, u) {
     const k = ease(seg(u, 0, 0.14)), d = ease(seg(u, 0.8, 0.94)), h = ease(seg(u, 1.2, 1.3)), z = ease(seg(u, 1.56, 1.74)), off = seg(u, 1.56, 1.76), w = 12 * Math.sin(u * 24) * (1 - seg(u, 0.4, 0.46)); if (u < 1.76) away(s); s.groove = 0;
     s.arms(mix(mix(mix(40, 142, k) + w, 34, d), 40, z), mix(mix(mix(100, 166, k) + w, -70, d), 100, z), mix(mix(mix(40, 142, k) - w, 34, d), 40, z), mix(mix(mix(100, 166, k) - w, -70, d), 100, z)); s.p[5] = s.p[11] = mix(mix(0, 1.1, d), 0.8, z); s.p[2] = s.p[8] = 1.1 * d * (1 - z); s.p[HAND] = s.p[FAR] = 2; s.face('happy');
-    if (u < 0.46) { if (s.once('yes')) s.toy('ooh', { semi: 5 }); if (u > 0.24) s.put(s.thing('pillow', cushion), s.fly(s.at(2.6, 3.4, 2.4), s.on('head', 0, 0, 0.55), seg(u, 0.24, 0.46), 0.1), 1.1, 5 * (1 - seg(u, 0.24, 0.46))); return; }
-    if (s.once('flop')) { s.toy('puff'); s.snd('bonk', 0.25); s.shake(0.4); s.W.sparks.emit({ at: s.pos(s.on('head', 0, 0.1, 0.6)), n: 14, colors: ['#fff'], size: 0.45, speed: 3.4, up: 2, life: 1, gravity: 2 }); }
-    s.p[PITCH] = -0.22 * (1 - d); s.p[NOD] = 0.5 * (1 - d) - 0.5 * h * (1 - z); const low = s.on('body', 0, 0.02 + 0.08 * h, 0.34); if (off < 1) s.put(s.thing('pillow', cushion), off > 0 ? s.fly(low, s.at(-3.4, 2, -1), off, 0.4) : s.fly(s.on('head', 0, 0, 0.55), low, d), 1.05, 5 * off);
+    if (u < 0.46) { if (s.once('yes')) s.toy('ooh', { semi: 5 }); if (u > 0.24) s.put(s.thing('pillow', cushion), s.fly(s.at(3, 5, 2.4), s.on('head', 0, 0, 0.55), seg(u, 0.24, 0.46), 0.1), 1.1, 5 * (1 - seg(u, 0.24, 0.46))); return; }
+    if (s.once('flop')) { s.toy('puff'); s.snd('bonk', 0.25); s.shake(0.4); for (let i = -1; i < 2; i += 2) s.W.sparks.emit({ at: s.pos(s.on('head', 0.62 * i, 0.1, 0.5)), n: 7, colors: ['#fff'], size: 0.45, speed: 3, up: 2, life: 0.9, gravity: 2 }); }
+    s.p[PITCH] = -0.22 * (1 - d); s.p[NOD] = 0.5 * (1 - d) - 0.5 * h * (1 - z); const low = s.on('body', 0, 0.02 + 0.08 * h, 0.34); if (off < 1) s.put(s.thing('pillow', cushion), off > 0 ? s.fly(low, s.at(s.edge(-1, 1.6), 2, -1), off, 0.4) : s.fly(s.on('head', 0, 0, 0.55), low, d), 1.05, 5 * off);
     if (u > 0.56 && u < 0.8) return s.freeze(); if (u > 0.94 && u < 1.22) { s.look(u < 1.07 ? 'wow' : 'happy', 1.7); if (s.once('look')) s.toy('ooh'); } else if (u >= 1.22 && z < 0.4) { s.doze(1); s.p[TILT] = 0.42 * h; if (s.once('zzz')) s.toy('snore', { vol: 0.6 }); } else if (z >= 0.4) s.face('smile');
   },
 };
@@ -99,35 +101,35 @@ const abed = (s, x) => { s.board(1.5, 1.57); s.turn(-0.75); s.go(x - 0.98, 0, 0.
 /** His bed comes to work with him. */
 const bed = {
   id: 'bed', len: 3.4, cut: true, play(s, u) {
-    const x = u < 1.8 ? mix(-4.4, 0, 1 - (1 - seg(u, 0, 1.35)) ** 2) : 0, kick = seg(u, 2.5, 2.86) ** 1.5, b = kick < 1 && s.thing('cot', cot), q = kick < 1 && s.thing('quilt', quilt);
+    const far = s.edge(-1, 2.2), x = u < 1.8 ? far * (1 - seg(u, 0, 1.35)) ** 2 : 0, kick = seg(u, 2.5, 2.86) ** 1.5, out = far * kick, b = kick < 1 && s.thing('cot', cot), q = kick < 1 && s.thing('quilt', quilt);
     if (u < 2.28) {
       const br = u < 1.8 ? 0.04 * Math.sin(u * 3.4) : 0; abed(s, x); s.put(b, s.at(x, 0, 0), 1, 0, HALF); s.put(q, s.at(x - 0.36, 0.97 + br, 0), 1, 0, HALF); if (u < 1.62) { s.doze(1, 0.36 + 0.1 * Math.sin(u * 3.4)); if (s.once('in')) s.toy('creak'); if (u > 0.7 && s.once('zzz')) s.toy('snore'); return; }
       if (s.once('burst')) s.toy('pop!'); s.doze(-1); s.face('wow'); if (u < 1.78) s.freeze(); else { s.look('wow', 1.6); if (s.once('look')) s.toy('ooh'); } return;
     }
     const j = seg(u, 2.28, 2.5), h = hump(seg(u, 2.5, 2.66)); if (s.once('out')) s.toy('boing'); s.board(1.5 * (1 - s.cut(j)), 1.57); s.turn(-0.75 * (1 - s.cut(j))); s.go(mix(-0.98, 0, j), 0.9 * j * (1 - seg(u, 2.7, 3)), 0.46 * (1 - j) + (s.calm ? 0 : 0.5) * hump(j)); s.doze(u < 2.9 ? -1 : 0); s.face(u < 2.86 ? 'wow' : 'smile'); s.p[LEAN] = 0.3 * h;
-    if (kick < 1) { s.put(b, s.at(-5.4 * kick, 0.1 * hump(kick), 0), 1, 0, HALF, -0.12 * hump(kick)); s.put(q, s.at(-0.36 - 5.4 * kick, 0.97, 0), 1, 0, HALF); } if (u > 2.5) s.foot(1, -0.24 - 0.5 * h, 0.08 + 0.5 * h, 0.05 - 0.3 * h, 0); if (u > 2.52 && s.once('kick!')) { s.toy('thump'); s.toy('dive'); } if (u > 2.92 && s.once('crash')) { s.snd('smash', 0.5); s.shake(0.5); } if (u > 2.94 && u < 3.3) { s.eyes(-1, 0.2); s.p[YAW] = -0.4; }
+    if (kick < 1) { s.put(b, s.at(out, 0.1 * hump(kick), 0), 1, 0, HALF, -0.12 * hump(kick)); s.put(q, s.at(out - 0.36, 0.97, 0), 1, 0, HALF); } if (u > 2.5) s.foot(1, -0.24 - 0.5 * h, 0.08 + 0.5 * h, 0.05 - 0.3 * h, 0); if (u > 2.52 && s.once('kick!')) { s.toy('thump'); s.toy('dive'); } if (u > 2.92 && s.once('crash')) { s.snd('smash', 0.5); s.shake(0.5); } if (u > 2.94 && u < 3.3) { s.eyes(-1, 0.2); s.p[YAW] = -0.4; }
   },
 };
 /** Once more, and quick: it does not even stop. */
 const bed2 = {
   id: 'bed2', len: 1.25, cut: true, play(s, u) {
-    const x = mix(-4.4, 5, seg(u, 0, 0.86)), out = seg(u, 0.4, 0.62), w = 1 - ease(seg(u, 0.95, 1.12)); if (u < 0.86) { s.put(s.thing('cot', cot), s.at(x, 0, -0.7), 1, 0, HALF); s.put(s.thing('quilt', quilt), s.at(x - 0.36, 0.97, -0.7), 1, 0, HALF); } if (s.once('in')) s.toy('creak');
+    const x = u < 0.4 ? s.edge(-1, 2.2) * (1 - u / 0.4) : s.edge(1, 2.2) * seg(u, 0.4, 0.86), out = seg(u, 0.4, 0.62), w = 1 - ease(seg(u, 0.95, 1.12)); if (u < 0.86) { s.put(s.thing('cot', cot), s.at(x, 0, -0.7), 1, 0, HALF); s.put(s.thing('quilt', quilt), s.at(x - 0.36, 0.97, -0.7), 1, 0, HALF); } if (s.once('in')) s.toy('creak');
     if (u < 0.4) { abed(s, x); s.go(x - 0.98, -0.7, 0.46); s.doze(1, 0.3); return; } if (s.once('out')) s.toy('boing'); s.board(1.5 * (1 - s.cut(out)), 1.57); s.turn(-0.75 * (1 - s.cut(out))); s.go(mix(-0.98, 0, out), -0.7 * (1 - out), 0.46 * (1 - out) + (s.calm ? 0 : 0.7) * hump(out)); if (u > 0.62 && s.once('floor')) { s.toy('thump'); s.jolt(1.3); } nod(s, u, w * seg(u, 0.6, 0.66)); s.doze(w, 0.2 * w); if (w < 0.5) s.face('smile');
   },
 };
 
-const wool = (i) => [ball(0.15, 12, 9), '#ffffff', 0.24 * Math.cos(i * 2.4), 0.1 + 0.16 * Math.sin(i * 1.7), 0.3 * Math.sin(i * 2.4)], lids = (x) => [[tor(0.066, 0.012, 18, Math.PI).rotateZ(Math.PI).scale(1, 0.42, 1).rotateZ(-0.32 * x), '#ffffff', x * 0.088, 0.24, 0.645]], stare = (x) => [[ball(0.066, 12, 9), '#ffffff', x * 0.08, 0.25, 0.58], [ball(0.03, 8, 6), INK, x * 0.08, 0.25, 0.636]];
-const lamb = (eye) => lump([[ball(0.3, 18, 12).scale(1, 0.86, 1.2), '#ffffff'], ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(wool), [ball(0.17, 14, 10).scale(0.95, 1, 1.1), INK, 0, 0.18, 0.44], [ball(0.13, 12, 9), '#ffffff', 0, 0.36, 0.38], ...[-1, 1].flatMap((x) => [...eye(x), [ball(0.07, 10, 8).scale(1.6, 0.6, 1), INK, x * 0.2, 0.22, 0.38], [box(0.09, 0.26, 0.09, 0.03), INK, x * 0.14, -0.32, 0.18], [box(0.09, 0.26, 0.09, 0.03), INK, x * 0.14, -0.32, -0.18]])], 0.025), awake = () => lamb(stare), asleep = () => lamb(lids), FLOCK = ['s0', 's1', 's2'];
-/** You take your time? He counts sheep. They come, too. */
+const leg = () => new THREE.CylinderGeometry(0.05, 0.05, 0.26, 10), wool = (i) => [ball(0.15, 12, 9), '#ffffff', 0.24 * Math.cos(i * 2.4), 0.1 + 0.16 * Math.sin(i * 1.7), 0.3 * Math.sin(i * 2.4)], lids = (x) => [[tor(0.066, 0.012, 18, Math.PI).rotateZ(Math.PI).scale(1, 0.42, 1).rotateZ(-0.32 * x), '#ffffff', x * 0.088, 0.24, 0.645]], stare = (x) => [[ball(0.066, 12, 9), '#ffffff', x * 0.08, 0.25, 0.58], [ball(0.03, 8, 6), INK, x * 0.08, 0.25, 0.636]];
+const lamb = (eye) => lump([[ball(0.3, 18, 12).scale(1, 0.86, 1.2), '#ffffff'], ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(wool), [ball(0.17, 14, 10).scale(0.95, 1, 1.1), INK, 0, 0.18, 0.44], [ball(0.13, 12, 9), '#ffffff', 0, 0.36, 0.38], ...[-1, 1].flatMap((x) => [...eye(x), [ball(0.07, 10, 8).scale(1.6, 0.6, 1), INK, x * 0.2, 0.22, 0.38], [leg(), INK, x * 0.14, -0.32, 0.18], [leg(), INK, x * 0.14, -0.32, -0.18]])], 0.025), awake = () => lamb(stare), asleep = () => lamb(lids);
+/** You take your time? He counts sheep. They come, too: it is always the same one, but he is asleep. */
 const sheep = {
   id: 'sheep', len: 5, stay: true, play(s, u) {
     const k = ease(seg(u, 0.1, 0.7)), z = Math.sin(u * 2.4); lay(s, 0, 1, 0.5, ease(seg(u, 0.1, 0.4))); lay(s, 1, -1, 0.5, ease(seg(u, 0.1, 0.4))); nod(s, u, k); s.sit(k); s.arms(mix(40, 14, k), mix(100, 50, k), mix(40, 14, k), mix(100, 46, k)); s.p[LEAN] = 0.05 * z * k; s.p[TILT] = 0.1 * k; s.p[NOD] = 0.1 * k; s.doze(k, k > 0.9 ? 0.3 + 0.09 * z : 0); if (u > 0.5 && s.once('zzz')) s.toy('snore');
-    for (let i = 0; i < 3; i++) { const t = u - 0.9 - i * 1.25, last = i === 2, zz = last && t > 1.05; if (t < 0 || (t > 1.3 && !last)) continue; const m = s.thing(zz ? 'zz' : FLOCK[i], zz ? asleep : awake), top = s.on('head', 0, 0.86, 0.02); if (t < 0.65) s.put(m, s.fly(s.at(-3, 0.45, 0), top, seg(t, 0, 0.6), 0.55), 1, 0.3 - 0.6 * seg(t, 0, 0.6), HALF); else if (last) { const c = ease(seg(t, 0.8, 1.05)); s.put(m, top, 1, 0.1 * c, HALF - 1.05 * c); if (t > 1.3) { const g = s.thing('snot', glass), q = 0.13 - 0.05 * z; g.material.uniforms.w.value = 0.5; s.put(g, s.on('head', 0.3, 0.92 - q * 0.4, 0.66 + q), q); } } else s.put(m, s.fly(top, s.at(3.2, 0.45, 0), seg(t, 0.65, 1.3), 0.55), 1, 0.3 - 0.6 * seg(t, 0.65, 1.3), HALF); if (t > 0.6 && s.once(i)) { s.toy('boing', { semi: 3 * i, vol: 0.7 }); s.jolt(1.1); } }
+    for (let i = 0; i < 3; i++) { const t = u - 0.9 - i * 1.3, last = i === 2, zz = last && t > 1.05; if (t < 0 || (t >= 1.3 && !last)) continue; const m = s.thing(zz ? 'zz' : 'baa', zz ? asleep : awake), top = s.on('head', 0, 0.86, 0.02); if (t < 0.65) s.put(m, s.fly(s.at(s.edge(-1, 0.6), 0.45, 0), top, seg(t, 0, 0.6), 0.55), 1, 0.3 - 0.6 * seg(t, 0, 0.6), HALF); else if (last) { const c = ease(seg(t, 0.8, 1.05)); s.put(m, top, 1, 0.1 * c, HALF - 1.05 * c); if (t > 1.3) { const g = s.thing('snot', glass), q = 0.13 - 0.05 * z; g.material.uniforms.w.value = 0.5; s.put(g, s.on('head', 0.3, 0.92 - q * 0.4, 0.66 + q), q); } } else s.put(m, s.fly(top, s.at(s.edge(1, 0.6), 0.45, 0), seg(t, 0.65, 1.3), 0.55), 1, 0.3 - 0.6 * seg(t, 0.65, 1.3), HALF); if (t > 0.6 && s.once(i)) { s.toy('boing', { semi: 3 * i, vol: 0.7 }); s.jolt(1.1); } }
     const n = Math.floor((u - 5) / 4); if (n >= 0 && n < 4 && s.once(n + 10)) s.toy('snore', { vol: 0.5 });
   },
 };
 
-const cover = headed(() => lump([[box(2.1, 0.96, 1.3, 0.3), COURT], [box(0.13, 0.98, 1.32, 0.06), PAPER, 0.62], [box(1.5, 0.98, 0.13, 0.06), PAPER, -0.2]], 0.035)), bare = () => lump([[box(2.3, 0.02, 1.3, 0.005), '#f6c64f'], [box(2.3, 0.024, 0.05, 0.005), '#c98a10', 0, 0, -0.2], [box(2.3, 0.024, 0.05, 0.005), '#c98a10', 0, 0, 0.24]], 0.03);
+const cover = headed(() => lump([[box(2.1, 0.96, 1.3, 0.3), COURT], [box(0.13, 0.98, 1.32, 0.06), PAPER, 0.62], [box(1.5, 0.98, 0.13, 0.06), PAPER, -0.2]], 0.035)), bare = () => lump([[flat(2.3, 0.02, 1.3), '#f6c64f'], [flat(2.3, 0.024, 0.05), '#c98a10', 0, 0, -0.2], [flat(2.3, 0.024, 0.05), '#c98a10', 0, 0, 0.24]], 0.03);
 /** He has lost? Then he can go to bed at last. A blanket is there, too: he just takes the court. */
 const tuck = {
   id: 'tuck', hit: 1, len: 3.2, stay: true, play(s, u) {
