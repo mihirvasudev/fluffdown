@@ -144,7 +144,7 @@ export class Guide {
   press(k) {
     if (this.game !== 'dance' || !this.live || this.L.state !== 'try') return; const c = this.cards[this.next], id = this.L.id; if (id === 'super') return this.strike('noodle', 0.7);
     if (id === 'pose') { this.strike(k === c.k ? c.m : 'noodle', 1.6); if (k === c.k) { this.lane.hit(0, 3, 0); this.off = true; this.win(); } else this.oops('Not that one!'); return; }
-    const err = (this.beat() - c.b) * this.spb; if (Math.abs(err) > TAP) { if (k === c.k && err < 0 && c.b - this.beat() < 1.9) { this.early = c; this.app.audio.toy('creak', { vol: 0.35 }); } return; } /* too early is never wrong: wound up now, done on the beat */ this.strike(k === c.k ? c.m : 'noodle'); this.judge(gradeTap(err, k === c.k));
+    const err = (this.beat() - c.b) * this.spb; if (Math.abs(err) > TAP) { if (k === c.k && err < 0) { this.early = c; this.app.audio.toy('creak', { vol: 0.35 }); } return; } /* too early is never wrong: wound up now, done on the beat */ this.strike(k === c.k ? c.m : 'noodle'); this.judge(gradeTap(err, k === c.k));
   }
   judge(q) { const i = this.next; this.lane.hit(i, q, 0); if (!q) { this.av[0].tumble(0.6); this.oops('Whoops!'); this.app.audio.flinch(); } else this.win(q); if (this.L.state === 'try') this.deal(i + 1); else this.off = true; }
   super() {

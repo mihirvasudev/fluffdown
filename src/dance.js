@@ -113,8 +113,8 @@ export class DanceGame {
   /** No tap is ever lost: it hits, it winds you up, it wakes everybody, or it is simply dancing. Only the wrong button of a card that is due is a splat. */
   press(k) {
     const was = this.tapAt || -9e9, now = this.tapAt = performance.now(), J = this.J, t = this.time(), c = this.cards[J.i], right = c?.k === k; this.app.audio.unlock(); if (this.over) { if (now > this.endAt + SKIP * 1000 && now - was > PAUSE) this.skip?.(); return; } const slept = this.stir();
-    if (!this.t0) return this.free(k); if (this.pulling) return this.pull(KEYS.indexOf(k)); if (this.sec.startsWith('solo') && !(right && J.lit(t))) return this.free(k);
-    if (slept && !right) return this.free(k); const g = J.tap(t, right, this.cards[J.i - 1]?.k === k); if (g === 'free') return this.free(k, right && c.m); if (g === 'wind') return this.wind(c, right); if (g === 'echo') return this.strike(this.cards[J.i - 1].m, 0.6);
+    if (!this.t0) return this.free(k); const open = !this.parade.bare; if (this.pulling) { if (open && !J.lit(t)) J.tap(t, right, false, true); return this.pull(KEYS.indexOf(k)); } if (this.sec.startsWith('solo') && !(right && (open || J.lit(t)))) return this.free(k);
+    if (slept && !right) return this.free(k); const g = J.tap(t, right, this.cards[J.i - 1]?.k === k, open); if (g === 'free') return this.free(k, right && c.m); if (g === 'wind') return this.wind(c, right); if (g === 'echo') return this.strike(this.cards[J.i - 1].m, 0.6);
     this.strike(g.q ? c.m : 'noodle', 1.1); this.grade(g);
   }
   strike(m, beats) { this.coil = null; if (this.fall[0].on && !(this.spent && this.fall[0].t < 0.8)) this.fall[0].up(); this.keyPose = { p: movePose(m), i: moveIndex(m), until: performance.now() + beats * 60000 / this.S.bpm }; }
@@ -223,7 +223,7 @@ export class DanceGame {
   }
   /** The parade of moves, and the button to press for it filling up until the beat. */
   lane(beat, live, cam) {
-    const S = this.solo, wild = beat >= S.from - 4 && beat < S.from + 16 && !(beat > 124) ? S.from - beat : null; this.parade.update(beat, live, this.J.i, this.J.big(this.time(), cam), wild); const c = live ? this.cards[this.J.i] : null, d = c ? c.b - beat : 9, k = c && d < 1.9 ? c.k : '';
+    const S = this.solo, wild = beat >= S.from - 4 && beat < S.from + 16 && !(beat > 124) ? S.from - beat : null; this.parade.update(beat, live, this.J.i, this.J.big(this.time(), cam), wild, this.J.soon); const c = live ? this.cards[this.J.i] : null, d = c ? c.b - beat : 9, k = c && d < 1.9 ? c.k : '';
     if (k !== this.want) { this.keys[this.want]?.classList.remove('want'); this.keys[k]?.classList.add('want'); this.want = k; } this.keys[k]?.style.setProperty('--p', Math.max(0, Math.min(1, 1 - d / 1.9)).toFixed(3));
   }
   // ---------- one picture ----------
@@ -237,7 +237,7 @@ export class DanceGame {
     if (!this.spent && !this.over && this.J.i >= this.cards.length && beat > this.cards.at(-1).b + 0.8) this.collapse();
     // ---- judge ---- Everything counts at once: a tap or key (in press), your whole body, or whatever one free arm manages.
     const tap = this.tapping(), how = tap ? '' : body ? 'body' : arm ? 'arm' : ''; if (T.lm) this.bodyAt = now;
-    if (this.t0 && !this.over) { const g = this.J.see({ t, how, tap, ok: T.ok, pose: T.pose, fore: T.fore, pic: T.t, bare: !T.lm, arm: (m) => T.arm(m) }); if (g) { if (g.q && (how === 'arm' || g.wound)) this.strike(this.S.chart[g.i][1], 1.1); this.grade(g); } }
+    if (this.t0 && !this.over) { if (this.J.due(t)) this.wind(this.cards[this.J.i]); const g = this.J.see({ t, how, tap, ok: T.ok, pose: T.pose, fore: T.fore, pic: T.t, bare: !T.lm, arm: (m) => T.arm(m) }); if (g) { if (g.q && (how === 'arm' || g.wound)) this.strike(this.S.chart[g.i][1], 1.1); this.grade(g); } }
     { const L = this.solo.over(beat); if (L.length) { const old = this.hist[0], me = this.av[0]; let va = 0; if (old) for (let i = 0; i < 12; i++) va += Math.abs(old[i] - p[i]); const v = this.doze.on ? 0.03 /* snoring is dancing, a little */ : Math.min(1, me.energy * 0.85 + Math.min(0.35, va * 0.05)); for (const b of L) this.link.send({ t: 'ev', e: { k: 'f', b, v } }); } const b = Math.floor(beat); if (sec === `solo${app.seat}` && b !== this.freeB) { this.freeB = b; this.hist.push(Float32Array.from(p)); if (this.hist.length > 3) this.hist.shift(); } }
     if (this.charge[0] >= 1 && T.lm && T.see) { if (this.raise.see(wristsUp(T.lm, T.video.videoWidth / T.video.videoHeight), T.t)) this.superMe(); } else this.raise.stop();
     if (this.pulling && body && !tap && !this.pulling.blown) { const m = nearestMove(T.pose, this.bodyM), wild = this.av[0].energy > 0.8 && now - this.pulling.at > 125; if ((m && m !== this.bodyM) || wild) { this.bodyM = m; const at = this.tapAt; this.pull(m ? m % 4 : this.pulling.n % 4); this.tapAt = at; } } // in front of a camera your own moves pull the cords

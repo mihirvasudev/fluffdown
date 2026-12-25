@@ -13,19 +13,22 @@ export function apart(p, q, fore = 3) { let s = 0, n = 0; for (const o of [0, 3,
  */
 export class Judge {
   constructor(chart, spb) { Object.assign(this, { chart, spb, i: 0, used: null, camT: -9, hush: -9, lay: [], kept: [] }); this.clear(); }
-  clear() { this.best = this.arm = this.wound = 0; this.shape = this.at = this.ahead = null; this.since = -1; this.shut = false; }
+  clear() { this.best = this.arm = this.wound = 0; this.shape = this.at = this.ahead = null; this.since = -1; this.shut = this.soon = false; }
   /** Is the next card open, and its button lit? */
   lit(t) { const c = this.chart[this.i]; return !!c && t > (c[0] - TIME.lit) * this.spb; }
   /**
    * A tap or a key. right: it was the button of this card, old: it was the button of the card before. Answers what it was:
    * 'free' (no card is open, so it is just dancing), 'wind' (early: the figure winds up and lands on the beat, see() says when), 'echo' (meant for the card before) or the decision { i, q }.
    * No right tap is ever too early. Once wound up nothing can spoil it any more, and a second tap close to the beat makes a Great of it.
+   * open: the card can already be seen, only its button is not lit yet. Then a right tap is dancing and a promise at once: the last one before the light counts, see due().
    */
-  tap(t, right, old = false) {
-    if (!this.lit(t)) return 'free'; const d = t - this.chart[this.i][0] * this.spb, off = Math.abs(d); if (this.wound) { if (right && off < TIME.good) this.wound = 2; return 'wind'; }
+  tap(t, right, old = false, open = false) {
+    if (!this.lit(t)) { this.soon = right && open; return 'free'; } this.due(t); const d = t - this.chart[this.i][0] * this.spb, off = Math.abs(d); if (this.wound) { if (right && off < TIME.good) this.wound = 2; return 'wind'; }
     if (right && d < -TIME.good) { this.wound = 1; return 'wind'; } if (!right && old && this.i && t - this.chart[this.i - 1][0] * this.spb < TIME.echo) return 'echo';
     return this.done(right ? (off < TIME.best ? 3 : off < TIME.good ? 2 : 1) : 0, t);
   }
+  /** The light comes on for a card whose button was tapped before: true once, and from then on it is wound up. */
+  due(t) { if (!this.soon || !this.lit(t)) return false; this.soon = false; if (this.wound) return false; this.wound = 1; return true; }
   /** A card is decided, here or by a tap. */
   done(q, t, late = false) { const r = { i: this.i, q, late }, k = this.kept[this.i]; if (q) this.used = this.shape ? { p: this.shape, f: this.seen, m: this.chart[this.i][1] } : k?.p ? { ...k, m: this.chart[this.i][1] } : null; if (late) this.hush = t + TIME.rest; this.i++; const a = this.ahead; this.clear(); if (a && this.chart[this.i] && this.moved(a.p, this.chart[this.i][1], a.s, a.f)) { this.best = a.s; this.shape = this.at = a.p; this.seen = a.f; } return r; }
   /** The card to show big: it moves up on the beat, whether the one before is decided or not. */
