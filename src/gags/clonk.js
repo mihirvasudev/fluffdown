@@ -12,8 +12,12 @@ const BOTH = [0, 1];
 const away = (s) => { s.put(s.racket(0), s.at(0, -9)); s.put(s.racket(1), s.at(0, -9)); };
 /** Made early, so that nothing stutters later, and kept under the floor: a thing without a place would stand in the middle of the court. */
 const early = (s, k, make) => s.put(s.thing(k, make), s.at(0, -9));
-/** Outside the picture, m further than its edge, on the middle's side (1) or on the other (-1), y high, and above the heads of the people. */
-const out = (s, k, m, y, z = 0) => { const x = s.edge(k, m); return s.at(x, y + s.crowd(x), z); };
+/** The x at which the picture ends on the middle's side (1) or on the other (-1), m further out: on a phone as in a wide window. */
+const edge = (s, k, m = 0) => { const { o, r, W: { cam } } = s, e = cam.matrixWorld.elements, w = k * s.side * Math.tan(cam.fov * Math.PI / 360) * cam.aspect, a = e[0] + w * e[8], b = e[1] + w * e[9], c = e[2] + w * e[10]; return k * m - s.side * (a * (o.x - e[12]) + b * (o.y - e[13]) + c * (o.z - e[14])) / (a * r.x + c * r.z) / s.size; };
+/** How high something has to be at x to pass over the people beside the court; 0 over the court. */
+const crowd = (s, x) => { const a = s.X(6.3), b = s.X(-6.3); return 0.5 * Math.max(0, x - Math.max(a, b), Math.min(a, b) - x); };
+/** Out there, y high, and above the heads of the people. */
+const out = (s, k, m, y, z = 0) => { const x = edge(s, k, m); return s.at(x, y + crowd(s, x), z); };
 /** After a whole somersault he is this much further forward. */
 const roll = (s) => s.av.bd[1] * (1.46 + 0.74 * s.av.bd[2]) * Math.sin(1.35);
 /** The ball sits on his head, where everybody can see it. He cannot. */
@@ -99,7 +103,7 @@ const jaw = (d) => () => lump([[new THREE.TorusGeometry(0.3, 0.085, 10, 26, Math
 /** Somebody in the audience has laughed too hard. In a wide window one can see where he sits. */
 const teeth = {
   id: 'teeth', hit: 0.46, len: 1.78, play(s, u) {
-    const up = ease(seg(u, 0.02, 0.18)), k = seg(u, 0.12, 0.46), back = ease(seg(u, 1.44, 1.76)), e = ease(seg(u, 1.44, 1.66)), clack = u < 0.46 ? Math.abs(Math.sin(u * 30)) : u < 0.62 ? 0 : u < 0.98 ? Math.abs(Math.sin((u - 0.62) * 17.5)) : u < 1.44 ? 0 : Math.abs(Math.sin(u * 34)), bite = ease(seg(u, 0.9, 0.97)), seat = s.fly(s.on('prop', 0, 1.02, 0.12), s.on('head', 0, -0.2, 0.42), bite), size = mix(u < 0.46 ? 1.1 : 1.25, 0.86 * s.big, bite), x = Math.max(s.edge(-1, 0.8), -4.6), owner = s.at(x, 1.2 + s.crowd(x), 0.2);
+    const up = ease(seg(u, 0.02, 0.18)), k = seg(u, 0.12, 0.46), back = ease(seg(u, 1.44, 1.76)), e = ease(seg(u, 1.44, 1.66)), clack = u < 0.46 ? Math.abs(Math.sin(u * 30)) : u < 0.62 ? 0 : u < 0.98 ? Math.abs(Math.sin((u - 0.62) * 17.5)) : u < 1.44 ? 0 : Math.abs(Math.sin(u * 34)), bite = ease(seg(u, 0.9, 0.97)), seat = s.fly(s.on('prop', 0, 1.02, 0.12), s.on('head', 0, -0.2, 0.42), bite), size = mix(u < 0.46 ? 1.1 : 1.25, 0.86 * s.big, bite), x = Math.max(edge(s, -1, 0.8), -4.6), owner = s.at(x, 1.2 + crowd(s, x), 0.2);
     s.party(u); if (up < 1) s.arms(mix(40, 150, up), mix(100, 160, up), mix(40, 150, up), mix(100, 160, up)); if (e > 0) s.arms(mix(88, 40, e), mix(122, 100, e), mix(88, 40, e), mix(122, 100, e)); if (u > 0.46 && e === 0) s.arms(mix(150, 88, bite), mix(160, 122, bite), mix(150, 88, bite), mix(160, 122, bite));
     if (back < 1) { const p = back > 0 ? s.fly(seat, owner, back, 0.5) : s.fly(owner, seat, k, 0.35), roll = k < 1 ? 6.283 * k : -6.283 * back; s.put(s.thing('upper', jaw(1)), p, size, roll, 0, -0.42 * clack); if (u > 0.05) s.put(s.thing('lower', jaw(-1)), p, size, roll, 0, 0.42 * clack); }
     s.face('happy'); if (u < 0.46) { if (s.once('yes')) s.toy('yip'); return; } if (s.once('clonk')) { s.snd('bonk'); s.stars(s.on('prop', 0, 0.9, 0.3), 0.7); s.knock(1); s.jolt(1); }
@@ -111,7 +115,7 @@ const KITCHEN = [['bucket', -1.95, 0.72, 0, 0.62, 1.15, 0, 'c0'], ['pan', -1.6, 
 /** k: how far behind him (0 there, 1 close by), hit: seconds since the first one clonked onto him, away: 0 to 1, still: nothing moves. */
 function kitchen(s, u, x, k, hit, away, still) {
   for (let i = 0; i < 4; i++) {
-    const K = KITCHEN[i], t = i * 0.08, q = ease(seg(hit, t - 0.12, t)), far = x + K[1] * (1 - 0.42 * k), seat = s.on('prop', K[3], K[4], 0.05), p = away > 0 ? s.fly(seat, out(s, -1, 0.9, 0.6 + i * 0.6, 0.6), ease(seg(away, t, 0.72 + t)), 0.35) : s.fly(s.at(far, K[2] + s.crowd(far) + (still ? 0 : 0.09 * Math.sin(u * 17 + i * 2)), -0.25), seat, q, 0.25);
+    const K = KITCHEN[i], t = i * 0.08, q = ease(seg(hit, t - 0.12, t)), far = x + K[1] * (1 - 0.42 * k), seat = s.on('prop', K[3], K[4], 0.05), p = away > 0 ? s.fly(seat, out(s, -1, 0.9, 0.6 + i * 0.6, 0.6), ease(seg(away, t, 0.72 + t)), 0.35) : s.fly(s.at(far, K[2] + crowd(s, far) + (still ? 0 : 0.09 * Math.sin(u * 17 + i * 2)), -0.25), seat, q, 0.25);
     s.put(s.thing(K[0]), p, K[5], mix(still ? 0.2 : 0.2 + 0.25 * Math.sin(u * 13 + i), K[6], q) - 6 * away); if (hit > t && s.once(K[7])) { s.snd('bonk', 0.5 + 0.12 * i); s.jolt(1.5); if (i % 3 === 0) s.stars(seat, 0.4); }
   }
 }
@@ -129,7 +133,7 @@ const statues = {
 /** No time for games before a rematch: he looks to the wrong side. */
 const statues2 = {
   id: 'statues2', len: 1.38, cut: true, play(s, u) {
-    const look = seg(u, 0.26, 0.34) * (1 - seg(u, 0.52, 0.6)), hit = u - 0.66, shoo = seg(u, 1.08, 1.36), still = u > 0.3 && u < 0.56; if (shoo < 1) kitchen(s, u, Math.min(0, s.edge(-1, -0.8)) * (1 - ease(seg(u, 0, 0.26))), 0.5 * ease(seg(u, 0, 0.24)) + 0.4 * ease(seg(u, 0.56, 0.64)), hit, shoo, still); s.p[YAW] = -0.8 * look; s.eyes(-look, 0); s.flat(u > 0.66 && u < 1.08 ? 0.24 * Math.min(1, spring(u, 0.7, 0.16, 0.2)) : 0);
+    const look = seg(u, 0.26, 0.34) * (1 - seg(u, 0.52, 0.6)), hit = u - 0.66, shoo = seg(u, 1.08, 1.36), still = u > 0.3 && u < 0.56; if (shoo < 1) kitchen(s, u, Math.min(0, edge(s, -1, -0.8)) * (1 - ease(seg(u, 0, 0.26))), 0.5 * ease(seg(u, 0, 0.24)) + 0.4 * ease(seg(u, 0.56, 0.64)), hit, shoo, still); s.p[YAW] = -0.8 * look; s.eyes(-look, 0); s.flat(u > 0.66 && u < 1.08 ? 0.24 * Math.min(1, spring(u, 0.7, 0.16, 0.2)) : 0);
     if (u < 0.66) { s.face(look > 0.4 ? 'oops' : 'happy'); if (still && u > 0.36) s.freeze(); if (s.once('tiptoe')) s.toy('plip'); } else if (u < 1.08) { s.look('oops', 1.4); if (u > 0.94) s.freeze(); } else { s.face('oops'); if (s.once('shoo')) s.toy('flap'); }
   },
 };
