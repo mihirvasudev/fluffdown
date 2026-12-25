@@ -8,6 +8,7 @@ import path from 'node:path';
 import { execFile, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Stats, page } from '../server/stats.js';
+import { lineNames } from '../server/files.js';
 import { GAMES } from '../shared/games.js';
 import { SONGS } from '../shared/songs.js';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), arg = (n) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3), has = (n) => process.argv.includes(`--${n}`), stop = (m) => { console.error(m); process.exit(1); };
@@ -39,8 +40,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (has('demo')) { const s = demo(); ask = (q) => [200, JSON.stringify({ ...s.view(q.days, q.who), demo: true })]; }
   else if (has('local')) { const file = path.resolve(arg('file') || path.join(root, 'data', 'moderation-stats.json')); if (!fs.existsSync(file)) stop(`Nothing counted yet: ${file} does not exist.`); ask = (q) => { const s = new Stats({ wait: 1e9 }); s.live = () => ({}); s.days = s.shape(JSON.parse(fs.readFileSync(file, 'utf8'))); clearInterval(s.T); clearInterval(s.H); return [200, JSON.stringify({ ...s.view(q.days, q.who), local: true })]; }; } // read only: the game itself writes this file
   else {
-    let key = ''; try { key = execFileSync('az', ['webapp', 'config', 'appsettings', 'list', '-g', GROUP, '-n', NAME, '--query', "[?name=='STATS_KEY'].value | [0]", '-o', 'tsv', '--only-show-errors'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { stop('Could not read the app settings. Run `az login` first, then try again.'); } if (!key || key === 'None') stop('The live game has no STATS_KEY yet. The next `npm run azure` makes one.');
-    ask = async (q) => { const r = await fetch(`https://${HOST}/stats`, { method: 'POST', redirect: 'error', cache: 'no-store', headers: { authorization: `Bearer ${key}` }, body: JSON.stringify({ days: q.days, who: q.who }), signal: AbortSignal.timeout(15000) }); return [r.ok ? 200 : 502, r.ok ? await r.text() : '{}']; };
+    let key, at; try { ({ STATS_KEY: key, LINE_HOST: at } = Object.fromEntries(JSON.parse(execFileSync('az', ['webapp', 'config', 'appsettings', 'list', '-g', GROUP, '-n', NAME, '--query', "[?name=='STATS_KEY' || name=='LINE_HOST'].{name:name, value:value}", '-o', 'json', '--only-show-errors'], { stdio: ['ignore', 'pipe', 'ignore'] })).map((x) => [x.name, x.value]))); } catch { stop('Could not read the app settings. Run `az login` first, then try again.'); } if (!key) stop('The live game has no STATS_KEY yet. The next `npm run azure` makes one.');
+    at = lineNames(at)[0] || HOST; // the numbers live at home, and the page may lie somewhere else (tools/edge.mjs): so the key only ever goes to home
+    ask = async (q) => { const r = await fetch(`https://${at}/stats`, { method: 'POST', redirect: 'error', cache: 'no-store', headers: { authorization: `Bearer ${key}` }, body: JSON.stringify({ days: q.days, who: q.who }), signal: AbortSignal.timeout(15000) }); return [r.ok ? 200 : 502, r.ok ? await r.text() : '{}']; };
   }
   const html = page({ title: '/title.woff2', body: '/body.woff2' }, true), font = { '/title.woff2': 'node_modules/@fontsource/shrikhand/files/shrikhand-latin-400-normal.woff2', '/body.woff2': 'node_modules/@fontsource-variable/familjen-grotesk/files/familjen-grotesk-latin-wght-normal.woff2' };
   const srv = http.createServer((req, res) => {

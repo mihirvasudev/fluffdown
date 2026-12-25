@@ -4,6 +4,7 @@
 import http from 'node:http';
 import https from 'node:https';
 import tls from 'node:tls';
+import zlib from 'node:zlib';
 import { lookup } from 'node:dns/promises';
 import { lineOf, versionOf } from '../server/files.js';
 import { hosts } from '../src/line.js';
@@ -12,13 +13,15 @@ if (MAP) console.error('This is a rehearsal (FLUFFDOWN_PRETEND): every address l
 /** Wait. A rehearsal has no time. */
 export const nap = (ms) => new Promise((f) => setTimeout(f, MAP ? ms / 50 : ms));
 /** Where a line to this address really goes, for the few places that open one themselves: [address, headers]. */
-export const real = (url) => { const u = new URL(url), p = MAP?.get(u.hostname); if (!MAP) return [url, {}]; return [`${u.protocol.replace('s:', ':')}//127.0.0.1:${p?.port || 1}${u.pathname}${u.search}`, { host: u.host }]; };
+export const real = (url) => { const u = new URL(url), p = MAP?.get(u.hostname); if (!MAP) return [url, {}]; return [`${u.protocol.replace('s:', ':')}//127.0.0.1:${p?.port || 1}${u.pathname}${u.search}`, { host: u.host, 'x-forwarded-proto': /s:$/.test(u.protocol) ? 'https' : 'http' }]; };
 /** One question, one answer. It never throws and never goes on to another address by itself. If there was no answer, status is 0 and `why` says the reason. */
 export const ask = (url, { method = 'GET', headers = {}, ms = 10000 } = {}) => new Promise((ok) => {
   const [to, h] = real(url), end = (status, x = {}) => ok({ status, headers: {}, body: Buffer.alloc(0), ...x });
   const q = (to.startsWith('https:') ? https : http).request(to, { method, agent: false, headers: { 'user-agent': 'fluffdown-tools', accept: '*/*', ...h, ...headers }, signal: AbortSignal.timeout(ms) }, (r) => { const l = []; r.on('data', (d) => l.push(d)); r.on('end', () => end(r.statusCode, { headers: r.headers, body: Buffer.concat(l) })); r.on('error', (e) => end(0, { why: e.message })); });
   q.on('error', (e) => end(0, { why: e.name === 'AbortError' || e.name === 'TimeoutError' ? `no answer in ${ms / 1000} s` : e.message })); q.end();
 });
+/** What came, unpacked as a browser would do it. Nothing, if it cannot be unpacked. */
+export const open = (r) => { const f = { br: zlib.brotliDecompressSync, gzip: zlib.gunzipSync, zstd: zlib.zstdDecompressSync }[r.headers['content-encoding']]; try { return f ? f(r.body) : r.body; } catch { return Buffer.alloc(0); } };
 const json = async (url) => { const r = await ask(url); try { return (r.status === 200 && JSON.parse(r.body)) || {}; } catch { return {}; } };
 /** What home says about itself: { ok, homes, v }, and the ranking. An empty answer is {}. */
 export const health = (host) => json(`https://${host}/healthz`), ranks = (host) => json(`https://${host}/ranks`);

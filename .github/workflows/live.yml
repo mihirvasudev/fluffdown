@@ -6,10 +6,10 @@ jobs:
   check:
     if: github.repository == 'mihirvasudev/fluffdown'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci --ignore-scripts --omit=dev
-      - run: npm run check || (sleep 60 && npm run check)
+      - run: npm run check || (sleep 300 && npm run check) # a release takes some minutes: home first, then the match servers, then the page. That is not a reason to write to anybody
