@@ -49,7 +49,7 @@ const opera = {
     const k = ease(seg(u, 0.02, 0.24)), q = Math.sin(u * 8), sing = u < 0.88; for (let i = 0; i < 2; i++) s.put(s.racket(i), s.fly(s.mark(i ? 'r1' : 'r0', s.on(i ? 'far' : 'hand', 0, 0, 0)), s.at(i ? -0.75 : 0.75, 0.05, 0.35), seg(u, 0, 0.16), 0.1), 1, 0, 0, -HALF * seg(u, 0, 0.16));
     if (u < 1.86) {
       s.groove = 0; s.arms(mix(40, 112, k) + (sing ? 7 * q : 0), mix(100, 118, k) + (sing ? 9 * q : 0), mix(40, 58, k), mix(100, -112, k)); s.p[HAND] = 2; s.p[5] = 0.8 * (1 - k); s.p[11] = mix(0.8, 0.7, k); s.p[PITCH] = -0.22 * k; s.p[NOD] = 0.4 * k; s.p[LEAN] = sing ? 0.1 * q : 0; s.p[HIGH] = mix(-0.16, 0.08, k); s.face(sing ? 'happy' : 'wow');
-      for (let i = 0; i < 3; i++) { const a = u - 0.12 - i * 0.23, t = Math.max(0, u - 0.88), b = Math.min(a, 0.76 - i * 0.23); if (a > 0 && t < 0.75) s.put(s.thing(NOTES[i], note), s.at(0.3 + 1.7 * b, 1.7 + 0.75 * b + 0.12 * Math.sin(b * 12) - 6 * t * t, 0.7), 1, 0.3 * Math.sin(b * 9) + 3 * t); }
+      for (let i = 0; i < 3; i++) { const a = u - 0.12 - i * 0.23, t = Math.max(0, u - 0.88), b = Math.min(a, 0.76 - i * 0.23); if (a > 0 && t < 0.75) s.put(s.thing(NOTES[i], note), s.at(0.35 + (1.9 - 0.5 * i) * b, 1.65 + (0.5 + 0.75 * i) * b + 0.1 * Math.sin(b * 12) - 6 * t * t, 0.7), 1.15, 0.3 * Math.sin(b * 9) + 3 * t); }
       if (sing) { if (u > 0.08 && s.once('aria')) s.toy('aah', { secs: 0.85 }); return s.meet(s.on('head', 0, -0.2, 0.4)); }
       if (s.once('gulp')) { s.toy('pop!', { semi: -7 }); s.jolt(1.1); s.shake(0.4); } s.gone(); s.put(s.thing('maw', maw), s.on('head', 0, -0.21, 0.27), s.big); s.put(s.thing('ball'), s.on('head', 0, -0.22, 0.35), s.big * 0.92); if (u > 1.3) { s.look('wow'); if (s.once('look')) s.toy('boop'); } else if (u > 0.94) s.freeze(); return;
     }
@@ -98,28 +98,29 @@ const kiss = {
 /** A red carpet that can be rolled up: one strip, one roll. from, to: where the strip lies, at: where the roll is, r: how thick it still is. */
 const cyl = (r, h) => new THREE.CylinderGeometry(r, r, h, 30).rotateZ(HALF), rug = () => { const g = new THREE.Group(); g.add(lump([[new THREE.BoxGeometry(1.3, 0.03, 1), RED, 0, 0, 0.5], ...[-0.58, 0.58].map((x) => [new THREE.BoxGeometry(0.08, 0.036, 1), GOLD, x, 0, 0.5])]), lump([[cyl(0.5, 1.3), RED], [cyl(0.51, 0.1), GOLD, -0.58], [cyl(0.51, 0.1), GOLD, 0.58]])); return g; };
 const carpet = (s, from, to, at, r) => { const g = s.thing('rug', rug), [strip, roll] = g.children; strip.visible = to - from > 0.02; strip.scale.z = Math.max(0.02, to - from); roll.visible = r > 0.02; roll.position.set(0, r, at - from); roll.scale.set(1, r * 2, r * 2); s.put(g, s.at(0, 0.02, from)); };
+const THICK = 0.53; // he is .47 with his hands on his belly: nothing of him may stick out of the roll, whichever way up he is
 /** Rolled up in it, lying across: a frog in a sausage roll. k: how far down, z: where, a: how far it has rolled. */
-const wrapped = (s, k, z, a) => { s.board(1.5 * k, 1.57); s.go(-0.76 * k, z, 0.2 * k); s.turn(a); s.arms(mix(40, 14, k), mix(100, 245, k), mix(40, 14, k), mix(100, 245, k)); s.p[5] = s.p[11] = mix(0.8, 0.3, k); s.groove = 0; for (let i = 0; i < 2; i++) s.put(s.racket(i), s.at(0, -4, 0)); };
+const wrapped = (s, k, z, a) => { s.board(1.5 * k, 1.57); s.go(-0.76 * k, z, 0.22 * k); s.turn(a); s.arms(mix(40, -10, k), mix(100, -100, k), mix(40, -10, k), mix(100, -100, k)); s.p[5] = s.p[11] = mix(0.8, 0.4, k); if (k > 0.5) s.p[HAND] = s.p[FAR] = 1; s.p[HIGH] = -0.16 * (1 - k); s.groove = 0; for (let i = 0; i < 2; i++) s.put(s.racket(i), s.at(0, -4, 0)); };
 /** Tadah! Waves to the left, waves to the right. */
 const tadah = (s, u, w) => { const q = Math.sin(u * 6.5), v = 20 * Math.sin(u * 17); s.turn(0.7 * q * w); s.arms(mix(14, 140, w) + v * 0.5, mix(20, 164, w) + v, mix(14, 140, w) - v * 0.5, mix(20, 164, w) - v); s.p[HAND] = s.p[FAR] = 2; s.p[LEAN] = 0.14 * q; s.face('happy'); s.groove = 0.6; };
 /** A star has a red carpet, and it rolls out all by itself. It also rolls up all by itself. */
 const star = {
   id: 'star', len: 3.4, cut: true, play(s, u) {
-    if (u < 0.5) { const k = 1 - (1 - seg(u, 0, 0.5)) ** 1.6, z = mix(-1.7, 0.75, k); carpet(s, -1.7, z, z, mix(0.5, 0.36, k)); wrapped(s, 1, z, s.calm ? 0 : -2 * Math.PI * (1 - k)); s.face('happy'); if (s.once('in')) s.toy('rumble'); return; }
+    if (u < 0.5) { const k = 1 - (1 - seg(u, 0, 0.5)) ** 1.6, z = mix(-1.7, 0.75, k); carpet(s, -1.7, z, z, mix(0.62, THICK, k)); wrapped(s, 1, z, s.calm ? 0 : -2 * Math.PI * (1 - k)); s.face('happy'); if (s.once('in')) s.toy('rumble'); return; }
     if (u < 1.72) {
-      const k = 1 - ease(seg(u, 0.5, 0.62)), b = ease(seg(u, 1.2, 1.72)); wrapped(s, s.cut(k), mix(0.35, 0.75, k), 0); tadah(s, u - 0.6, ease(seg(u, 0.54, 0.68))); carpet(s, mix(-1.7, -0.25, b), 1, mix(-1.7, -0.25, b), 0.5 * Math.sqrt(b));
+      const k = 1 - ease(seg(u, 0.5, 0.62)), b = ease(seg(u, 1.2, 1.72)); wrapped(s, s.cut(k), mix(0.35, 0.75, k), 0); tadah(s, u - 0.6, ease(seg(u, 0.54, 0.68))); carpet(s, mix(-1.7, -0.25, b), 1, mix(-1.7, -0.25, b), THICK * Math.sqrt(b));
       if (s.once('tadah')) { s.toy('pop!'); s.snd('fanfare', 0.5); s.snd('cheer', 0.5); s.hop(2.6); } if (b > 0.02 && s.once('creep')) s.toy('rustle'); return;
     }
     if (u < 3) { // it has got him
-      const k = s.cut(ease(seg(u, 1.72, 1.86))), r = 1 - (1 - seg(u, 1.72, 2.08)) ** 2, z = mix(-0.25, 1, r); wrapped(s, k, z, s.calm ? 0 : -2 * Math.PI * r); carpet(s, z, z, z, 0.5); s.face('wow'); if (s.once('gotcha')) { s.toy('dive', { semi: -5 }); s.snd('bonk', 0.4); s.shake(0.5); } if (u > 2.1 && u < 2.42) s.freeze(); if (u > 2.42) { s.look('wow'); if (s.once('look')) s.toy('boop'); } return;
+      const k = s.cut(ease(seg(u, 1.72, 1.86))), r = 1 - (1 - seg(u, 1.72, 2.08)) ** 2, z = mix(-0.25, 1, r); wrapped(s, k, z, s.calm ? 0 : -2 * Math.PI * r); carpet(s, z, z, z, THICK + 0.14 * hump(seg(u, 1.7, 1.94)) + 0.09 * ease(seg(u, 2.42, 2.5))); s.face('wow'); if (s.once('gotcha')) { s.toy('dive', { semi: -5 }); s.snd('bonk', 0.4); s.shake(0.5); } if (u > 2.1 && u < 2.42) s.freeze(); if (u > 2.42) { s.look('wow'); if (s.once('look')) s.toy('boop'); } return;
     }
-    if (s.once('out')) { s.toy('pop!'); s.hop(2.4); } const k = 1 - ease(seg(u, 3, 3.12)), o = seg(u, 3, 3.3); wrapped(s, s.cut(k), k, 0); if (o < 1) { carpet(s, 1, 1, 1, 0.5); const x = s.edge(-1, 1) * o; s.put(s.thing('rug'), s.at(x, 0.02 + s.crowd(x), 1)); } if (u > 3.1) s.ready();
+    if (s.once('out')) { s.toy('pop!'); s.hop(2.4); } const k = 1 - ease(seg(u, 3, 3.12)), o = seg(u, 3, 3.3); wrapped(s, s.cut(k), k, 0); if (o < 1) { carpet(s, 1, 1, 1, THICK); const x = s.edge(-1, 1) * o; s.put(s.thing('rug'), s.at(x, 0.02 + s.crowd(x), 1)); } if (u > 3.1) s.ready();
   },
 };
 /** Once more, and quick: it throws him out, runs away and gets smaller and smaller, as they do. */
 const again = {
   id: 'star2', len: 1.2, cut: true, play(s, u) {
-    const k = 1 - (1 - seg(u, 0, 0.42)) ** 1.6, z = mix(-1.7, 0.6, k), o = seg(u, 0.42, 0.8) ** 2, h = s.cut(1 - ease(seg(u, 0.42, 0.54))); if (o < 1) carpet(s, z + 2.4 * o - 2.3 * k * (1 - o), z + 2.4 * o, z + 2.4 * o, mix(0.5, 0.36, k) * (1 - o)); wrapped(s, h, z * h, s.calm ? 0 : -2 * Math.PI * (1 - k)); if (s.once('in')) s.toy('rumble'); s.face('happy'); if (u < 0.42) return;
+    const k = 1 - (1 - seg(u, 0, 0.42)) ** 1.6, z = mix(-1.7, 0.6, k), o = seg(u, 0.42, 0.8) ** 2, h = s.cut(1 - ease(seg(u, 0.42, 0.54))); if (o < 1) carpet(s, z + 2.4 * o - 2.3 * k * (1 - o), z + 2.4 * o, z + 2.4 * o, mix(0.62, THICK, k) * (1 - o)); wrapped(s, h, z * h, s.calm ? 0 : -2 * Math.PI * (1 - k)); if (s.once('in')) s.toy('rumble'); s.face('happy'); if (u < 0.42) return;
     if (s.once('tadah')) { s.toy('pop!'); s.snd('cheer', 0.5); s.hop(2.8); } const w = (1 - h) * ease(seg(u, 0.46, 0.58)) * (1 - ease(seg(u, 0.92, 1.14))); if (u < 0.92) tadah(s, u - 0.5, w); else s.arms(mix(40, 140, w), mix(100, 164, w), mix(40, 140, w), mix(100, 164, w));
   },
 };

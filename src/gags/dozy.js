@@ -84,10 +84,10 @@ const cushion = () => lump([[box(1, 0.72, 0.3, 0.14), PAPER], ...[-0.24, 0, 0.24
 const pillow = {
   id: 'pillow', hit: 0.46, len: 1.8, play(s, u) {
     const k = ease(seg(u, 0, 0.14)), d = ease(seg(u, 0.8, 0.94)), h = ease(seg(u, 1.2, 1.3)), z = ease(seg(u, 1.56, 1.74)), off = seg(u, 1.56, 1.76), w = 12 * Math.sin(u * 24) * (1 - seg(u, 0.4, 0.46)); if (u < 1.76) away(s); s.groove = 0;
-    s.arms(mix(mix(mix(40, 142, k) + w, 34, d), 40, z), mix(mix(mix(100, 166, k) + w, -70, d), 100, z), mix(mix(mix(40, 142, k) - w, 34, d), 40, z), mix(mix(mix(100, 166, k) - w, -70, d), 100, z)); s.p[5] = s.p[11] = mix(mix(0, 1.1, d), 0.8, z); s.p[2] = s.p[8] = 1.1 * d * (1 - z); s.p[HAND] = s.p[FAR] = 2; s.face('happy');
+    s.arms(mix(mix(mix(40, 142, k) + w, 48, d), 40, z), mix(mix(mix(100, 166, k) + w, -112, d), 100, z), mix(mix(mix(40, 142, k) - w, 48, d), 40, z), mix(mix(mix(100, 166, k) - w, -112, d), 100, z)); s.p[5] = s.p[11] = mix(mix(0, 1.5, d), 0.8, z); s.p[2] = s.p[8] = 1.5 * d * (1 - z); s.p[HAND] = s.p[FAR] = 2; s.face('happy');
     if (u < 0.46) { if (s.once('yes')) s.toy('ooh', { semi: 5 }); if (u > 0.24) s.put(s.thing('pillow', cushion), s.fly(s.at(3, 5, 2.4), s.on('head', 0, 0, 0.55), seg(u, 0.24, 0.46), 0.1), 1.1, 5 * (1 - seg(u, 0.24, 0.46))); return; }
     if (s.once('flop')) { s.toy('puff'); s.snd('bonk', 0.25); s.shake(0.4); for (let i = -1; i < 2; i += 2) s.W.sparks.emit({ at: s.pos(s.on('head', 0.62 * i, 0.1, 0.5)), n: 7, colors: ['#fff'], size: 0.45, speed: 3, up: 2, life: 0.9, gravity: 2 }); }
-    s.p[PITCH] = -0.22 * (1 - d); s.p[NOD] = 0.5 * (1 - d) - 0.5 * h * (1 - z); const low = s.on('body', 0, 0.02 + 0.08 * h, 0.34); if (off < 1) s.put(s.thing('pillow', cushion), off > 0 ? s.fly(low, s.at(s.edge(-1, 1.6), 2, -1), off, 0.4) : s.fly(s.on('head', 0, 0, 0.55), low, d), 1.05, 5 * off);
+    s.p[PITCH] = -0.22 * (1 - d); s.p[NOD] = 0.5 * (1 - d) - 0.1 * h * (1 - z); const low = s.on('body', 0, 0.12 - 0.1 * h, 0.36); if (off < 1) s.put(s.thing('pillow', cushion), off > 0 ? s.fly(low, s.at(s.edge(-1, 1.6), 2, -1), off, 0.4) : s.fly(s.on('head', 0, 0, 0.55), low, d), 1.05, 5 * off);
     if (u > 0.56 && u < 0.8) return s.freeze(); if (u > 0.94 && u < 1.22) { s.look(u < 1.07 ? 'wow' : 'happy', 1.7); if (s.once('look')) s.toy('ooh'); } else if (u >= 1.22 && z < 0.4) { s.doze(1); s.p[TILT] = 0.42 * h; if (s.once('zzz')) s.toy('snore', { vol: 0.6 }); } else if (z >= 0.4) s.face('smile');
   },
 };
