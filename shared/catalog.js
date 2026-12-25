@@ -1,6 +1,7 @@
 // Everything a stranger can ever see about you is an index into this file.
 // There is no free text anywhere in the game.
 import { isXmas } from './town.js';
+import { RIVALS, rivalOf } from './rivals.js';
 export const ADJ = 'Wobbly,Snazzy,Toasty,Bouncy,Fuzzy,Giggly,Sparkly,Jazzy,Zippy,Cosmic,Peachy,Dizzy,Sunny,Minty,Funky,Cuddly,Twirly,Breezy,Jolly,Velvet,Turbo,Dreamy,Crispy,Bubbly,Plucky,Swirly,Mellow,Zesty,Lucky,Snuggly,Groovy,Marshy,Jumpy,Cloudy,Honey,Pocket,Mighty,Sleepy,Happy,Doodle'.split(',');
 export const NOUN = 'Noodle,Waffle,Pickle,Muffin,Otter,Dumpling,Biscuit,Mango,Penguin,Pancake,Turnip,Koala,Pudding,Comet,Badger,Pretzel,Walrus,Cupcake,Sprout,Yeti,Puffin,Nugget,Teapot,Lemur,Papaya,Bagel,Gecko,Crumpet,Quokka,Radish,Llama,Mochi,Platypus,Kiwi,Toaster,Acorn,Narwhal,Taco,Pebble,Moose'.split(',');
 export const EMOTES = ['Hello!', 'Nice moves!', 'So fun!', 'Wow!', "Let's go!", 'Great shot!', 'Thank you!', 'Again?'];
@@ -43,7 +44,8 @@ export function randomLook() {
 const nice = (n) => ([14, 18, 69, 88].includes(n) ? n + 1 : n); // numbers some people use as a rude or hateful code
 export const cleanName = (n) => [int(n?.[0], ADJ.length), int(n?.[1], NOUN.length), nice(int(n?.[2], 100))];
 export const randomName = () => [rnd(ADJ.length), rnd(NOUN.length), nice(rnd(100))];
-export const nameText = (n) => `${ADJ[n[0]]} ${NOUN[n[1]]} ${n[2]}`;
+/** A rival from town (rivals.js) has one short name of his own. */
+export const nameText = (n) => RIVALS[rivalOf({ name: n })]?.name || `${ADJ[n[0]]} ${NOUN[n[1]]} ${n[2]}`;
 export const cleanCountry = (c) => (COUNTRIES.includes(c) ? c : 'earth');
 export const cleanProfile = (p) => ({ name: cleanName(p?.name), country: cleanCountry(p?.country), look: cleanLook(p?.look) });
 export const randomProfile = () => ({ name: randomName(), country: 'earth', look: randomLook() });
