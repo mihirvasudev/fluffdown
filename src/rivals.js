@@ -78,7 +78,7 @@ const PLAIN = { sit: [[0, 0.88, 0.1], [0.5, 0.56, 0.14], [-0.5, 0.56, 0.14], [0.
 const PLACE = {
   flump: { ...PLAIN, hang: [[0.62, 0.46, 0.12], [-0.62, 0.46, 0.12]] },
   dozy: { ...PLAIN, sit: [[-0.02, 1.08, 0.06], [0.52, 0.5, 0.16], [-0.52, 0.5, 0.16], [0.02, 1.4, 0.04], [0.54, 0.12, 0.16], [-0.54, 0.12, 0.16], [0.34, 0.98, 0.1], [-0.34, 0.98, 0.1]], top: [[0, 0.92, 0.02, 0.16, 0.08, 0.9], [0, 1.28, 0.02, -0.2]] },
-  blip: { ...PLAIN, sit: [[0.02, 0.92, 0.06], [0.62, 0.44, 0.1], [-0.62, 0.44, 0.1], [0.36, 0.9, 0], [-0.36, 0.9, 0], [0.04, 1.26, 0.04], [0.62, 0.08, 0.1], [-0.62, 0.08, 0.1]], hang: [[0.62, 0.6, 0.08], [-0.62, 0.6, 0.08]], top: [[0.14, 0.72, 0.02, -0.14, 0.05], [-0.1, 1.1, 0, 0.2]], face: [[0.33, 0.06, 0.3, 0.6, 0, 0.36], [-0.34, 0.68, 0.3, -0.9, 0, 0.34]] },
+  blip: { ...PLAIN, sit: [[0.02, 0.92, 0.06], [0.62, 0.44, 0.1], [-0.62, 0.44, 0.1], [0.36, 0.9, 0], [-0.36, 0.9, 0], [0.04, 1.26, 0.04], [0.62, 0.08, 0.1], [-0.62, 0.08, 0.1]], hang: [[0, 0.44, 0.03, 0.5], [0, 0.44, 0.03, -0.5]], /* on his aerials */ top: [[0.14, 0.72, 0.02, -0.14, 0.05], [-0.1, 1.1, 0, 0.2]], face: [[0.33, 0.06, 0.3, 0.6, 0, 0.36], [-0.34, 0.68, 0.3, -0.9, 0, 0.34]] },
   copycat: PLAIN,
   pardon: { ...PLAIN, on: 1, sit: [[-0.35, 0.44, 0.06], [0.64, 0.6, 0.04], [0.34, 0.42, 0.06], [-0.64, 0.6, 0.04], [0.5, 0.9, 0.02], [-0.5, 0.9, 0.02], [0, 0.24, 0.12], [0, 0.62, 0.05]], hang: [[0.78, 0.46, 0.05], [-0.78, 0.46, 0.05], [0.2, 0.5, 0.08], [-0.2, 0.5, 0.08]], top: [[0.52, 0.66, 0, -0.22, 0.1, 0.72], [-0.52, 0.66, 0, 0.22, 0.1, 0.72]] },
   clonk: { ...PLAIN, on: 1, sit: [[0, 0.86, 0.1], [-0.34, 1.02, 0], [0.34, 1.02, 0.05], [0.02, 1.24, 0], [-0.58, 0.72, 0.1, 0.5], [0.58, 0.72, 0.1, -0.8], [0.32, 1.4, 0.02], [-0.32, 1.4, 0.02]], hang: [[0.44, 0.7, 0.1], [-0.44, 0.7, 0.1]], top: [[-0.3, 0.86, 0, 0.12, 0.05, 0.8], [0.3, 0.86, 0, -0.12, 0.05, 0.8]] },
@@ -98,7 +98,28 @@ export const SCREENS = {
   fish(g, t) { board(g, '#1c6fb0', null); g.fillStyle = '#f6c64f'; g.fillRect(0, 396, 512, 120); const x = 256 + 96 * Math.sin(t * 1.1), d = Math.cos(t * 1.1) < 0 ? -1 : 1, y = 250 + 16 * Math.sin(t * 3); g.fillStyle = '#ff8a1f'; g.beginPath(); g.ellipse(x, y, 74, 50, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(x - d * 60, y); g.lineTo(x - d * 118, y - 44); g.lineTo(x - d * 118, y + 44); g.fill(); g.fillStyle = PAPER; g.beginPath(); g.ellipse(x + d * 38, y - 12, 15, 15, 0, 0, 7); g.fill(); g.fillStyle = INK; g.beginPath(); g.ellipse(x + d * 41, y - 12, 7, 7, 0, 0, 7); g.fill(); g.strokeStyle = '#bfeaf6'; g.lineWidth = 7; for (let i = 0; i < 3; i++) { g.beginPath(); g.ellipse(x + d * 96 + i * 8, y - 30 - ((t * 60 + i * 52) % 150), 9 + i * 3, 9 + i * 3, 0, 0, 7); g.stroke(); } },
   /** Broad stripes, quite still. */
   test(g) { board(g, INK, null); [PAPER, YELLOW, '#37c8f0', '#7dff5a', PINK, RED, '#2f6df0'].forEach((c, i) => { g.fillStyle = c; g.fillRect(60 + i * 56, 90, 57, 250); }); g.fillStyle = PAPER; g.fillRect(60, 352, 392, 62); },
+  /** His own face, but the picture is the wrong way up. Standing on his head it is right again, and he is proud of it. */
+  upside(g) { board(g); mug(g, 'wow', -1); }, upgrin(g) { board(g); mug(g, 'happy', -1); },
+  /** He plays ball against himself. How it stands: pong() below. */
+  pong(g, t) { board(g, '#0e1520', null); const q = pong(t); g.fillStyle = '#2b4152'; for (let y = 92; y < 410; y += 44) g.fillRect(249, y, 14, 24); g.fillStyle = GLOW; g.fillRect(62, 246 + 110 * q.a - 52, 28, 104); g.fillRect(422, 246 + 110 * q.b - 52, 28, 104); g.beginPath(); g.ellipse(256 + 144 * q.x, 246 + 110 * q.y, 27, 27, 0, 0, 7); if (q.x < 1.3) g.fill(); },
+  /** The ball that bounces from edge to edge, and at second CORNER of each round it hits the corner exactly. */
+  corner(g, t) { board(g, '#1b1330', null); const w = (v, r) => Math.abs(((v % (2 * r)) + 2 * r) % (2 * r) - r), d = CORNER - t, x = 92 + w(332 - 150 * d, 332), y = 366 - w(240 - 118 * d, 240); g.fillStyle = Math.abs(d) < 0.3 ? PINK : [YELLOW, '#7dff5a', '#37c8f0'][Math.floor(Math.abs(d) / 2.1) % 3]; g.beginPath(); g.ellipse(x, y, 46, 46, 0, 0, 7); g.fill(); g.strokeStyle = PAPER; g.lineWidth = 9; g.beginPath(); g.arc(x - 39, y - 36, 52, 0.1, 1.45); g.stroke(); },
+  /** Switched off, honestly. Only one eye opens now and then, to see whether you have gone. */
+  peek(g, t) { board(g, '#0e1520', null); const k = t < 0.25 ? 0.35 : 1, d = t < 0.75 ? -1 : t < 1.25 ? 1 : 0; g.fillStyle = GLOW; g.beginPath(); g.ellipse(256 + 40 * d, 240, 78, 94 * k, 0, 0, 7); g.fill(); g.fillStyle = '#0e1520'; g.beginPath(); g.ellipse(256 + 66 * d, 240, 34, 44 * k, 0, 0, 7); g.fill(); },
 };
+const GLOW = '#d9fff2'; export const CORNER = 3;
+/** The telly's own face in simple lines, either way up. how: 'wow' or 'happy', f: -1 is upside down. */
+function mug(g, how, f = 1) {
+  const X = (v) => 256 + v * f, Y = (v) => 246 + v * f, arc = (w, a, b, c, d, e, h) => { g.lineWidth = w; g.beginPath(); g.moveTo(X(a), Y(b)); g.quadraticCurveTo(X(c), Y(d), X(e), Y(h)); g.stroke(); }, dot = (x, y, a, b, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(X(x), Y(y), a, b, 0, 0, 7); g.fill(); }, wow = how === 'wow'; g.strokeStyle = GLOW;
+  for (const s of [-1, 1]) { const x = s * 66; if (wow) { dot(x, -20, 34, 50, GLOW); dot(x + 9, -36, 9, 12, '#1f2c3a'); } else arc(17, x - 48, 6, x, -86, x + 48, 6); const y = wow ? -140 : -122; arc(19, x - 40, y, x, y - 16, x + 40, y); }
+  if (wow) { dot(0, 122, 32, 42, GLOW); dot(0, 122, 20, 30, '#5a1024'); } else { g.beginPath(); g.moveTo(X(-90), Y(86)); g.quadraticCurveTo(X(0), Y(112), X(90), Y(86)); g.quadraticCurveTo(X(72), Y(162), X(0), Y(162)); g.quadraticCurveTo(X(-72), Y(162), X(-90), Y(86)); g.closePath(); g.fillStyle = '#5a1024'; g.fill(); g.lineWidth = 13; g.stroke(); }
+}
+/** How his game against himself stands at second t: n times across, the ball x y, the left bat a, the right bat b, all from -1 to 1 (y down). It gets faster and faster, and at second MISS the right bat goes the wrong way. */
+const PONG = [0, -0.75, 0.55, -0.35, 0.8, -0.9, 0.7, -0.6, -0.9], score = { n: 0, x: 0, y: 0, a: 0, b: 0 }; export const MISS = 3.74;
+export function pong(t, o = score) {
+  const n = Math.min(7.6, 0.9 * t + 0.26 * t * t), i = Math.min(6, Math.floor(n)), f = n - i, at = (k) => PONG[Math.min(8, Math.max(0, k))], go = (k) => { const e = cl((n - k) / 2); return at(k) + (at(k + 2) - at(k)) * e * e * (3 - 2 * e); };
+  o.n = i; o.x = (i % 2 ? 1 : -1) * (1 - 2 * f); o.y = at(i) + (at(i + 1) - at(i)) * f; o.a = go(i - (i % 2)); o.b = n > 6.1 ? 0.8 : go(i % 2 ? i : i - 1); return o;
+}
 
 export class Rival {
   constructor(av, id = '') {
@@ -113,17 +134,17 @@ export class Rival {
   /** Where the next one goes: the first place it likes that is free and has room; if there is none with room, the first free one. Gives [kind of place, number], or null. */
   free(k) {
     const P = PLACE[this.id] || PLAIN, likes = (P.on && STUCK[k]) || LIKES[k] || [], [r, up] = ROOM[k] || [0, 0]; let any = null;
-    for (const w of likes) for (let n = 0; n < (P[w]?.length || 0); n++) { if (this.taken.has(w + n)) continue; any ||= [w, n]; if (!r) return any; const [x, y, z] = P[w][n], h = this.holder(w); if (!this.on.some((m) => { const o = ROOM[m.userData.name]; return o && m.parent === h && Math.hypot(m.position.x - x, m.position.y + o[1] - y - up, m.position.z - z) < (r + o[0]) * 0.8; })) return [w, n]; }
+    for (const w of likes) for (let n = 0; n < (P[w]?.length || 0); n++) { if (this.taken.has(w + n)) continue; any ||= [w, n]; if (!r) return any; const [x, y, z] = P[w][n], h = this.holder(w, n); if (!this.on.some((m) => { const o = ROOM[m.userData.name]; return o && m.parent === h && Math.hypot(m.position.x - x, m.position.y + o[1] - y - up, m.position.z - z) < (r + o[0]) * 0.8; })) return [w, n]; }
     return any;
   }
   spot([w, n]) { return (PLACE[this.id] || PLAIN)[w][n]; }
   /** Antlers and magnet carry what sticks to them; paint is on the shirt, everything else on the head itself. */
-  holder(w) { return w === 'shirt' ? this.av.torso : PLACE[this.id]?.on && w !== 'neck' && w !== 'face' ? this.prop : this.av.head; }
-  hook(k, out = V()) { const f = this.free(k); return f ? this.holder(f[0]).localToWorld(out.set(...this.spot(f))) : this.av.headWorld(out); }
+  holder(w, n) { return w === 'hang' && this.aerials ? this.aerials[1 - n].e.g : w === 'shirt' ? this.av.torso : PLACE[this.id]?.on && w !== 'neck' && w !== 'face' ? this.prop : this.av.head; }
+  hook(k, out = V()) { const f = this.free(k); return f ? this.holder(...f).localToWorld(out.set(...this.spot(f))) : this.av.headWorld(out); }
   wear(k, c) {
     if (!this.id || !SHAPE[k] || this.worn.length >= MOST) return null; if (k === 'frame' && this.id === 'copycat') { if (this.worn.includes(k)) return null; this.worn.push(k); this.collar = true; this.knock(1); return this.prop; } // his own golden frame comes down round his neck
     const f = this.free(k); if (!f) return null; const [x, y, z, rz = 0, rx = 0, s = 1] = this.spot(f), [dy, over] = LAID[k]?.[f[0]] || [0, 0], m = this.make(k); this.taken.add(f.join('')); Object.assign(m.userData, { spot: f.join(''), name: k }); if (k === 'paint') this.wet.push((m.material = ink(c || PINK)));
-    m.position.set(x, y + dy, z); m.rotation.set(rx, k === 'ball' ? this.worn.length * 1.3 : 0, rz + over); m.scale.setScalar(s); m.castShadow = false; this.holder(f[0]).add(m); this.on.push(m); this.worn.push(k); this.knock(1); return m;
+    m.position.set(x, y + dy, z); m.rotation.set(rx, k === 'ball' ? this.worn.length * 1.3 : 0, rz + over); m.scale.setScalar(s); m.castShadow = false; this.holder(...f).add(m); this.on.push(m); this.worn.push(k); this.knock(1); return m;
   }
   drop() { const m = this.on.pop(); if (!m) return ''; const k = m.userData.name; m.removeFromParent(); this.worn.splice(this.worn.lastIndexOf(k), 1); this.taken.delete(m.userData.spot); this.knock(-0.7); return k; }
   knock(v = 1) { this.kv += v * 5; }
@@ -144,7 +165,7 @@ export class Rival {
     const { av, id } = this, k = (r) => 1 - Math.exp(-dt * r), n = Math.ceil(dt / 0.02); this.t += dt; this.idle = this.waits ? this.idle + dt : 0; for (let i = 0; i < n; i++) { this.kv += (-260 * this.ka - 13 * this.kv) * dt / n; this.ka = cl(this.ka + this.kv * dt / n, -0.5, 0.5); }
     const P = this.prop; if (P) {
       if (id === 'flump') P.rotation.set(cl(0.1 + av.lag.y * 0.5, -0.4, 0.6), 0, -av.lag.x * 0.5 + 0.1 * Math.sin(this.t * 2.6)); // the whistle swings
-      else if (id === 'copycat') { this.neck += ((this.collar ? 1 : 0) - this.neck) * k(12); const q = this.neck, b = 1 - q, B = av.big; P.position.set(0, (1.39 + 0.36 * B) * b + 1.42 * q + 0.03 * b * Math.sin(this.t * 2.1), (0.27 + 0.35 * B) * b); P.rotation.set(1.45 * q, 0, 0.05 * b * Math.sin(this.t * 1.3) + this.ka * 0.5); P.scale.setScalar((1 - 0.28 * q) * (1 + (0.12 * this.vain + (B - 1) * 0.6) * b)); }
+      else if (id === 'copycat') { this.neck += ((this.collar && !this.front ? 1 : 0) - this.neck) * k(12); this.front = false; /* front: a gag needs it in front of him in this picture */ const q = this.neck, b = 1 - q, B = av.big; P.position.set(0, (1.39 + 0.36 * B) * b + 1.42 * q + 0.03 * b * Math.sin(this.t * 2.1), (0.27 + 0.35 * B) * b); P.rotation.set(1.45 * q, 0, 0.05 * b * Math.sin(this.t * 1.3) + this.ka * 0.5); P.scale.setScalar((1 - 0.28 * q) * (1 + (0.12 * this.vain + (B - 1) * 0.6) * b)); }
       else { P.rotation.set(this.ka * 0.35, 0, this.ka); P.scale.setScalar(1 + (id === 'clonk' ? 0.35 : 0.12) * this.vain); }
     }
     if (this.ears) {
@@ -159,7 +180,7 @@ export class Rival {
   /** Blip's plug drags along behind him on the floor, wherever he goes. */
   trail() {
     const r = this.av.root, w = this.tmp, s = r.scale.x || 1; if (!this.lies) this.lies = r.localToWorld(V(0.5, 0, -1.25)); const l = this.lies; r.getWorldPosition(w); const dx = l.x - w.x, dz = l.z - w.z, d = Math.hypot(dx, dz), most = 1.35 * s; if (d > most * 3) l.set(w.x + most * 0.4, 0, w.z - most * 0.9); else if (d > most) { l.x = w.x + dx * most / d; l.z = w.z + dz * most / d; }
-    const p = this.lo.set(l.x, 0.11 * s, l.z); r.worldToLocal(p); this.mid.set(p.x * 0.35, Math.min(0.9, p.y * 0.8 + 0.05), p.z * 0.45); this.cable.update(this.back, this.mid, p); this.plug.position.copy(p); this.plug.rotation.y = Math.atan2(-p.x, -p.z);
+    const p = this.lo.set(l.x, 0.11 * s, l.z); r.worldToLocal(p); this.mid.set(p.x * 0.35, Math.min(0.9, p.y * 0.8 + 0.05), p.z * 0.45); if (d > most * 0.86) this.mid.lerp(w.lerpVectors(this.back, p, 0.5), cl((d / most - 0.86) * 8)); /* pulled tight it is a straight line */ this.cable.update(this.back, this.mid, p); this.plug.position.copy(p); this.plug.rotation.y = Math.atan2(-p.x, -p.z);
   }
   /** He goes home: everything he had on is taken off and thrown away. */
   dispose() { for (const o of [...this.extra, ...this.on]) { o.removeFromParent(); o.traverse((m) => { if (m.isMesh && !m.userData.hull && !m.userData.shared) m.geometry.dispose(); if (m.userData.own) m.material.dispose(); }); } this.cable?.mesh.material.dispose(); this.wet.forEach((m) => m.dispose()); if (this.av.extra === this) { this.av.extra = null; this.av.mask = null; } Object.assign(this, { on: [], extra: [], wet: [], worn: [], prop: null, ears: null, cable: null, aerials: null, spoon: null }); }

@@ -34,6 +34,7 @@
 //             s.fly(a, b, k, h): on the way from a to b, h high    s.mark('here', p): where p was the first time    s.X(x), s.Z(z): a place in the world in his metres (the net is s.Z(0))
 //   ball      s.meet(p): there it arrives at `hit`, say it in every picture before    s.ball(p): it is there now    s.toss(x, y, z): once, from then on it flies by itself    s.gone()
 //   things    s.thing('slab', () => lump([…])): made once, only there in pictures in which you ask for it; without a function it is a souvenir of that name (THINGS in rivals.js)    s.racket(0 or 1): taken out of his hand for as long as you ask for it, null if he has none    s.put(thing, p, size, roll, turn, tip)    s.wear('sock')
+//   parts     s.neck(p, turn): his head hangs there, the rest of him does not    s.less(s.av.torso): that part of him is not there in this picture
 //   noise     s.snd('bonk')    s.toy('boing', { semi: -4 })    s.stars(p, n)    s.dust(p, n)    s.thud(p): somebody heavy lands    s.shake(k)    s.knock(k): his thing wobbles
 import * as THREE from 'three';
 import { outline } from './ink.js';
@@ -153,6 +154,14 @@ class Stage {
   thud(p = this.at()) { this.dust(p, 16); const v = this.pos(p); this.W.wave(v.x, v.z, 1); this.shake(0.7); this.toy('thump'); }
   shake(k) { if (!this.calm) this.W.shake = Math.max(this.W.shake || 0, k); }
   knock(k) { this.rival.knock(k); }
+  // ---- parts of him ---- For one picture, like everything else; afterwards they are back where they belong by themselves.
+  /** His head hangs at this point (the lower end of it), wherever the rest of him is. turn: PI, it looks backwards. */
+  neck(p, turn = 0) { this.wish.neck = p; this.wish.twist = turn; }
+  /** This part of him is not there: s.av.head, s.av.torso, s.rival.prop … */
+  less(o) { this.lend(o).less = true; }
+  lend(o) { const l = (this.lent ||= new Map()); let t = l.get(o); if (!t) l.set(o, (t = { p: o.position.clone(), less: false, off: false, hung: false })); return t; }
+  hang(p) { const h = this.av.head, v = this.pos(p), a = this.wish.twist; this.lend(h).hung = true; h.position.copy(h.parent.worldToLocal(v)); if (a) h.rotation.y = a * this.side; h.updateMatrixWorld(true); this.wish.neck = null; }
+  mend(over) { if (over) this.wish.neck = null; if (this.lent) for (const [o, t] of this.lent) { if (over || t.less !== t.off) o.visible = !(t.off = t.less && !over); if (o === this.av.head && (over || !t.hung)) o.position.copy(t.p); t.less = t.hung = false; } }
 
   // ================ behind the scenes ================
   /** The picture's own directions, on the floor: f towards the camera, r to the right of the screen. They stand still from the accident on. */
@@ -177,6 +186,7 @@ class Stage {
   }
   /** Things go to their places, and whatever nobody asked for in this picture goes away. */
   tidy(over = false) {
+    this.mend(over);
     for (const m of this.marks.values()) if (m.src) { this.pos(m.src, m.v); m.src = null; }
     if (!over) for (let i = 0; i < Math.min(this.m, this.puts.length); i++) { const t = this.puts[i], o = t.o; this.pos(t.p, o.position); o.quaternion.setFromAxisAngle(UP, Math.atan2(this.f.x, this.f.z) + this.side * t.turn).multiply(this.q1.setFromAxisAngle(FRONT, -this.side * t.roll)).multiply(this.q2.setFromAxisAngle(RIGHT, t.tip)); o.scale.setScalar(t.size * this.size * (o.userData.world || 1)); }
     for (const t of this.kit.values()) { t.o.visible = t.seen && !over; t.seen = false; }
@@ -258,6 +268,7 @@ export class Show {
     // the look: the head shoots up to twice its size, a little too far, and settles
     const plain = (1 + (av.fx === 'bighead' ? 1 : av.wear?.bighead || 0)) * (1 - 0.3 * (av.fx === 'tiny' ? 1 : av.wear?.tiny || 0)), big = w.look ? (calm ? plain * 1.45 : Math.max(w.big, plain * 1.3)) : plain; if (calm) s.big = big; else for (let i = 0; i < 4; i++) { c.sv += ((big - s.big) * 430 - c.sv * 23) * dt / 4; s.big = cl(s.big + c.sv * dt / 4, 0.4, 3.4); } av.swell = s.big;
     if (w.still && av.big) { av.head.scale.multiplyScalar(s.big / av.big); av.big = s.big; } else av.update(dt, u * 2);
+    if (w.neck) s.hang(w.neck);
     av.paint(); const to = w.look ? 1 : w.watch ? 0.9 : 0; c.k = calm ? to : c.k + (to - c.k) * soft(to ? 22 : 12); if (c.k > 0.01) { if (w.watch && !w.look) s.pos(w.watch, this.v2); else W.cam.getWorldPosition(this.v2); s.gaze(this.v2, c.k); av.head.updateMatrixWorld(true); }
     s.tidy(); this.carry(c, u, dt);
   }
