@@ -35,7 +35,7 @@ class Fighter {
   /** A gag (fightgags.js): it runs by the clock and not by the slow motion, because the referee counts along. d: how long, in seconds. more: how much longer it may go on if nothing else comes. */
   play(f, d, o = {}) { this.guard = this.charge = false; this.poked = -9; this.av.fx = null; return this.do('show', { f, d, at: performance.now(), did: 0, more: 0.5, y0: this.y, ...o }); }
   /** Something has hit him, and it stays on him until the end of the match. Six are enough for anybody. i: which of the giant things, small. */
-  wear(i) { const n = this.has.length; if (n >= SPOTS.length) return; const [x, y, z, r, s] = SPOTS[n], m = this.G.fx.copy(i); m.position.set(x, y, z); m.rotation.set(0.1, 0.2, r); m.scale.setScalar(s); this.av.head.add(m); this.has.push(m); }
+  wear(i) { const n = this.has.length, D = this.i ? this.G.dress : null; if (n + (D ? D.worn.length : 0) >= SPOTS.length || (i === 6 && D?.wear('pan'))) return; /* a pan sits on his magnet, and goes home with him */ const [x, y, z, r, s] = SPOTS[n], m = this.G.fx.copy(i); m.position.set(x, y, z); m.rotation.set(0.1, 0.2, r); m.scale.setScalar(s); this.av.head.add(m); this.has.push(m); }
   attack(m, side, hit, T) { this.do('hit', { m, side, hit, T, st: 0, s: 0 }); this.guard = false; }
   /** The blow lands now. */
   strike() { const a = this.act; if (a?.k === 'hit' && !a.st) { a.st = 1; a.s = 0; a.lift = PUNCH[a.m].beam ? 0 : cl(this.foe.y * 0.8, 0, 1.4); return true; } return false; }
