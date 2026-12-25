@@ -1,14 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
 import tcp from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import WebSocket, { WebSocketServer } from 'ws';
 import { Net } from '../src/net.js';
-const PORT = await new Promise((r) => { const s = tcp.createServer().listen(0, () => { const { port } = s.address(); s.close(() => r(port)); }); }), DATA = path.join(os.tmpdir(), `fd-${process.pid}.json`);
+import { FAST, LEAD } from '../shared/match.js'; import { rivalOf } from '../shared/rivals.js'; import { TOSS } from '../shared/tennis.js';
+const PORT = await new Promise((r) => { const s = tcp.createServer().listen(0, () => { const { port } = s.address(); s.close(() => r(port)); }); }), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fd-online-')), DATA = path.join(dir, 'm.json'); // a folder of its own: process ids come back, and then a test would begin with the people of an old one
 const srv = spawn('node', ['server/index.js'], { env: { ...process.env, PORT, DATA_FILE: DATA } });
-await new Promise((r) => srv.stdout.once('data', r)); test.after(() => srv.kill());
+await new Promise((r) => srv.stdout.once('data', r)); test.after(async () => { srv.kill(); await new Promise((r) => srv.on('exit', r)); fs.rmSync(dir, { recursive: true, force: true }); });
 let id = 0;
 async function client(origin) {
   const ws = new WebSocket(`ws://localhost:${PORT}/play`, origin ? { origin } : {}), log = [], tok = `token-number-${String(++id).padStart(8, '0')}`; ws.on('message', (d) => log.push(JSON.parse(d)));
@@ -36,4 +38,20 @@ test('the page measures its way to the match servers again after some minutes, a
   const srv = new WebSocketServer({ port: 0 }), got = []; let slow = 0; await new Promise((r) => srv.on('listening', r)); srv.on('connection', (ws) => ws.on('message', (d) => { const m = JSON.parse(d); if (m.t === 'hello') ws.send(JSON.stringify({ t: 'hello', relays: [{ id: 'us', url: `http://localhost:${srv.address().port}` }] })); if (m.t === 'ping') setTimeout(() => ws.send(JSON.stringify({ t: 'pong', c: m.c, s: Date.now() })), slow); if (m.t === 'near') got.push(m.ms.us); }));
   const was = globalThis.location; globalThis.location = { protocol: 'http:', host: `localhost:${srv.address().port}` }; const net = new Net(() => {}); t.after(() => { globalThis.location = was; net.line?.end(); clearTimeout(net.S); srv.clients.forEach((c) => c.terminate()); srv.close(); }); const some = async (n) => { for (let i = 0; i < 400 && got.length < n; i++) await nap(10); assert.equal(got.length, n); };
   await net.connect({}); await some(1); const first = got[0]; assert.ok(net.S, 'it will look again'); const real = performance.now.bind(performance); let on = 0; t.mock.method(performance, 'now', () => real() + on); slow = 250; on = 6 * 60000; net.scout(1); await some(2); assert.equal(got[1], first, 'the best of the last few'); for (let i = 3; i < 5; i++) { on += 6 * 60000; net.scout(1); await some(i); } assert.ok(got[3] > 200, 'slow for a quarter of an hour is slow'); const link = net.matchLink({ rival: {} }); slow = 0; on += 6 * 60000; net.scout(1); await nap(300); assert.equal(got.length, 4, 'never during a match'); link.close();
+});
+
+// ---------- the six robots ----------
+const mine = (l) => l.filter((m) => m.k === 'shot' && m.by === 0).length, gag = (m) => m.k === 'gag';
+/** Somebody who asks for a match and gives every ball back in time, until `enough` says so. Gives who came, how long it took to the first ball, and everything they heard. */
+async function returns(ask, enough, c) {
+  c ||= await client(); const heard = [], r = { heard }, hit = (at) => setTimeout(() => c.ws.readyState === 1 && c.send({ t: 'ev', e: { k: 'hit', at: Date.now() } }), at - Date.now()); let me = 0;
+  c.ws.on('message', (d) => { const m = JSON.parse(d); heard.push(m); if (m.t === 'match') { r.rival = m.rival; me = m.you; c.send({ t: 'ready' }); } if (m.t === 'start') r.lead = m.at - Date.now(); if (m.k === 'serve' && m.who === me) hit(m.at + m.lead + TOSS.top); if (m.k === 'shot' && m.by !== me) hit(m.at + m.T); });
+  c.send(ask); for (let i = 0; i < 9000 && !enough(heard); i++) await nap(10); assert.ok(enough(heard), JSON.stringify(heard.slice(-5))); c.ws.close(); return r;
+}
+test('an old page meets a stranger who plays as ever, a new page gets the robot it asks for, and two people never see a mishap', async () => {
+  const robot = { t: 'robot', game: 'tennis' }, words = { who: 'dozy', pride: 0, fast: true }, four = (l) => mine(l) >= 4, told = (l) => { const i = l.findIndex(gag); return i >= 0 && l.slice(i).some((m) => m.k === 'point'); }, walker = await client(); walker.send({ t: 'town' }); const { all } = await walker.wait('town'), bot = all.find((p) => p.bot), a = await client(), b = await client(); a.send({ t: 'queue', game: 'tennis', ...words }); await a.wait('queued');
+  const [old, plain, odd, proud, tapped, ...two] = await Promise.all([returns(robot, four), returns({ ...robot, who: 'dozy', pride: 99, fast: 'yes' }, four), returns({ ...robot, who: '__proto__', pride: 0, fast: 1 }, four), returns({ ...robot, ...words }, told), returns({ t: 'ask', id: bot.id, game: 'tennis', pride: 0, fast: true }, told, walker), returns({ t: 'near' }, (l) => l.filter((m) => m.k === 'shot').length >= 8, a), returns({ t: 'queue', game: 'tennis', ...words }, (l) => l.filter((m) => m.k === 'shot').length >= 8, b)]);
+  const soon = (r, ms) => assert.ok(r.lead <= ms && r.lead > ms - 900, `${r.lead} ms to the first ball`); for (const r of [old, plain, odd, ...two]) { soon(r, LEAD); assert.ok(!r.heard.some(gag)); } for (const r of [proud, tapped]) soon(r, FAST);
+  for (const r of [old, odd]) { assert.equal(r.rival.name.length, 3); assert.equal(rivalOf(r.rival), ''); assert.equal(r.rival.bot, true); } assert.deepEqual([rivalOf(plain.rival), rivalOf(proud.rival), proud.rival.bot], ['dozy', 'dozy', true]); assert.deepEqual(tapped.rival.name, bot.name); assert.ok(two.every((r) => r.rival && !r.rival.bot && rivalOf(r.rival) === ''));
+  for (const { heard } of [proud, tapped]) { const i = heard.findIndex(gag), g = heard[i], s = heard[i - 1], p = heard.slice(i).find((m) => m.k === 'point'); assert.deepEqual([s.k, s.by, s.at + s.T], ['shot', 0, g.at], 'right behind your stroke'); assert.deepEqual(g, { t: 'ev', k: 'gag', who: 1, yes: 'trip', at: g.at }); assert.equal(p.who, 0); }
 });

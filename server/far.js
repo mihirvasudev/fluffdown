@@ -50,7 +50,7 @@ export class Far {
     const m = new Remote(this, relay, d); this.games.set(m.id, m); for (const c of d.ps) c.farAt = m.at;
     m.timers.push(setTimeout(() => { if (!m.in[0] || !m.in[1]) { m.in.forEach((x, i) => x || this.shun(d.ps[i], relay.id)); this.back(m); } }, ARRIVE), setTimeout(() => this.back(m), LONGEST)); return m;
   }
-  ticket(m, s) { const { d, relay } = m; return { url: relay.url, ticket: sign(this.secret, 'seat', { m: m.id, s, r: relay.id, g: d.game, n: d.song, b: d.bot ? 1 : 0, w: d.wait ?? 25000 }) }; }
+  ticket(m, s) { const { d, relay } = m; return { url: relay.url, ticket: sign(this.secret, 'seat', { m: m.id, s, r: relay.id, g: d.game, n: d.song, b: d.bot ? 1 : 0, w: d.wait ?? 25000, p: d.pride, l: d.lead }) }; }
   cancel(m, left) { for (const l of this.lines) if (l.id === m.relay.id && l.ws.readyState === 1) l.ws.send(JSON.stringify({ t: 'cancel', m: m.id, left })); }
   /** Somebody has tapped Leave. Their page tells the match server too, but its line may be the one that is broken. */
   leave(m, s) { for (const l of this.lines) if (l.boot === m.boot && l.ws.readyState === 1) l.ws.send(JSON.stringify({ t: 'leave', m: m.id, s })); }
