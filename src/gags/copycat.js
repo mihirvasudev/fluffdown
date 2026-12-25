@@ -126,13 +126,18 @@ const sulk = {
   },
 };
 
-/** He has won. But you are lying down. So he lies down, too, exactly like you. */
-const flop = {
-  id: 'same', len: 2.2, stay: true, play(s, u) {
-    s.groove = 0; s.rival.front = u < 1; if (u < 0.55) { s.party(u); s.face('happy'); if (s.once('won')) { s.snd('cheer', 0.4); s.hop(3); } return; } if (u < 1.05) { s.arms(150, 170, 150, 170); s.face('wow'); if (u > 0.6) s.freeze(); if (u > 0.62) s.look('wow', 1.5); return; }
-    if (s.me?.tum) s.once('lies'); const awake = s.did.has('lies') && !s.me.tum; if (awake) { s.echo(0.5); s.face('smile'); return; } // you are up again? Then so is he
-    const f = s.cut(fall(u, 1.05, 0.2)), t = u < 2.2 ? -1 : (u - 2.2) % 3.4, w = Math.floor((u - 2.2) / 3.4), peep = t > 1.1 && t < 2.1; s.turn(1.25 * f); s.board(-1.5 * f, 1.57); s.go(0.95 * f); s.arms(100, 100, 100, 100); s.foot(0, 0.26, 0.1, 0.06); s.foot(1, -0.26, 0.1, 0.06); const r = s.cut(seg(u, 1.05, 1.22) ** 2); s.put(frame(s), s.at(0.25 * r, mix(1.75, 0.09, r), mix(0.62, 0.75, r)), 1, 0, 0, 1.55 * r); if (u > 1.25 && s.once('floor')) { s.thud(s.at(-0.3)); }
-    s.face(peep ? 'wow' : 'sleep'); if (u > 1.5) s.freeze(); if (peep) { s.look('wow', 1.4); if (s.once(`${w}peep`)) s.toy('sniff'); }
+/** He has won, and wants to shake hands with the winner. That one lives in the mirror. Nobody there? Oh, of course: he has to be that one as well. */
+const REACH = [0, -0.12, 1, 0, 0.08, 1]; // an arm straight out in front of him
+const both = {
+  id: 'both', len: 3.3, stay: true, play(s, u) {
+    s.groove = 0; if (u < 0.6) { s.rival.front = true; s.party(u); s.face('happy'); if (s.once('won')) { s.snd('cheer', 0.4); s.hop(3); } return; }
+    const T = 1.35, n = Math.floor((u - 0.6) / T), t = u - 0.6 - n * T, m = n % 3, d = m ? 1 : -1, k = s.cut(ease(seg(t, 0, 0.3))), c = m === 2 ? 1 - k : m ? 1 : k, h = ease(seg(t, 0.4, 0.52)) * (1 - seg(t, 1.27, 1.35)), loud = n < 3; // left, right, and then both of them
+    s.put(frame(s, m === 2), s.at(0, mix(1.75, 0.82, c), mix(0.62, 0.05, c)), 1, 0, 1.12 * c); drop(s, s.cut(seg(u, 0.6, 0.74) ** 2), 0.8, 1.7); if (loud && s.once(`run${n}`)) s.toy('flap');
+    if (m === 2) { // he shakes hands with himself, and is very pleased for him
+      const w = seg(t, 0.4, 0.5) * Math.sin((t - 0.4) * (s.calm ? 9 : 21)); s.go(0.78 * (1 - k)); s.arms(38, -98, 38, -98); s.p[2] = s.p[8] = 0.45; s.p[5] = s.p[11] = 0.75; s.p[4] = s.p[10] = 0.25 + 0.75 * w; s.p[NOD] = 0.14 * w; s.face('happy'); if (t > 0.4 && loud && s.once('me')) s.toy('note', { semi: 7 }); return;
+    }
+    const a = m ? mix(-0.78, 0.78, k) : -0.78 * k, f = ease(seg(t, 0.28, 0.42)); s.go(a, m ? -0.6 * hump(k) : 0); s.turn(m ? mix(1.3, -1.2, f) : 1.2 * k); if (t < 0.3) s.run(5);
+    s.arms(8, 4, 8, 4); for (let j = 0; j < 6; j++) s.p[(m ? 0 : 6) + j] = mix(s.p[(m ? 0 : 6) + j], REACH[j], h); s.p[LEAN] = 0.14 * h; s.face(t < 0.84 ? 'happy' : 'wow'); if (t > 0.56) s.freeze(); if (t > 0.84) { s.look('wow', m ? 1.25 : 1.5); if (loud && s.once(`oh${n}`)) s.toy('ooh', { semi: m * 2 }); }
   },
 };
-export default { trip: [wash, hoop, crooked], save: [pane], cheer: [cup, legs], enter: [mirrored], again: [lift], wait: [lean], lose: [sulk], win: [flop] };
+export default { trip: [wash, hoop, crooked], save: [pane], cheer: [cup, legs], enter: [mirrored], again: [lift], wait: [lean], lose: [sulk], win: [both] };
