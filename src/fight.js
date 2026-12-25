@@ -81,7 +81,7 @@ class Fighter {
   gaze(k) { const h = this.av.head, to = this.e2; h.parent.updateWorldMatrix(true, false); this.G.W.cam.getWorldPosition(to); h.parent.worldToLocal(to).sub(h.position).normalize(); this.e1.set(0, 0, 1).applyQuaternion(h.quaternion); this.e3.setFromUnitVectors(this.e1, to); h.quaternion.premultiply(this.e4.identity().slerp(this.e3, k)); }
   /** You normally show the camera your back, but not when it is your big moment. */
   get turned() { const k = this.act?.k; return !this.i && (k === 'win' || k === 'roar') ? -1 : 1; }
-  dispose() { this.has.forEach((m) => m.removeFromParent()); this.rig.removeFromParent(); this.av.dispose(); this.rib.forEach((r) => { r.g.dispose(); r.mat.dispose(); }); this.mane.geometry.dispose(); }
+  dispose() { const { dress: D, app } = this.G; if (this.i) { if (D.id) (app.worn ||= {})[D.id] = D.worn.slice(-4); D.dispose(); } /* what still sticks to him he wears in the town and in his next match */ this.has.forEach((m) => m.removeFromParent()); this.rig.removeFromParent(); this.av.dispose(); this.rib.forEach((r) => { r.g.dispose(); r.mat.dispose(); }); this.mane.geometry.dispose(); }
 }
 
 /** How many fights this device has seen. The first one has almost no words and one button. n: so many more. */
@@ -447,7 +447,6 @@ export class FightGame {
       if (!isPhone && ['asking', 'waking'].includes(H) && !this.tapping(20000)) this.talk = now + 900; /* a camera that is only waking up: no lesson about keys, its own sign says what is going on. Fingers are explained at once */ else if (L && this.n < 3) { this.told.did(L[0]); this.tell(L[1][mode]); } }
   }
   dispose() {
-    if (this.id) (this.app.worn ||= {})[this.id] = this.dress.worn.slice(-4); this.dress.dispose(); // before the bodies go
     const { app, W } = this, T = app.tracker; for (const [k, f] of [['keydown', this.kd], ['keyup', this.ku], ['pointerdown', this.pd], ['pointermove', this.pm], ['pointerup', this.pu], ['pointercancel', this.pu], ['blur', this.bl], ['resize', this.rs]]) removeEventListener(k, f); T.onMove = T.onHand = null; T.mover.ask = ''; T.mover.finish = false; T.brawl(false); for (const t of ['wt', 'wt2', 'cutT', 'cvT']) clearTimeout(this[t]); this.f.forEach((f) => f.dispose()); this.f = null; this.air?.forEach((m) => { m.geometry.dispose(); m.material.dispose(); }); this.fx.dispose(); W.scene.remove(this.g); W.ringG.visible = false; this.clean(false); W.lines = 0; app.audio.stop(); app.hud.innerHTML = '';
     clearTimeout(this.stuckT); if (this.lent) W.cam.removeFromParent();
   }
