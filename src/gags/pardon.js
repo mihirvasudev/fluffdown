@@ -1,7 +1,12 @@
 // Pardon is too polite. He bows, whatever is on its way.
 import * as THREE from 'three';
-import { seg, ease, mix, hump, fall, spring, lump, ball, box, tor, PAPER, INK, PITCH, NOD, TILT, LEAN, HIGH } from '../gags.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { seg, ease, mix, hump, fall, spring, lump, ball, tor, PAPER, INK, PITCH, NOD, TILT, LEAN, HIGH } from '../gags.js';
 
+/** Soft edges, but coarse ones: nobody sees more, and a phone has less to do. */
+const box = (x, y, z, r = 0.03) => new RoundedBoxGeometry(x, y, z, 1, r);
+/** Made early, so that nothing stutters later, and kept under the floor: a thing without a place would stand in the middle of the court. */
+const early = (s, k, make) => s.put(s.thing(k, make), s.at(0, -9));
 const BOTH = [0, 1], cut1 = (v) => Math.max(-1, Math.min(1, v));
 
 /** One hand on his belly, the other one far out: that is how he bows. k: how deep. The belly arm goes there and back past his legs, so the racket is never in front of his face. */
@@ -90,7 +95,7 @@ const holes = () => lump([-1, 1].flatMap((i) => [[ball(0.15, 20, 14).scale(1, 1.
 /** He bows so low that his cape comes down over his head. */
 const ghost = {
   id: 'ghost', hit: 0.42, len: 1.75, play(s, u) {
-    const d = ease(seg(u, 0.02, 0.24)) * (1 - ease(seg(u, 0.28, 0.42))), off = seg(u, 1.34, 1.52), e = ease(off); if (u < 0.28) { bow(s, 1.1 * d); if (s.once('swish')) s.toy('dive', { semi: -5, vol: 0.6 }); return; }
+    const d = ease(seg(u, 0.02, 0.24)) * (1 - ease(seg(u, 0.28, 0.42))), off = seg(u, 1.34, 1.52), e = ease(off); if (u < 0.28) { bow(s, 1.1 * d); if (s.once('swish')) s.toy('dive', { semi: -5, vol: 0.6 }); if (u < 0.1) early(s, 'sheet', sheet); else if (u < 0.2) early(s, 'holes', holes); return; }
     if (off < 1) { s.av.drop = 0; s.put(s.thing('sheet', sheet), s.on('head', 0, -0.2 * off, -0.9 * off), s.big * 1.04 * (1 - 0.3 * off), 0, 0, -1.2 * off); }
     s.over(1.1 * d); s.arms(mix(78, 40, e), mix(96, 100, e), mix(78, 40, e), mix(96, 100, e)); s.p[5] = s.p[11] = 0.8 * e; s.face('wow'); if (u > 0.42 && s.once('hush')) s.toy('flap');
     if (u > 0.46 && u < 0.86) s.freeze(); else if (u > 0.86 && u < 1.34) { s.look('wow', 1.5); s.put(s.thing('holes', holes), s.on('head', 0, 0.09, 0.47), s.big); if (s.once('look')) s.toy('boo'); }
