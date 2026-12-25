@@ -111,7 +111,7 @@ const lift = {
 /** He does what you do. Then it takes him too long, and he leans on his frame. */
 const lean = {
   id: 'lean', len: 6, stay: true, play(s, u) {
-    const t = u % 6, w = Math.floor(u / 6); s.groove = 0; s.rival.front = true; if (t < 2.6 || t > 5.2) { s.echo(0.5); s.face('smile'); return; }
+    const t = (u + 1.4) % 6, w = Math.floor((u + 1.4) / 6); s.groove = 0; s.rival.front = true; if (t < 2.6 || t > 5.2) { s.echo(0.5); s.face('smile'); return; } // the first time he loses patience sooner
     const k = ease(seg(t, 2.6, 2.85)), f = s.cut(fall(t, 3.5, 0.16)), up = s.cut(ease(seg(t, 4.75, 4.95))), roll = ease(seg(t, 3.46, 3.9)), back = ease(seg(t, 4.95, 5.2));
     s.put(frame(s), s.at(mix(mix(0, 0.78, k) + 1.05 * roll, 0, back), mix(mix(1.75, 0.8 - 0.18 * roll, k), 1.75, back), mix(mix(0.62, 0, k), 0.62, back)), 1, -1.57 * roll * (1 - back)); drop(s, down(t, 2.6, 5.2), 0.7, 0.9);
     s.board((0.2 * k + 1.28 * f) * (1 - up), 1.57); s.go(-0.62 * f * (1 - up)); s.arms(mix(40, mix(80, 150, f), k), mix(70, mix(150, 170, f), k), 40, -44); s.p[11] = 0.3; if (t < 3.5) { s.foot(0, 0.16, 0.08, 0.02); s.foot(1, mix(-0.24, 0.42, k), 0.08 + 0.06 * k, 0.12, 0.7 * k); s.face('sleep'); return; }
