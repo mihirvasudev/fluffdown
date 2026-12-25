@@ -148,7 +148,7 @@ export class TennisGame {
   /** The card with the two of you goes earlier, and he arrives: in all his glory, or in short when there is no time for that. */
   enter() {
     this.show.loaded.then(() => {
-      if (this.gone || this.phase !== 'wait') return; const left = this.t0 - performance.now(), long = left > 2600, g = this.show.play(long ? 'enter' : 'again', { hit: this.t0 }); if (!g) return; const ms = Math.max(300, left - g.len * 1000 - 350);
+      if (this.gone || this.phase !== 'wait') return; const left = this.t0 - performance.now(), long = left > 2600, g = left > 800 && this.show.play(long ? 'enter' : 'again', { hit: this.t0 }); if (!g) return; const ms = Math.max(300, left - g.len * 1000 - 350);
       this.app.closeVersus(ms); if (long) this.soon(ms + 500, () => this.say(`First to ${WIN_POINTS}!`, 'small', 1900));
     });
   }
@@ -287,10 +287,13 @@ export class TennisGame {
   grab(p, side, c) { const a = this.aim(1, side, this.ball.position), o = side > 0 ? 0 : 6; for (let j = 0; j < 6; j++) p[o + j] = mix(p[o + j], a[j], c); }
   /** Where the ball is while he serves, ms after it went up. First it lies on his racket. Then it goes up beside his big head, where everybody can see it, and over it: if he lets it fall that is where it comes down, and from there it hops back. */
   juggle(ms, o) {
-    const { app, W } = this, v = this.mv[1], a = this.av[1], h = this.size[1], k = cl(ms / (TOSS.top * 2)), x = v.x - 0.56 * h; o.set(x + 0.64 * h * soft(cl(k * 2)), h * (1.25 + 5.4 * k * (1 - k)), v.z + 0.45 * (1 - k)); if (ms < TOSS.top + MISS) { this.bonk = null; return o; }
+    const { app, W } = this, v = this.mv[1], a = this.av[1], h = this.size[1], k = cl(ms / (TOSS.top * 2)), x = v.x - 0.56 * h; o.set(x + 0.64 * h * soft(cl(k * 2)), h * (1.25 + 6.2 * k * (1 - k)), v.z + 0.45 * (1 - k)); if (ms < TOSS.top + MISS) { this.bonk = null; return o; }
     let B = this.bonk; if (!B) { B = this.bonk = { ms: 0, p: V() }; app.audio.fx('whoosh'); }
-    if (!B.ms) { a.headWorld(B.p); B.p.y += 0.2; if (o.y > B.p.y && k < 1) return o; B.ms = ms; if (k < 0.95) { B.p.x = o.x; a.setFace('oops', 0.8); a.land = 1; this.show.rival.knock(1); app.audio.fx('bonk'); W.sparks.emit({ at: B.p, n: 5, colors: ['#ffe14a', '#fff'], size: 0.45, speed: 3, up: 2, life: 0.8, shape: 1, gravity: 2 }); } }
-    const c = cl((ms - B.ms) / (1640 - B.ms)); return o.set(mix(B.p.x, x, c), mix(B.p.y, 1.25 * h, c) + 1.3 * h * c * (1 - c), mix(B.p.z, v.z + 0.45, c));
+    if (!B.ms) { // it comes down where his head is by now, or on whatever is on it
+      const q = this.show.rival.hook('ball', B.p), c = cl((ms - TOSS.top - MISS) / 130); q.y += 0.2; o.x = mix(o.x, q.x, c); o.z = mix(o.z, q.z, c); if (o.y > q.y && k < 1) return o; B.ms = ms;
+      if (k < 0.95) { a.setFace('oops', 0.8); a.land = 1; this.show.rival.knock(1); app.audio.fx('bonk'); W.sparks.emit({ at: q, n: 5, colors: ['#ffe14a', '#fff'], size: 0.45, speed: 3, up: 2, life: 0.8, shape: 1, gravity: 2 }); }
+    }
+    const c = cl((ms - B.ms) / (1640 - B.ms)), p = B.p; return o.set(mix(p.x, x, c), mix(p.y, 1.25 * h, c) + 1.3 * h * c * (1 - c), mix(p.z, v.z + 0.45, c));
   }
   /** The ball was his: arms out for balance, and then the dust off your trousers. In less than a second it is forgotten. t: seconds. */
   stumble(t) {
