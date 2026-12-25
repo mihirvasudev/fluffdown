@@ -71,16 +71,16 @@ const print = (rim, ring) => () => lump([[tor(0.33, 0.035, 40).scale(1.12, 0.84,
 /** A racket is a hand mirror, too. How beautiful he is! Then your ball comes, and the mirror gives him a kiss. */
 const mirror = {
   id: 'mirror', hit: 0.85, len: 2.1, play(s, u) {
-    const n = u < 0.4 ? 0 : u < 0.62 ? 1 : 2, q = ease(seg(u, 0.02, 0.18)), on = seg(u, 0.85, 0.91) ** 2, off = ease(seg(u, 1.2, 1.3)), l = ease(seg(u, 1.52, 1.62)), z = ease(seg(u, 1.9, 2.05)), k = (u < 0.85 ? q : l) * (1 - z), turn = 0.85 * (u < 0.85 ? q : u < 1.52 ? 1 - on : l * (1 - z));
+    const n = u < 0.4 ? 0 : u < 0.62 ? 1 : 2, q = ease(seg(u, 0.02, 0.18)), on = seg(u, 0.85, 0.91) ** 2, off = ease(seg(u, 1.1, 1.18)), l = ease(seg(u, 1.46, 1.56)), z = ease(seg(u, 1.9, 2.05)), k = (u < 0.85 ? q : l) * (1 - z), turn = 0.85 * (u < 0.85 ? q : u < 1.46 ? 1 - on : l * (1 - z));
     s.turn(turn); s.groove = 0; s.arms(mix(40, 62, k), mix(100, 122, k), mix(40, [46, 132, 100][n], k), mix(100, [208, 236, 190][n], k)); s.p[2] = 1.3 * k; s.p[5] = mix(0.8, 1.2, k); s.p[8] = n === 2 ? 0.5 * k : 0; s.p[11] = mix(0.8, n ? 0 : 0.5, k); s.p[HAND] = 1;
     s.put(s.racket(1), s.fly(s.mark('far', s.on('far')), s.at(-1.05, 0.05, 0.2), seg(u, 0, 0.16), 0.1), 1, 0, 0, -HALF * seg(u, 0, 0.16)); const glass = s.on('hand'), nose = s.on('head', 0, -0.6, 0.48);
     if (u < 0.85) { // three poses for the mirror
       s.p[TILT] = [-0.3, 0.35, -0.1][n] * k; s.p[NOD] = [0.15, 0.3, -0.05][n] * k; s.p[LEAN] = [-0.12, 0.12, 0.2][n] * k; s.face(['smile', 'happy', 'wow'][n]); if (s.once(n)) { s.toy('plip', { semi: 4 * n }); s.stars(s.on('hand', 0.1, 0.9, 0.1), 0.35); } s.put(s.racket(0), glass, 1, 0, turn); return s.meet(s.on('hand', 0, 0.6, 0));
     }
     if (s.once('kiss')) { s.snd('bonk'); s.stars(s.on('head', 0, 0, 0.5)); s.shake(0.5); s.jolt(1); } if (on >= 1) s.put(s.side > 0 ? s.thing('print', RACKET) : s.thing('print2', BLUE), s.on('head', 0, 0, 0.27), s.big * (1 - z), 0, turn);
-    if (u < 1.3) { s.put(s.racket(0), u < 1.2 ? s.fly(glass, nose, on) : s.fly(nose, glass, off), 1.12, 0.35 * off, turn); s.arms(62, mix(74, 110, off), 62, 74); s.p[HAND] = 2 - Math.round(off); s.p[FAR] = 2; s.p[PITCH] = -0.22 * on * (1 - off); s.p[HIGH] = -0.05; if (u > 0.95 && u < 1.2) s.freeze(); return; }
-    if (u < 1.52) { s.look('wow', 1.8); s.arms(40, 100, 40, 60); if (s.once('look')) s.toy('boop'); return; }
-    s.put(s.racket(0), glass, 1, 0, turn); s.face('happy'); s.p[TILT] = 0.3 * k; s.p[LEAN] = 0.12 * k; if (u > 1.62 && s.once('gorgeous')) { s.toy('ooh', { semi: 5 }); s.stars(s.on('hand', 0.1, 0.9, 0.1), 0.5); }
+    if (u < 1.18) { s.put(s.racket(0), u < 1.1 ? s.fly(glass, nose, on) : s.fly(nose, glass, off), 1.12, 0.35 * off, turn); s.arms(62, mix(74, 110, off), 62, 74); s.p[HAND] = 2 - Math.round(off); s.p[FAR] = 2; s.p[PITCH] = -0.22 * on * (1 - off); s.p[HIGH] = -0.05; if (u > 0.93 && u < 1.1) s.freeze(); return; }
+    if (u < 1.46) { s.look('wow', 1.8); s.arms(40, 100, 40, 60); if (s.once('look')) s.toy('boop'); return; }
+    s.put(s.racket(0), glass, 1, 0, turn); s.face('happy'); s.p[TILT] = 0.3 * k; s.p[LEAN] = 0.12 * k; if (u > 1.56 && s.once('gorgeous')) { s.toy('ooh', { semi: 5 }); s.stars(s.on('hand', 0.1, 0.9, 0.1), 0.5); }
   },
 };
 
