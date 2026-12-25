@@ -30,6 +30,7 @@
 //   still     s.freeze(): nothing on him moves in this picture, only a look may grow
 //   face      s.look(face, size): THE LOOK    s.watch(p): looks at a point    s.face('smile' 'wow' 'happy' 'oops' 'sleep')    s.eyes(x, y)    s.screen('ring', u): Blip    s.doze(k, bubble): Dozy
 //   pose      s.arms(a, b, c, d): upper and lower arm on the middle's side, then the other; 0 hangs, 90 straight out, 180 up    s.move('plane'): any of MOVES in shared/pose.js    s.ready(t)    s.party(t)    s.echo(.5): what YOU did half a second ago
+//             s.ear(i, a, long): Dozy's ear does as it likes, a: how far out from upright, long: how far it is stretched; 0 is the straight one, 1 the bent one, s.on('ear' or 'ear1', 0.02, 0.66) is the tip
 //             s.p[NOD] …: single numbers of the pose, + is towards the middle    s.run(n): n steps a second on the spot (when he moves over the floor he walks by himself)    s.foot(0, x, y, z, turn)    s.groove: how much he bobs
 //   points    s.at(x, y, z)    s.on('head' 'body' 'hand' 'far' 'prop', x, y, z): on him, from the middle of the part; 'hand' is the one on the middle's side, 'far' the other    s.next('ball'): where the next souvenir will sit    s.you(x, y, z): at your figure
 //             s.fly(a, b, k, h): on the way from a to b, h high    s.mark('here', p): where p was the first time    s.X(x), s.Z(z): a place in the world in his metres (the net is s.Z(0))
@@ -81,7 +82,7 @@ class Stage {
     this.v1 = V(); this.v2 = V(); this.q1 = new THREE.Quaternion(); this.q2 = new THREE.Quaternion(); this.q3 = new THREE.Quaternion(); this.m1 = new THREE.Matrix4(); this.clear(0);
   }
   get calm() { return !!this.W.calm; }
-  clear(u) { const w = this.wish; this.u = u; this.n = this.m = 0; w.x = w.y = w.z = w.yaw = w.whirl = w.tilt = w.to = w.dig = w.sit = w.flat = w.run = w.ex = w.ey = 0; w.over = w.still = w.look = w.gone = w.hidden = false; w.watch = w.meet = w.ball = null; w.face = 'smile'; w.big = 2; w.screen = ''; w.st = 0; this.on2[0] = this.on2[1] = null; this.groove = 0.25; this.rival.doze = this.rival.bubble = 0; ready(u, this.p); }
+  clear(u) { const w = this.wish; this.u = u; this.n = this.m = 0; w.x = w.y = w.z = w.yaw = w.whirl = w.tilt = w.to = w.dig = w.sit = w.flat = w.run = w.ex = w.ey = 0; w.over = w.still = w.look = w.gone = w.hidden = false; w.watch = w.meet = w.ball = null; w.face = 'smile'; w.big = 2; w.screen = ''; w.st = 0; this.on2[0] = this.on2[1] = null; this.groove = 0.25; this.rival.doze = this.rival.bubble = 0; if (this.rival.wag) this.rival.wag[0].on = this.rival.wag[1].on = false; ready(u, this.p); }
   fresh() { this.did.clear(); this.marks.clear(); }
   /** k from 0 to 1. Without movement for people who asked for less: 0, and then at once 1. */
   cut(k) { return this.calm ? (k > 0 ? 1 : 0) : k; }
@@ -128,13 +129,14 @@ class Stage {
   X(x) { return (x - this.o.x) * (this.r.x < 0 ? -1 : 1) * this.side / this.size; }
   Z(z) { return (z - this.o.z) * (this.f.z < 0 ? -1 : 1) / this.size; }
   edge(k, m = 0) { const { o, r, W: { cam } } = this, e = cam.matrixWorld.elements, w = k * this.side * Math.tan(cam.fov * Math.PI / 360) * cam.aspect, a = e[0] + w * e[8], b = e[1] + w * e[9], c = e[2] + w * e[10]; return k * m - this.side * (a * (o.x - e[12]) + b * (o.y - e[13]) + c * (o.z - e[14])) / (a * r.x + c * r.z) / this.size; }
+  ear(i, a, long = 1) { const w = this.rival.wag?.[i]; if (w) { w.on = true; w.a = a; w.long = long; } }
   crowd(x) { const a = this.X(6.3), b = this.X(-6.3); return 0.5 * Math.max(0, x - Math.max(a, b), Math.min(a, b) - x); }
   /** Where such a point is in the world, now. */
   pos(p, out = this.v1) {
     const S = this.size;
     if (p.k === 0) return out.copy(this.o).addScaledVector(this.r, p.x * this.side * S).addScaledVector(this.f, p.z * S).setY(this.o.y + p.y * S);
     if (p.k === 1) {
-      const { av, rival, side } = this, h = p.part; if (h === 'prop' && rival.prop) return rival.prop.localToWorld(out.set(p.x * side, p.y, p.z)); if (h === 'body') return av.torso.localToWorld(out.set(p.x * side, p.y + 0.35, p.z));
+      const { av, rival, side } = this, h = p.part; if (h === 'prop' && rival.prop) return rival.prop.localToWorld(out.set(p.x * side, p.y, p.z)); if (rival.ears && (h === 'ear' || h === 'ear1')) return rival.ears[h === 'ear' ? 0 : 1].e.g.localToWorld(out.set(p.x, p.y, p.z)); if (h === 'body') return av.torso.localToWorld(out.set(p.x * side, p.y + 0.35, p.z));
       if (h === 'hand' || h === 'far') return av.arms[(h === 'hand') === (side > 0) ? 0 : 1].hand.localToWorld(out.set(p.x * side, p.y + 0.08, p.z)); return av.head.localToWorld(out.set(p.x * side, p.y + 0.36, p.z));
     }
     if (p.k === 2) { this.pos(p.a, p.v); const b = this.pos(p.b, this.v2), ax = p.v.x, ay = p.v.y, az = p.v.z, k = p.x; return out.set(mix(ax, b.x, k), mix(ay, b.y, k) + 4 * p.h * S * k * (1 - k), mix(az, b.z, k)); }

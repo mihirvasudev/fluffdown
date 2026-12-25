@@ -1,6 +1,6 @@
 // Flump plays for the audience. He looks at the people, not at the ball.
 import * as THREE from 'three';
-import { seg, ease, mix, hump, fall, spring, lump, ball, box, PAPER, INK, PITCH, NOD, LEAN, TILT, YAW, HIGH, HAND, FAR } from '../gags.js';
+import { seg, ease, mix, hump, fall, spring, lump, ball, box, tor, PAPER, INK, PITCH, NOD, LEAN, TILT, YAW, HIGH, HAND, FAR } from '../gags.js';
 import { shape } from '../avatar.js';
 import { cup } from '../rivals.js';
 
@@ -64,6 +64,23 @@ const blind = {
     if (u < 0.68) { s.turn(2.8 * k); s.arms(mix(40, 100 + w, k), mix(100, 128 + w, k), mix(40, 150 - w, k), mix(100, 172 - w, k)); s.face('happy'); s.p[LEAN] = 0.2 * k * Math.sin(u * 8.5); s.groove = 0.8; s.meet(s.on('hand', 0, 0.6, 0)); if (u >= 0.62 && s.once('clap')) { s.toy('boing'); s.stars(s.on('hand', 0, 0.6, 0)); s.shake(0.4); } return; }
     const t = seg(u, 0.68, 1.02), e = 1 - ease(seg(u, 1.82, 2)), b = s.cut(ease(seg(u, 1.4, 1.56))) * e, c = ease(seg(u, 1.34, 1.42)) * e, z = ease(seg(u, 1.86, 2.06)); s.turn(1.05 * b + (s.calm ? 0 : 2.8 + (4 * Math.PI - 2.8) * (1 - (1 - t) ** 2))); s.arms(mix(mix(92, 40, z), 52, c), mix(mix(92, 100, z), -110, c), mix(mix(92, 40, z), 118, c), mix(mix(92, 100, z), 146, c)); s.groove = 0; s.p[HIGH] = mix(-0.42, -0.16, z); s.face(u < 1.38 ? 'wow' : 'happy');
     if (u > 1.02 && u < 1.36) { s.look('wow'); if (s.once('look')) s.toy('ooh'); } if (b > 0) { s.over(0.9 * b, 1.05); s.p[PITCH] = 0.4 * b; s.p[NOD] = 0.5 * b; s.p[YAW] = -0.5 * b; s.p[5] = 0.8; s.p[8] = s.p[11] = -0.5 * b; s.p[HIGH] = mix(s.p[HIGH], 0, b); if (s.once('bravo')) s.snd('cheer', 0.6); }
+  },
+};
+
+const print = (rim, ring) => () => lump([[tor(0.33, 0.035, 40).scale(1.12, 0.84, 1), rim], [tor(0.24, 0.03, 36).scale(1.12, 0.84, 1), ring], [ball(0.075, 16, 12), RED, 0, 0.02, 0.13]], 0.02), RACKET = print(GOLD, RED), BLUE = print(PAPER, '#2466c9');
+/** A racket is a hand mirror, too. How beautiful he is! Then your ball comes, and the mirror gives him a kiss. */
+const mirror = {
+  id: 'mirror', hit: 0.85, len: 2.1, play(s, u) {
+    const n = u < 0.4 ? 0 : u < 0.62 ? 1 : 2, q = ease(seg(u, 0.02, 0.18)), on = seg(u, 0.85, 0.91) ** 2, off = ease(seg(u, 1.2, 1.3)), l = ease(seg(u, 1.52, 1.62)), z = ease(seg(u, 1.9, 2.05)), k = (u < 0.85 ? q : l) * (1 - z), turn = 0.85 * (u < 0.85 ? q : u < 1.52 ? 1 - on : l * (1 - z));
+    s.turn(turn); s.groove = 0; s.arms(mix(40, 62, k), mix(100, 122, k), mix(40, [46, 132, 100][n], k), mix(100, [208, 236, 190][n], k)); s.p[2] = 1.3 * k; s.p[5] = mix(0.8, 1.2, k); s.p[8] = n === 2 ? 0.5 * k : 0; s.p[11] = mix(0.8, n ? 0 : 0.5, k); s.p[HAND] = 1;
+    s.put(s.racket(1), s.fly(s.mark('far', s.on('far')), s.at(-1.05, 0.05, 0.2), seg(u, 0, 0.16), 0.1), 1, 0, 0, -HALF * seg(u, 0, 0.16)); const glass = s.on('hand'), nose = s.on('head', 0, -0.6, 0.48);
+    if (u < 0.85) { // three poses for the mirror
+      s.p[TILT] = [-0.3, 0.35, -0.1][n] * k; s.p[NOD] = [0.15, 0.3, -0.05][n] * k; s.p[LEAN] = [-0.12, 0.12, 0.2][n] * k; s.face(['smile', 'happy', 'wow'][n]); if (s.once(n)) { s.toy('plip', { semi: 4 * n }); s.stars(s.on('hand', 0.1, 0.9, 0.1), 0.35); } s.put(s.racket(0), glass, 1, 0, turn); return s.meet(s.on('hand', 0, 0.6, 0));
+    }
+    if (s.once('kiss')) { s.snd('bonk'); s.stars(s.on('head', 0, 0, 0.5)); s.shake(0.5); s.jolt(1); } if (on >= 1) s.put(s.side > 0 ? s.thing('print', RACKET) : s.thing('print2', BLUE), s.on('head', 0, 0, 0.27), s.big * (1 - z), 0, turn);
+    if (u < 1.3) { s.put(s.racket(0), u < 1.2 ? s.fly(glass, nose, on) : s.fly(nose, glass, off), 1.12, 0.35 * off, turn); s.arms(62, mix(74, 110, off), 62, 74); s.p[HAND] = 2 - Math.round(off); s.p[FAR] = 2; s.p[PITCH] = -0.22 * on * (1 - off); s.p[HIGH] = -0.05; if (u > 0.95 && u < 1.2) s.freeze(); return; }
+    if (u < 1.52) { s.look('wow', 1.8); s.arms(40, 100, 40, 60); if (s.once('look')) s.toy('boop'); return; }
+    s.put(s.racket(0), glass, 1, 0, turn); s.face('happy'); s.p[TILT] = 0.3 * k; s.p[LEAN] = 0.12 * k; if (u > 1.62 && s.once('gorgeous')) { s.toy('ooh', { semi: 5 }); s.stars(s.on('hand', 0.1, 0.9, 0.1), 0.5); }
   },
 };
 
@@ -162,4 +179,4 @@ const winner = {
     s.put(g, s.at(x, 2.5 + 1.3 * lift + 0.2 * hump(seg(u, 0.66, 0.8)) + 0.06 * Math.abs(step), 0.1), 2.1, Math.PI + 0.07 * step); if (u > 0.76 && u < 1.2) s.freeze(); if (lift > 0.5) { s.look('wow', 1.4); if (u < 7 && s.once(Math.floor((u - 1.2) / 5))) s.toy('boop'); } if (l > 1.15 && l < 1.2 && u < 7) s.knock(0.5);
   },
 };
-export default { trip: [crowd, nail, opera], save: [blind], cheer: [collar, kiss], enter: [star], again: [again], wait: [juggler], lose: [swan], win: [winner] };
+export default { trip: [crowd, nail, opera], save: [blind, mirror], cheer: [collar, kiss], enter: [star], again: [again], wait: [juggler], lose: [swan], win: [winner] };

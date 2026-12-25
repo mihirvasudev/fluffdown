@@ -69,6 +69,24 @@ const trampoline = {
   },
 };
 
+/** He sleeps, but one of his ears is awake, and it can play. */
+const ears = {
+  id: 'ears', hit: 0.85, len: 2.1, play(s, u) {
+    const mine = s.side > 0 ? 1 : 0, DOWN = 2.04, k = ease(seg(u, 0, 0.24)) * (1 - ease(seg(u, 1.44, 1.5))), dip = Math.max(hump(seg(u, 0.48, 0.62)), hump(seg(u, 1.12, 1.26))); // mine: the hand beside the straight ear
+    nod(s, u, k); s.p[TILT] = 0.4 * k - 0.3 * hump(seg(u, 0.8, 1.05)); s.groove = 0; const h = s.side * (0.5 * s.p[LEAN] + s.p[TILT]); // h: how far his head hangs to one side, and the ear with it
+    // the ear: up, a look round, down to the hand for the racket, take aim, and
+    const w = mix(u < 0.48 ? 0.4 * Math.sin(seg(u, 0.38, 0.48) * 6.28) : u < 0.79 ? 1.82 * ease(seg(u, 0.5, 0.6)) + 0.14 * Math.sin((u - 0.66) * 36) * seg(u, 0.66, 0.68) * (1 - seg(u, 0.76, 0.79)) : u < 0.96 ? mix(1.82, 0.37, seg(u, 0.79, 0.93)) : mix(0.37, 1.82, ease(seg(u, 0.98, 1.12))), 2.25, dip);
+    let a = u < 0.48 ? mix(DOWN, h + w, spring(u, 0.3, 0.07, 0.3)) : h + w, long = 1 + 0.1 * seg(u, 0.3, 0.34) + 0.8 * dip;
+    if (u > 1.2) { // one for you, one for me. Oh! He is awake. Down, and nobody has seen anything
+      const v = ease(seg(u, 1.2, 1.3)), five = ease(seg(u, 1.33, 1.37)), drop = ease(seg(u, 1.72, 1.82)); a = mix(mix(mix(h + 2.25, 0.7, v), -0.04, five), DOWN, drop); long = mix(mix(long, 1.02, v), 1, drop); if (u < 1.86) s.ear(1, mix(mix(mix(DOWN, 0.45, v), -0.52, five), DOWN, drop), mix(1 + 0.6 * v, 1, drop));
+    }
+    s.doze(u < 1.44 ? k : u < 1.82 ? 0.3 : 1 - ease(seg(u, 1.92, 2.05))); if (u > 0.3 && u < 1.86) s.ear(0, a, long); if (u > 0.54 && u < 1.2) s.put(s.racket(mine), s.on('ear', 0.02, 0.62), 1, -s.side * w);
+    if (u > 0.06 && s.once('zzz')) s.toy('snore', { vol: 0.7 }); if (u > 0.32 && s.once('hello')) s.toy('boop', { semi: 7 }); if (u < 0.85) return s.meet(s.on('ear', 0.02, 1.2)); if (s.once('back!')) { s.toy('boing', { semi: 5 }); s.stars(s.on('ear', 0.02, 1.2)); s.shake(0.3); }
+    if (u > 1.36 && s.once('five')) { s.toy('pop!', { semi: 7 }); s.stars(s.on('ear', 0.02, 0.6), 0.5); }
+    if (u > 1.46 && u < 1.72) { s.face('wow'); s.eyes(0, 1); s.p[NOD] = 0.3; if (u > 1.54) s.freeze(); } else if (u >= 1.72 && u < 1.98) { s.face('smile'); s.eyes(0.9 * Math.sign(1.86 - u), 0.2); if (s.once('innocent')) s.toy('whistle', { vol: 0.6 }); }
+  },
+};
+
 /** He jumps for joy. It is so nice up there that he lies down, and sleeps. */
 const hover = {
   id: 'hover', hit: 0.98, len: 1.8, play(s, u) {
@@ -151,4 +169,4 @@ const nest = {
     if (o >= 1) { if (s.once('in')) { s.toy('blub', { semi: -5 }); s.shake(0.4); } s.foot(0, 0.2, 0.05 + 0.05 * w, 0.06 + 0.16 * w, -0.4); s.foot(1, -0.2, 0.06 - 0.05 * w, 0.06 - 0.16 * w, -0.2); const t = (u - 2.1) % 3, n = Math.floor((u - 2.1) / 3), q = 0.1 + 0.16 * seg(t, 0, 1); if (u > 2.1 && t < 2.2) { const e = s.thing('snot', glass); e.material.uniforms.w.value = Math.sqrt(1 - (1 - Math.min(0.3, 0.03 / q)) ** 2); s.put(e, s.at(1.45 + 0.4 * seg(t, 0, 2.2) + 0.07 * Math.sin(t * 5), 1.35 + 1.05 * t * 0.7, 0.55), q); } else if (u > 2.1 && n < 4 && s.once(n)) s.toy('plip', { semi: 5, vol: 0.5 }); }
   },
 };
-export default { trip: [bubble, lean, globe], save: [trampoline], cheer: [hover, pillow], enter: [bed], again: [bed2], wait: [sheep], lose: [tuck], win: [nest] };
+export default { trip: [bubble, lean, globe], save: [trampoline, ears], cheer: [hover, pillow], enter: [bed], again: [bed2], wait: [sheep], lose: [tuck], win: [nest] };

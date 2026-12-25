@@ -9,6 +9,7 @@
 //   r.rest(pose, t)    how he waits. Call it in every picture in which he only stands about; gives the pose back
 //   r.vain = 0..1      how far ahead he is: his thing gets bigger, or sinks lower
 //   r.doze = 0..1      Dozy: ears down, eyes shut, -1 is ears stiff. r.bubble = 0..1 the bubble at his nose
+//   r.wag[0 or 1]      Dozy: an ear with a will of its own, { on, a: how far out from upright, long }. 0 is the straight one, 1 the bent one
 //   r.screen('ring', secs)   Blip: a picture instead of his face, for this one picture (SCREENS lists them). r.screen('') is his face again
 //   r.knock(1)         his thing wobbles
 //   r.dispose()        everything he has on is thrown away (the figure itself is not)
@@ -105,7 +106,7 @@ export class Rival {
   constructor(av, id = '') {
     Object.assign(this, { av, id, worn: [], on: [], vain: 0, doze: 0, bubble: 0, t: 0, idle: 0, waits: false, ear: 0, bub: 0, ka: 0, kv: 0, neck: 0, shown: '', step: -1, prop: null, extra: [], wet: [], taken: new Set() }); this.tmp = V(); this.lo = V(); this.mid = V(); this.back = V(0, 0.9, -0.2); if (!id) return; av.extra = this;
     const P = PROP[id]; if (P) { this.prop = P.make(); this.prop.position.set(...P.at); av[P.on].add(this.prop); this.extra.push(this.prop); }
-    if (id === 'dozy') { this.pop = bubble(); av.head.add(this.pop); this.moons = moons(); av.shell.add(this.moons); this.extra.push(this.pop, this.moons); this.ears = av.springs.slice(0, 2).map((e) => ({ e, x: e.x, z: e.z })); }
+    if (id === 'dozy') { this.pop = bubble(); av.head.add(this.pop); this.moons = moons(); av.shell.add(this.moons); this.extra.push(this.pop, this.moons); this.ears = av.springs.slice(0, 2).map((e) => ({ e, x: e.x, z: e.z })); this.wag = [{ on: false, a: 0, long: 1 }, { on: false, a: 0, long: 1 }]; }
     if (id === 'blip') { this.cable = new Limb(ink(INK, { rest: true, key: 'cable' }), () => 0.035, { n: 18, m: 8 }); this.plug = plug(); av.root.add(this.cable.mesh, this.plug); this.extra.push(this.cable.mesh, this.plug); this.lies = null; this.aerials = av.springs.slice(0, 2).map((e) => ({ e, z: e.z })); }
     if (id === 'clonk') { this.spoon = this.make('spoon'); this.spoon.position.set(0, 0.24, -0.02); this.spoon.rotation.z = HALF; this.spoon.visible = false; av.arms[0].hand.add(this.spoon); this.extra.push(this.spoon); }
   }
@@ -150,6 +151,7 @@ export class Rival {
     }
     if (this.ears) {
       const e = Math.max(this.doze, this.vain * 0.35 * (this.doze < 0 ? 0 : 1)); this.ear += (e - this.ear) * k(this.doze < 0 ? 40 : 11); this.ears.forEach((o, i) => { const s = i ? -1 : 1, d = this.ear; o.e.z = d < 0 ? o.z * (1 + d * 0.6) : o.z + s * 1.9 * d; o.e.x = o.x + 0.35 * Math.max(0, d); });
+      this.ears.forEach((o, i) => { const w = this.wag[i]; if (!av.own) w.on = false; if (w.on) { o.e.z = i ? -w.a : w.a; o.e.x = o.x; } o.e.g.scale.y = w.on ? w.long : 1; });
       this.bub += (this.bubble - this.bub) * k(this.bubble > this.bub ? 9 : 60); const b = this.bub, q = b * (1 + 0.05 * Math.sin(this.t * 5.4)); this.pop.visible = b > 0.012; if (this.pop.visible) { this.pop.material.uniforms.w.value = Math.sqrt(1 - (1 - Math.min(0.3, 0.03 / b)) ** 2); this.pop.scale.set(q, q * (1 + 0.05 * Math.sin(this.t * 4.1)), q); this.pop.position.set(0.1, 0.22 - b * 0.45, 0.42 + b * 0.7); } if (this.waits || !av.own) { this.doze = 0; this.bubble = 0; } // said again in every picture, by rest() or by a gag
     }
     if (this.aerials) { this.aerials.forEach((o, i) => { o.e.z = o.z + (i ? -1 : 1) * 0.85 * this.vain; }); if (!av.own) this.screen(this.saver ? 'saver' : '', this.t); this.saver = false; }
