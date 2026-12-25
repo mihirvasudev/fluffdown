@@ -13,7 +13,7 @@ const flip = {
     const a = s.cut(ease(seg(u, 0.55, 0.76))), z = -1.95; s.arms(mix(30, 74, a), mix(62, 106, a), mix(40, 74, a), mix(-120, 106, a)); s.p[11] = 0.6 * (1 - a);
     if (u < 2.1) { // in he goes, half a turn on the way, so that his face looks at you upside down
       s.over(mix(0.72, Math.PI, a)); s.turn(Math.PI * a); s.go(0, z * a); if (u > 0.75 && s.once('in')) s.thud(s.at(0, 0, 0.1));
-      if (u > 1.24) { s.look('wow'); s.once('boop', () => s.toy('boop')); } else { s.face('wow'); if (u > 0.86) s.freeze(); } if (u > 1.7) { kick(s, u); if (s.once('flap')) s.toy('flap'); } return;
+      if (u > 1.24) { s.look('wow'); if (s.once('look')) s.toy('boop'); } else { s.face('wow'); if (u > 0.86) s.freeze(); } if (u > 1.7) { kick(s, u); if (s.once('flap')) s.toy('flap'); } return;
     }
     const b = s.cut(ease(seg(u, 2.1, 2.38))); s.over(mix(Math.PI, 2 * Math.PI, b)); s.turn(Math.PI * (1 + b)); s.go(0, z * (1 - 0.1 * b)); if (s.once('plop')) s.toy('pop!'); // out again, onto his feet
     if (u > 2.38) { if (s.once('sorry')) { s.toy('note'); s.jolt(1.2); } bow(s, 0.42 * hump(seg(u, 2.42, 2.9))); s.go(0, z * 0); } // and he begs your pardon

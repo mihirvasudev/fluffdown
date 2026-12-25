@@ -12,7 +12,7 @@ const bubble = {
     const high = s.calm ? 0.16 : 0.42, up = 1 - (1 - seg(u, 0.9, 1.04)) ** 3, down = seg(u, 1.92, 2.04) ** 2;
     if (u < 2.04) { // up in the air, stiff as a poker, and there he stays until he has understood
       s.doze(-1); s.go(0, 0, high * up * (1 - down)); s.arms(mix(16, 74, up), mix(54, 112, up), mix(16, 74, up), mix(54, 112, up)); s.p[HIGH] = 0; s.groove = 0; s.foot(0, 0.2, 0.04, 0.08, 0.7); s.foot(1, -0.2, 0.04, 0.08, 0.7); s.face('wow');
-      if (u > 1.42) { s.look('wow', 1.75); s.once('ooh', () => s.toy('ooh')); } else if (u > 1.08) s.freeze(); return;
+      if (u > 1.42) { s.look('wow', 1.75); if (s.once('look')) s.toy('ooh'); } else if (u > 1.08) s.freeze(); return;
     }
     if (s.once('floor')) { s.thud(); s.jolt(1.6); } const k = ease(seg(u, 2.08, 2.16)), l = u < 2.32 ? -1 : 1, z = ease(seg(u, 2.52, 2.72)); // did anybody see that? No? Then good night
     nod(s, u, z); s.arms(mix(74, 24, k), mix(112, 64, k), mix(74, 24, k), mix(112, 64, k)); s.p[5] = s.p[11] = 0.8 * k; s.p[YAW] = 0.75 * l * k * (1 - z); s.eyes(l * (1 - z), 0.4); if (z > 0) s.doze(z, 0.16 * z); if (s.once('who?')) s.toy('sniff');
