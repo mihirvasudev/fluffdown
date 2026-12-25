@@ -141,7 +141,7 @@ export class DanceGame {
   /** Somebody goes down, always towards the middle, and every time in another way. If the other one is still on the way down as well, their heads meet. From the second miss in a row the crowd falls over with you. */
   slip(who, left) {
     if (this.doze.on || this.over) return; if (!who) this.slipAt = performance.now() / 1000; const F = this.fall, me = F[who], o = F[1 - who], { app, W } = this, body = !who && app.tracker.see === 'body', s = this.slips[who].miss(left, body); if (who && (this.his <= this.idea || this.joke('trip', { hit: performance.now() }))) return;
-    this.av[who].setFace('oops', s.secs + 0.2); if (o.on && o.kind !== 'bonk' && o.t < 0.6 && this.next() > 0.6 && (this.both = (this.both || 0) + 1) % 3 === 1) { const secs = app.tracker.see === 'body' ? 0.8 : Math.max(0.8, Math.min(1.2, this.next())); me.start('bonk', secs); o.start('bonk', secs); this.av[1 - who].setFace('oops', secs); } else me.start(s.kind, s.secs); if (s.kind === 'spin' && me.kind === 'spin') app.audio.fx('whoosh');
+    this.av[who].setFace('oops', s.secs + 0.2); if (o.on && o.kind !== 'bonk' && o.t < 0.6 && this.next() > 0.6 && (this.both = (this.both || 0) + 1) % 3 === 1) { const secs = app.tracker.see === 'body' ? 0.8 : Math.max(0.8, Math.min(1.2, this.next())); const gap = Math.max(0, Math.abs(this.at(1)[0] - this.at(0)[0]) - 1.6) / 2; me.start('bonk', secs, gap); o.start('bonk', secs, gap); this.av[1 - who].setFace('oops', secs); } else me.start(s.kind, s.secs); if (s.kind === 'spin' && me.kind === 'spin') app.audio.fx('whoosh');
     if (!who && s.reach) this.dominoes(s.reach);
   }
   /** The crowd goes over from the middle outwards, as far as `reach`. */

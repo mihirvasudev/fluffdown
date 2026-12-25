@@ -28,9 +28,10 @@ export const KINDS = Object.keys(FALLS);
 
 /** One dancer and the way down. side: where the middle is. size: how big the figure is on this stage. calm: for people who want less movement. */
 export class Fall {
-  constructor(av, side, size, calm = false) { Object.assign(this, { av, side, size, calm, kind: '', t: 0, secs: 0, k: 0, px: 0, pz: 0 }); this.p = restPose(); this.r = {}; this.feet = [[0, 0, 0, 0], [0, 0, 0, 0]]; }
+  constructor(av, side, size, calm = false) { Object.assign(this, { av, side, size, calm, kind: '', t: 0, secs: 0, k: 0, px: 0, pz: 0, gap: 0 }); this.p = restPose(); this.r = {}; this.feet = [[0, 0, 0, 0], [0, 0, 0, 0]]; }
   get on() { return !!this.kind; }
-  start(kind, secs = 0.8) { this.z0 = kind === 'bonk' ? this.av.root.rotation.z : 0; this.stop(); this.kind = kind; this.t = 0; this.av.own = true; this.secs = Math.max(DOWN + UP + 0.06, secs); this.hit = false; }
+  /** gap: for two heads that meet, how far this one has to step in. */
+  start(kind, secs = 0.8, gap = 0) { this.gap = gap; this.z0 = kind === 'bonk' ? this.av.root.rotation.z : 0; this.stop(); this.kind = kind; this.t = 0; this.av.own = true; this.secs = Math.max(DOWN + UP + 0.06, secs); this.hit = false; }
   /** On the feet again, now: somebody has something better to do. */
   up() { if (this.on) this.t = Math.max(this.t, this.secs - 0.12); }
   stop() { if (!this.on) return; this.kind = ''; this.k = this.px = this.pz = 0; const { root } = this.av; root.rotation.set(0, 0, 0); root.scale.setScalar(this.size); this.av.feet = null; this.av.own = false; }
@@ -38,7 +39,7 @@ export class Fall {
   tick(dt, own = false) {
     if (!this.on) return false; const u = (this.t += dt), T = this.secs, { root } = this.av, S = this.size; if (u >= T) { this.stop(); this.av.land = 1; return false; }
     const r = this.r; r.x = r.y = r.z = r.px = r.pz = r.up = r.down = 0; r.wide = r.tall = 1; r.feet = null; const i = cl(u / DOWN), o = cl((u - T + UP) / UP), down = i * i + (u > DOWN ? -0.13 * Math.sin(cl((u - DOWN) / 0.2) * Math.PI) : 0), k = (this.k = this.calm ? (u < T - 0.1 ? 1 : 0) : down * (1 - soft(o))); // for people who want less movement it is a cut: down, and up
-    if (this.kind === 'bonk') { const e = TOUCH + HOLD, b = u < TOUCH ? soft(cl(u / TOUCH)) : mix(1, -1.5, soft(cl((u - e) / 0.2))) * (1 - soft(o)); r.z = u < TOUCH ? mix(this.z0, -this.side * 0.24, b) : -this.side * 0.24 * b + (u > e ? 0.07 * Math.sin(u * 17) * (1 - o) : this.calm ? 0 : 0.014 * Math.sin(u * 75)); r.px = this.side * 0.12 * (1 - o); r.pz = soft(cl(u / TOUCH)) * (1 - soft(o)); arms(this.p, 40, 30); } // heads together: both lean in until they touch, are thrown back and sway
+    if (this.kind === 'bonk') { const e = TOUCH + HOLD, b = u < TOUCH ? soft(cl(u / TOUCH)) : mix(1, -1.5, soft(cl((u - e) / 0.2))) * (1 - soft(o)); r.z = u < TOUCH ? mix(this.z0, -this.side * 0.24, b) : -this.side * 0.24 * b + (u > e ? 0.07 * Math.sin(u * 17) * (1 - o) : this.calm ? 0 : 0.014 * Math.sin(u * 75)); r.px = this.side * (0.12 * (1 - o) + this.gap * soft(cl(u / TOUCH)) * (1 - soft(cl((u - e) / 0.25)))); r.pz = soft(cl(u / TOUCH)) * (1 - soft(o)); arms(this.p, 40, 30); } // heads together: both lean in until they touch, are thrown back and sway
     else FALLS[this.kind](k, u, this.side, r, this.p); const jump = o > 0 ? Math.sin(o * Math.PI) * 0.16 : 0;
     root.rotation.set(r.x, r.y, r.z); root.scale.set(S * r.wide, S * (r.tall + jump), S * r.wide); this.px = r.px; this.pz = r.pz; root.position.x += r.px; root.position.y += r.up * S; if (!own) { this.p[31] = -1.15 * r.down; this.p[24] = 0; this.av.setPose(this.p); }
     if (r.feet) { for (const n of [0, 1]) { const f = this.feet[n], a = r.feet; f[0] = (n ? -1 : 1) * mix(0.24, a[0], k); f[1] = mix(0.08, a[1], k); f[2] = mix(0.04, a[2], k); f[3] = a[3] * k; } this.av.feet = this.feet; } else this.av.feet = null;

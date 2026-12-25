@@ -84,6 +84,11 @@ test('every way of falling goes towards the middle, hits the floor once and ends
     assert.equal(hits, 1, kind); assert.ok(n > 50 && !F.on && !av.own && av.feet === null); assert.deepEqual([av.root.rotation.x, av.root.rotation.y, av.root.rotation.z, av.root.scale.x], [0, 0, 0, 1.12], `${kind} ends as it began`); if (['tip', 'plank', 'bonk'].includes(kind)) assert.ok(far > 0.2, `${kind} goes the right way: ${far}`); }
   const F = new Fall(figure(), 1, 1); F.start('sit', 99); for (let t = 0; t < 5; t += 1 / 60) F.tick(1 / 60); assert.ok(F.on, 'whoever has lost stays there'); F.up(); for (let t = 0; t < 0.2; t += 1 / 60) F.tick(1 / 60); assert.ok(!F.on);
 });
+test('two heads meet wherever the two stand: close together on a phone, further apart on a wide picture', () => {
+  for (const far of [1.58, 2.65]) for (const calm of [false, true]) { const mk = () => ({ root: new THREE.Group(), feet: null, own: false, land: 0, setPose() {} }), two = [mk(), mk()], x = [0, far], F = two.map((av, i) => new Fall(av, i ? -1 : 1, 1, calm)), gap = Math.max(0, far - 1.6) / 2; F.forEach((f) => f.start('bonk', 1.2, gap)); let near = 9, end = 0;
+    for (let t = 0; t < 1.4; t += 1 / 60) { two.forEach((av, i) => av.root.position.set(x[i], 0, 0)); F.forEach((f) => f.tick(1 / 60)); const [a, b] = two.map((av) => { av.root.updateMatrixWorld(true); return av.root.localToWorld(new THREE.Vector3(0, 2, 0)).x; }); if (t > 0.2 && t < 0.4) near = Math.min(near, b - a); end = b - a; }
+    assert.ok(near > 0 && near < 0.5, `${far} apart, their heads come as near as ${near.toFixed(2)}`); assert.ok(Math.abs(end - far) < 0.01, 'and back to their places'); }
+});
 test('every fall is another one, and the crowd joins in from the second miss in a row', () => {
   const kinds = ['a', 'b', 'c', 'd'], S = new Slips(kinds, dice(9)), l = Array.from({ length: 40 }, () => S.miss(2).kind); for (let i = 0; i < 40; i += 4) assert.deepEqual([...l.slice(i, i + 4)].sort(), kinds, 'each once before one comes again'); assert.ok(l.every((k, i) => k !== l[i - 1]), 'never the same twice running');
   const T = new Slips(kinds, dice(1)); assert.equal(T.miss().reach, 0); assert.ok(T.miss().reach > 1); assert.ok(T.miss().reach > 20, 'all of them'); T.hit(); assert.equal(T.miss().reach, 0); assert.ok(T.miss(0.9, true).secs < 0.5, 'a mirror has to be up again'); assert.ok(T.miss(0.4).secs < 0.6);
