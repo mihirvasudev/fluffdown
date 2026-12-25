@@ -1,6 +1,6 @@
 // Flump plays for the audience. He looks at the people, not at the ball.
 import * as THREE from 'three';
-import { seg, ease, mix, hump, fall, spring, lump, ball, box, PAPER, INK, PITCH, NOD, LEAN, TILT, HIGH, HAND, FAR } from '../gags.js';
+import { seg, ease, mix, hump, fall, spring, lump, ball, box, PAPER, INK, PITCH, NOD, LEAN, TILT, YAW, HIGH, HAND, FAR } from '../gags.js';
 import { shape } from '../avatar.js';
 import { cup } from '../rivals.js';
 
@@ -57,12 +57,13 @@ const opera = {
   },
 };
 
-/** With his back to you he waves his racket at the people, and your ball flies into it. Was that him? */
+/** With his back to you he waves his racket at the people, and your ball flies into it. Was that him? Of course that was him! */
 const blind = {
-  id: 'blind', hit: 0.62, len: 1.7, play(s, u) {
+  id: 'blind', hit: 0.62, len: 2.1, play(s, u) {
     const k = ease(seg(u, 0, 0.2)), w = u < 0.62 ? 22 * Math.sin(u * 17) : 0; if (u > 0.04 && s.once('people')) s.snd('cheer', 0.5);
     if (u < 0.68) { s.turn(2.8 * k); s.arms(mix(40, 100 + w, k), mix(100, 128 + w, k), mix(40, 150 - w, k), mix(100, 172 - w, k)); s.face('happy'); s.p[LEAN] = 0.2 * k * Math.sin(u * 8.5); s.groove = 0.8; s.meet(s.on('hand', 0, 0.6, 0)); if (u >= 0.62 && s.once('clap')) { s.toy('boing'); s.stars(s.on('hand', 0, 0.6, 0)); s.shake(0.4); } return; }
-    const t = seg(u, 0.68, 1.02), z = ease(seg(u, 1.4, 1.62)); s.turn(s.calm ? 0 : 2.8 + (4 * Math.PI - 2.8) * (1 - (1 - t) ** 2)); s.arms(mix(92, 40, z), mix(92, 100, z), mix(92, 40, z), mix(92, 100, z)); s.groove = 0; s.face(u < 1.36 ? 'wow' : 'happy'); s.p[HIGH] = mix(-0.42, -0.16, z); if (u > 1.02 && u < 1.38) { s.look('wow'); if (s.once('look')) s.toy('ooh'); }
+    const t = seg(u, 0.68, 1.02), e = 1 - ease(seg(u, 1.82, 2)), b = s.cut(ease(seg(u, 1.4, 1.56))) * e, c = ease(seg(u, 1.34, 1.42)) * e, z = ease(seg(u, 1.86, 2.06)); s.turn(1.05 * b + (s.calm ? 0 : 2.8 + (4 * Math.PI - 2.8) * (1 - (1 - t) ** 2))); s.arms(mix(mix(92, 40, z), 52, c), mix(mix(92, 100, z), -110, c), mix(mix(92, 40, z), 118, c), mix(mix(92, 100, z), 146, c)); s.groove = 0; s.p[HIGH] = mix(-0.42, -0.16, z); s.face(u < 1.38 ? 'wow' : 'happy');
+    if (u > 1.02 && u < 1.36) { s.look('wow'); if (s.once('look')) s.toy('ooh'); } if (b > 0) { s.over(0.9 * b, 1.05); s.p[PITCH] = 0.4 * b; s.p[NOD] = 0.5 * b; s.p[YAW] = -0.5 * b; s.p[5] = 0.8; s.p[8] = s.p[11] = -0.5 * b; s.p[HIGH] = mix(s.p[HIGH], 0, b); if (s.once('bravo')) s.snd('cheer', 0.6); }
   },
 };
 
