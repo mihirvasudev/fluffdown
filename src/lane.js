@@ -6,6 +6,8 @@ import { MOVES, movePose } from '../shared/pose.js';
  * When a move is done its card flies into your score and the next one leaps over to take its place, so it is always clear which is which.
  */
 export const HUE = { ArrowLeft: '#ff6fae', ArrowUp: '#b9e33c', ArrowDown: '#a784ff', ArrowRight: '#ff9433' };
+/** 'Now!' comes so many beats before the beat: as long as it takes to read it and to tap. */
+export const NOW = 0.7;
 const PX = 320, art = new Map(), $el = (cls, html = '') => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; return d; };
 const sheet = (look) => { const k = JSON.stringify(look); if (!art.has(k)) { if (art.size > 3) art.delete(art.keys().next().value); art.set(k, {}); } return art.get(k); };
 /** A die-cut sticker: ink line, white edge, you. */
@@ -16,7 +18,7 @@ function cut(pic) {
 export class Lane {
   /** cards: [{ b: beat, m: move, k: arrow key, i }] */
   constructor(app, host, cards, arrow) {
-    Object.assign(this, { app, cards, host, arrow, live: new Map(), word: '', wait: 0 }); this.art = sheet(app.profile.look); this.todo = [...new Set(cards.map((c) => c.m))].filter((m) => !this.art[m]);
+    Object.assign(this, { app, cards, host, arrow, live: new Map(), word: '', wait: 0, first: 14 }); this.art = sheet(app.profile.look); this.todo = [...new Set(cards.map((c) => c.m))].filter((m) => !this.art[m]);
     host.innerHTML = '<div class="rays"></div><div class="ring"></div><div class="run"></div><div class="boom"></div><div class="say now"></div><div class="say then">Next</div>'; const q = (s) => host.querySelector(s); this.$ = { ring: q('.ring'), run: q('.run'), boom: q('.boom'), now: q('.now'), then: q('.then') };
     this.size = () => this.layout(); addEventListener('resize', this.size); this.layout();
   }
@@ -43,14 +45,16 @@ export class Lane {
   }
   /** next: the first card not judged yet. big: the one to do now; it moves up on the beat, and one that is still open waits behind it. solo: beats until your solo, below 0 while it lasts, or null. */
   update(beat, on, next, big = next, solo = null) {
-    if (this.todo.length || this.av) if (++this.wait % 2) this.paint(); const host = this.host, cur = on ? this.cards[big] : null, show = cur && cur.b - beat < 14 ? cur : null, after = show && this.cards[big + 1]?.b - show.b < 9 ? this.cards[big + 1] : null, off = !show && solo === null; if (off !== this.off) { this.off = off; host.classList.toggle('hide', off); } this.wild(solo, show ? 1 : 0); if (!show !== this.bare) { this.bare = !show; host.classList.toggle('bare', !show); }
+    if (this.todo.length || this.av) if (++this.wait % 2) this.paint(); const host = this.host, cur = on ? this.cards[big] : null, show = cur && cur.b - beat < (big ? 14 : this.first) ? cur : null, after = show && this.cards[big + 1]?.b - show.b < 9 ? this.cards[big + 1] : null, off = !show && solo === null; if (off !== this.off) { this.off = off; host.classList.toggle('hide', off); } this.wild(solo, show ? 1 : 0); if (!show !== this.bare) { this.bare = !show; host.classList.toggle('bare', !show); }
     for (const [i, e] of this.live) if ((!show && !(on && i < big)) || i < next || i > big + 1) { e.d.remove(); this.live.delete(i); } else if (i < big && e.slot !== 2) this.put(e, 2); if (show) { const e = this.live.get(big); if (!e) this.add(show, 0); else if (e.slot) this.put(e, 0); } if (after && !this.live.has(big + 1)) this.add(after, 1); this.$.then.style.opacity = after || (show && solo !== null) ? 1 : 0; if (!show) return;
-    const d = show.b - beat, word = d < 0.22 ? 'Now!' : 'Get ready', hot = d < 0.22, f = ((beat % 1) + 1) % 1, k = Math.max(0, 1 - f * 5); if (word !== this.word) { this.word = word; this.$.now.textContent = word; host.classList.toggle('hot', hot); }
+    const d = show.b - beat, got = this.held === big, word = got ? 'Got it!' : d < NOW ? 'Now!' : 'Get ready', hot = got || d < NOW, f = ((beat % 1) + 1) % 1, k = Math.max(0, 1 - f * 5); if (word !== this.word) { this.word = word; this.$.now.textContent = word; host.classList.toggle('hot', hot); }
     this.$.ring.style.transform = `translateX(-50%) scale(${(1 + Math.max(0, Math.min(2, d)) * 0.1).toFixed(3)})`; this.$.ring.style.opacity = d < 2 ? 1 : 0; const e = this.live.get(big); if (e) e.img.style.transform = `translateX(-50%) scale(${1 + k * 0.05},${1 - k * 0.05})`; host.style.setProperty('--h', HUE[show.k]);
   }
-  /** Judged. Good ones fly up into your score; bad ones fall off the drum. */
-  hit(i, q, heat) {
-    const e = this.live.get(i) || this.add(this.cards[i], 0), d = e.d, W = this.W; this.live.delete(i); d.style.zIndex = 20; const home = this.tf(e.slot === 2 ? 2 : 0), to = document.querySelector('.plate.you b')?.getBoundingClientRect(), tx = to ? to.left + to.width / 2 : 60, ty = to ? innerHeight - to.bottom : innerHeight;
+  /** Tapped early: this card is as good as done, and it says so. */
+  hold(i) { this.held = i; const e = this.live.get(i); if (e) { e.d.classList.add('held'); e.d.animate([{ scale: 1.12 }, { scale: 0.92 }, { scale: 0.96 }], { duration: 180, easing: 'ease-out' }); } }
+  /** Judged. Good ones fly up into your score; bad ones fall off the drum. quiet: everybody is asleep, so it just floats away. */
+  hit(i, q, heat, quiet = false) {
+    const e = this.live.get(i) || this.add(this.cards[i], 0), d = e.d, W = this.W; this.live.delete(i); d.style.zIndex = 20; if (!q && quiet) { d.animate([{ opacity: 1 }, { opacity: 0, translate: '0 -40px' }], { duration: 700, fill: 'forwards' }).onfinish = () => d.remove(); return; } const home = this.tf(e.slot === 2 ? 2 : 0), to = document.querySelector('.plate.you b')?.getBoundingClientRect(), tx = to ? to.left + to.width / 2 : 60, ty = to ? innerHeight - to.bottom : innerHeight;
     const a = q ? d.animate([{ transform: home }, { transform: `${home} scale(${1.06 + q * 0.06}) rotate(${q === 3 ? -7 : -3}deg)`, offset: 0.25, easing: 'cubic-bezier(.6,0,.9,.5)' }, { transform: `translate(${tx}px,${-ty}px) translate(-50%,50%) rotate(${q === 3 ? 380 : 40}deg) scale(.1)` }], { duration: q === 3 ? 600 : 500, fill: 'forwards' })
       : d.animate([{ transform: home }, { transform: `${home} rotate(-12deg)`, offset: 0.2 }, { transform: `${home} translate(-${W * 0.2}px,${innerHeight * 0.5}px) rotate(-70deg)`, easing: 'ease-in' }], { duration: 520, fill: 'forwards' });
     if (!q) d.classList.add('flop'); a.onfinish = () => d.remove(); this.host.dataset.heat = heat >= 20 ? 3 : heat >= 10 ? 2 : heat >= 5 ? 1 : 0;

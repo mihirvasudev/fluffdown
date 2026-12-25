@@ -73,7 +73,7 @@ function head(look, face, hat) {
   if (look.face === 2) w.add(mesh(new THREE.CapsuleGeometry(0.012, 0.06).rotateZ(1.5708), '#ffc91f', 0, 0.02, 0.05));
   if (look.face === 3) { const p = mesh(box(0.2, 0.08, 0.03, 0.014), '#f5c79a', 0.2, -0.16, -0.05); p.rotation.set(0, 0.5, 0.4); w.add(p); }
   if (look.face === 4) for (const s of [-1, 1]) w.add(mesh(shape([[0, 0.02], [0.1, 0.08, 0.24, 0.05], [0.16, -0.06, 0, -0.05]]), INK, 0, -0.17, 0.03, [s, 1, 1]));
-  g.add(w); return { g, springs, top: hat > 7 ? 0.66 : 0.5 };
+  g.add(w); return { g, springs, top: hat > 7 ? 0.66 : 0.5, hat: h };
 }
 
 function torso(look) {
@@ -101,13 +101,15 @@ export class Avatar {
   constructor(look, { mode = 'mirror', twos = false } = {}) {
     this.mode = mode; this.twos = twos; this.root = new THREE.Group(); this.target = restPose(); this.p = restPose(); this.pv = new Float32Array(N); this.live = false; this.face = 'smile'; this.faceT = 0; this.time = Math.random() * 9; this.fx = null; this.fxT = 0;
     this.big = this.fat = this.scale = this.len = 1; this.energy = 0; this.groove = 1; this.yaw = 0; this.look3 = 0; this.handW = [V(), V()]; this.lag = V(); this.air = 0; this.land = 0; this.held = 0;
+    // for whoever plays a scene with the figure (gags.js): own: he turns the root himself. swell: the exact size of the head, 0 is as usual. eyeY: eyes up or down. drop: -1 lets the cape hang the other way, for standing on his head. mask: a picture instead of the face, { key, draw(g) }. extra: what he has on him, moved last (rivals.js)
+    this.own = false; this.swell = this.eyeY = 0; this.drop = 1; this.mask = this.extra = null;
     this.cv = document.createElement('canvas'); this.cv.width = this.cv.height = 512; this.cg = this.cv.getContext('2d'); this.tex = new THREE.CanvasTexture(this.cv); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 4; this.setLook(look);
   }
   setLook(look) {
     this.look = look; this.root.traverse((o) => { if (o.isMesh && !o.userData.hull) o.geometry.dispose(); }); this.root.clear(); this.key = ''; const c1 = hex(look.c1), c2 = hex(look.c2), c3 = hex(look.c3), c4 = hex(look.c4), t = look.top;
     this.bd = [[1, 1, 1], [1.22, 0.96, 1.02], [0.98, 0.8, 1.16]][look.build]; const wide = [1, 1.25, 1.04][look.build];
     const body = this.body = new THREE.Group(); this.root.add(body); this.torso = new THREE.Group(); body.add(this.torso); this.shell = torso(look); this.shell.scale.set(wide, 1, wide); this.torso.add(this.shell, mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.16, 16), c1, 0, NECK, 0));
-    this.head = new THREE.Group(); this.torso.add(this.head); const h = head(look, this.tex, worn(look)); this.top = h.top; h.g.position.y = 0.36; this.head.add(h.g); this.head.position.y = NECK; this.springs = h.springs;
+    this.head = new THREE.Group(); this.torso.add(this.head); const h = head(look, this.tex, worn(look)); this.top = h.top; h.g.position.y = 0.36; this.head.add(h.g); this.head.position.y = NECK; this.springs = h.springs; this.hat = h.hat;
     const sleeve = t === 3 || t === 5 ? 0.42 : 0.9, sc = t === 2 ? c2 === c3 ? PAPER : c2 : t === 5 ? PAPER : c3, puff = t === 4, armPaint = [`if(vRest.y>.9)base=uC2;if(abs(vRest.x)<.2)base=uC2;`, 'if(vRest.y>.88)base*=.72;', 'if(vRest.y>.88&&mod(floor(vRest.y*50.),2.)<1.)base=uC2;', 'if(vRest.y>.9)base=uC2;', '', ''][t];
     const sm = ink(sc, { key: 'slv' + t, rest: true, uniforms: { uC2: { value: new THREE.Color(t === 2 ? c3 : c2) } }, decl: 'uniform vec3 uC2;', paint: armPaint }), skin = ink(c1, { rest: true, key: 'sk' });
     this.arms = [1, -1].map((s, k) => {
@@ -135,8 +137,8 @@ export class Avatar {
   setPose(p) { this.target.set(p); }
   setFace(f, secs = 1) { this.face = f; this.faceT = secs; }
   effect(fx, secs = 5) { this.fx = fx; this.fxT = secs; }
-  /** Fall over like a cartoon: 'trip' tips sideways and springs back, 'flat' goes down and stays for a while. */
-  tumble(secs = 0.75, flat = false) { this.tum = { t: 0, secs, flat, s: Math.random() < 0.5 ? -1 : 1 }; }
+  /** Fall over like a cartoon: 'trip' tips sideways and springs back, 'flat' goes down and stays for a while. side: where to, along his own x: for somebody who faces you 1 is the right of the picture. Without it, any side. */
+  tumble(secs = 0.75, flat = false, side = 0) { this.tum = { t: 0, secs, flat, s: side ? -Math.sign(side) : Math.random() < 0.5 ? -1 : 1 }; }
   hop(v = 3) { if (!this.air) { this.air = 1e-3; this.hopV = v; } }
   /** beat: running beat count. `live` follows a real body tightly; otherwise poses snap with cartoon overshoot, held "on twos". */
   update(dt, beat = 0) {
@@ -149,12 +151,12 @@ export class Avatar {
     if (this.air) { this.air += this.hopV * dt; this.hopV -= 12 * dt; if (this.air <= 0) { this.air = 0; this.land = 1; } } this.land *= Math.exp(-dt * 8);
     const jump = Math.max(0, s[31]) * 0.8 + this.air, crouch = Math.max(0, -s[31]) * 0.62 + this.land * 0.2 + bob * 0.075, sq = 1 - (this.land * 0.13 + bob * 0.03) + Math.min(0.13, this.air * 0.3), hipY = HIP - crouch * 0.62 + jump, X = s[30] * 0.55 + sway * 0.06;
     this.torso.position.set(X, hipY, 0); this.torso.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq)); this.torso.rotation.set(s[25] + 0.05 + crouch * 0.35, s[26] * 0.8 + sway * 0.13, -s[24] * 0.8 - sway * 0.05);
-    this.big = lerp(this.big, this.fx === 'bighead' ? 2 : this.fx === 'tiny' ? 0.7 : 1, k(9)); this.fat = lerp(this.fat, this.fx === 'balloon' ? 1.75 : 1, k(8)); this.scale = lerp(this.scale, this.fx === 'tiny' ? 0.5 : 1, k(9)); this.len = lerp(this.len, this.fx === 'noodle' ? 1.75 : 1, k(9)); const { fat, big } = this;
+    const on = (x) => (this.fx === x ? 1 : this.wear?.[x] || 0); /* wear: supers that add up, 0 to 1 each (dance.js) */ this.big = this.swell || lerp(this.big, (1 + on('bighead')) * (1 - 0.3 * on('tiny')), k(9)); this.fat = lerp(this.fat, 1 + 0.75 * on('balloon'), k(8)); this.scale = lerp(this.scale, 1 - 0.5 * on('tiny'), k(9)); this.len = lerp(this.len, 1 + 0.75 * on('noodle'), k(9)); const { fat, big } = this, wob = on('noodle');
     this.head.rotation.set(-s[29] * 0.7 - 0.05 + bob * 0.12 - crouch * 0.25, s[28] * 0.9, -s[27] + s[24] * 0.3 + sway * 0.1); this.head.scale.setScalar(big * this.bd[2] / (0.6 + 0.4 * sq)); const w0 = [1, 1.25, 1.04][this.look.build]; this.shell.scale.set(w0 * fat, 1 + (fat - 1) * 0.15, w0 * fat * (1 + (fat - 1) * 0.5));
     this.body.scale.set(this.bd[1] * this.scale * (this.bd[0] > 1 ? 1.02 : 1), this.bd[1] * this.scale, this.bd[1] * this.scale); this.torso.updateMatrix(); const M = this.torso.matrix, len = L * this.len, hc = V(0, NECK + 0.36 * big, 0).applyMatrix4(M);
     for (const a of this.arms) {
       const o = a.k * 6; a.S.set(a.s * (0.235 * w0 + (fat - 1) * 0.12), SH - 0.02, 0).applyMatrix4(M); a.E.set(s[o], s[o + 1], s[o + 2]).multiplyScalar(len).add(a.S); a.H.set(s[o + 3], s[o + 4], s[o + 5]).multiplyScalar(len).add(a.E);
-      if (this.fx === 'noodle') { a.E.x += Math.sin(this.time * 13 + a.k) * 0.18; a.H.y += Math.sin(this.time * 11 + a.k * 2) * 0.15; }
+      if (wob) { a.E.x += Math.sin(this.time * 13 + a.k) * 0.18 * wob; a.H.y += Math.sin(this.time * 11 + a.k * 2) * 0.15 * wob; }
       for (const [v, r] of [[a.E, 0.44], [a.H, 0.53]]) { const R = r * big * this.bd[2], dx = v.x - hc.x, dy = v.y - hc.y, d = Math.hypot(dx, dy, v.z); if (d < R) v.z = Math.max(v.z, Math.sqrt(Math.max(0, R * R - dx * dx - dy * dy))); const by = v.y - hipY; if (by > -0.12 && by < 0.6) { const br = 0.3 * w0 * fat + 0.04, bx = v.x - X; if (Math.hypot(bx, v.z) < br) v.z = Math.sqrt(Math.max(0.01, br * br - bx * bx)) * 0.85; } }
       a.base.update(a.S, a.E, a.H, 1 + (fat - 1) * 0.5); a.slv.update(a.S, a.E, a.H, 1 + (fat - 1) * 0.6); a.hand.position.copy(a.H); a.hand.quaternion.setFromUnitVectors(V(0, 1, 0), V().copy(a.H).sub(a.E).normalize());
       a.open = lerp(a.open, [0.5, 0, 1][s[32 + a.k]], k(16)); a.fingers.forEach((f, i) => { f.scale.y = 0.45 + a.open * 0.75; f.rotation.set((1 - a.open) * 1.25, 0, -(i - 1) * (0.04 + a.open * 0.42)); }); a.thumb.rotation.z = a.s * (0.5 + a.open * 0.55); a.hand.scale.setScalar((1.22 + a.open * 0.12) * (0.6 + 0.4 * fat));
@@ -170,11 +172,15 @@ export class Avatar {
     for (const e of this.springs) { const n = 3, h = dt / n; for (let j = 0; j < n; j++) { e.v += (-150 * e.a - 8 * e.v - (hv * 1.2 - vx * 3) * e.k * 6) * h; e.a = cl(e.a + e.v * h, -0.8, 0.8); e.w += (-150 * e.b - 7 * e.w + vy * e.k * 26) * h; e.b = cl(e.b + e.w * h, -0.6, 0.6); } e.g.rotation.z = e.z + e.a; e.g.rotation.x = e.x + e.b; }
     if (this.tail) { const w = Math.sin(this.time * 3.6) * 0.16 - this.lag.x, sp = this.look.species, up = [0.5, 0.18, 0, 0, -0.28, 0, 0, 0.28][sp]; this.tail.update(V(0, 0.04, -0.1), V(w * 0.5, -0.12 + (sp === 4 ? -0.05 : 0), -0.42), V(w * 1.5, up + this.lag.y * 0.2, -0.62)); }
     if (this.wings) this.wings.forEach((w, i) => { w.rotation.y = (i ? 1 : -1) * (0.35 + 0.5 * Math.abs(Math.sin(this.time * (3 + this.energy * 8)))); });
-    if (this.cloth) { const g = this.cloth.geometry.attributes.position, sc = this.look.back === 1; for (let i = 0; i < g.count; i++) { const u = (i % 9) / 8 - 0.5, v = Math.floor(i / 9) / 12, wv = Math.sin(v * 6 - this.time * 7); sc ? g.setXYZ(i, -0.1 + u * 0.17 - v * (0.35 + this.lag.x * 0.5) + wv * 0.03, 0.58 - v * (0.5 - this.energy * 0.35) + wv * 0.07 * v + this.lag.y * v * 0.2, -0.16 - v * 0.35 + u * 0.1) : g.setXYZ(i, u * (0.42 + v * 0.62) + this.lag.x * v * 0.5, 0.56 - v * 0.98 + this.lag.y * v * v * 0.3, -0.22 - v * (0.14 + this.energy * 0.3) + Math.cos(u * 14) * 0.04 * v + wv * 0.05 * v); } g.needsUpdate = true; this.cloth.geometry.computeVertexNormals(); }
-    // redraw the face only when the drawing would change
-    const bl = this.time % 3.7 < 0.13 && this.face === 'smile' ? 1 : 0, lx = Math.round(cl(this.look3 + this.lag.x * 0.5, -1, 1) * 4) / 4, key = `${this.face}${bl}${lx}`; if (key !== this.key) { this.key = key; drawFace(this.cg, this.look, this.face, bl, lx, 0); this.tex.needsUpdate = true; }
+    if (this.cloth) { const g = this.cloth.geometry.attributes.position, sc = this.look.back === 1; for (let i = 0; i < g.count; i++) { const u = (i % 9) / 8 - 0.5, v = Math.floor(i / 9) / 12, wv = Math.sin(v * 6 - this.time * 7); sc ? g.setXYZ(i, -0.1 + u * 0.17 - v * (0.35 + this.lag.x * 0.5) + wv * 0.03, 0.58 - v * (0.5 - this.energy * 0.35) + wv * 0.07 * v + this.lag.y * v * 0.2, -0.16 - v * 0.35 + u * 0.1) : g.setXYZ(i, u * (0.42 + v * 0.62) + this.lag.x * v * 0.5, 0.56 - v * 0.98 * this.drop + this.lag.y * v * v * 0.3, -0.22 - v * (0.14 + this.energy * 0.3) + Math.cos(u * 14) * 0.04 * v + wv * 0.05 * v); } g.needsUpdate = true; this.cloth.geometry.computeVertexNormals(); }
+    this.paint();
     if (this.tum) { const u = this.tum, T = (u.t += dt), i = Math.min(1, T / 0.16), o = Math.max(0, T - u.secs + 0.28) / 0.28, a = o >= 1 ? 0 : (i * i + Math.sin(Math.min(1, Math.max(0, T - 0.16) / 0.2) * 3.14) * -0.14) * (1 - o * o); this.body.rotation.set(u.flat ? -1.42 * a : 0, 0, u.flat ? 0 : u.s * 1.05 * a); this.body.position.y = (u.flat ? 0.2 : 0.06) * a; if (o >= 1) { this.tum = null; this.land = 1; } }
-    this.root.rotation.y = lerp(this.root.rotation.y, this.yaw, k(9)); this.root.updateMatrixWorld(true); this.arms.forEach((a, i) => a.hand.localToWorld(this.handW[i].set(0, 0.08, 0)));
+    if (!this.own) this.root.rotation.y = lerp(this.root.rotation.y, this.yaw, k(9)); this.extra?.update(dt); this.root.updateMatrixWorld(true); this.arms.forEach((a, i) => a.hand.localToWorld(this.handW[i].set(0, 0.08, 0)));
+  }
+  /** Redraws the face, but only when the drawing would change. Works on its own too, for somebody who stands quite still. The face 'sleep' has its eyes shut. */
+  paint() {
+    const m = this.mask, nap = this.face === 'sleep', bl = nap || (this.time % 3.7 < 0.13 && this.face === 'smile') ? 1 : 0, lx = Math.round(cl(this.look3 + this.lag.x * 0.5, -1, 1) * 4) / 4, ly = Math.round(cl(this.eyeY, -1, 1) * 4) / 4, key = m ? m.key : `${this.face}${bl}${lx}${ly}`; if (key === this.key) return;
+    this.key = key; if (m) m.draw(this.cg); else drawFace(this.cg, this.look, nap ? 'smile' : this.face, bl, lx, ly); this.tex.needsUpdate = true;
   }
   headWorld(out = V()) { return this.head.localToWorld(out.set(0, this.top, 0)); }
   dispose() { this.root.traverse((o) => { if (o.isMesh && !o.userData.hull) o.geometry.dispose(); }); this.tex.dispose(); }

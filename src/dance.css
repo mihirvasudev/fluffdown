@@ -3,10 +3,19 @@
 .dg .plate{--bg:var(--them);color:var(--ink)}.dg .plate.you,.dg .plate.you.ahead{--bg:var(--me)}.dg .plate.ahead{--bg:var(--them)}
 .dg .tug{background:var(--them)}.dg .tug i{background:var(--me)}
 .dg .sect{color:var(--paper)}
-.who{position:absolute;left:0;top:0;font:400 1.5rem/1 var(--disp);padding:.32em .7em .36em;background:var(--me);color:var(--ink);border:4px solid var(--ink);border-radius:12px 16px 10px 18px;white-space:nowrap}
-.who:after{content:'';position:absolute;left:50%;top:100%;translate:-50% -1px;border:9px solid transparent;border-top:12px solid var(--ink);border-bottom:0}
-.who.them{background:var(--them);font-size:1.05rem;border-width:3px;padding:.25em .6em .3em}
+/* over each head: a name, and for a moment how it went. The outside follows the head, the inside pops */
+.who{position:absolute;left:0;top:0;font:400 1.5rem/1 var(--disp);transition:opacity .12s;pointer-events:none}
+.who b{position:relative;display:block;font-weight:400;padding:.32em .7em .36em;background:var(--me);color:var(--ink);border:4px solid var(--ink);border-radius:12px 16px 10px 18px;white-space:nowrap}
+.who b:after{content:'';position:absolute;left:50%;top:100%;translate:-50% -1px;border:9px solid transparent;border-top:12px solid var(--ink);border-bottom:0}
+.who.them{font-size:1.05rem}.who.them b{background:var(--them);border-width:3px;padding:.25em .6em .3em}
+.who.q3{font-size:1.75em}.who.me.q3 b{background:linear-gradient(#fff3a8,#ffd21f 60%)}.who.me.q2 b{background:#8cf0c8}.who.me.q1 b{background:#fffdf4}.who.me.nap b,.who.them.nap b{background:#cfc8ff}.who.them.pts b{background:#d6f3ff}
 #hud.done .who{display:none}
+/* big words stand in the free floor below the dancers, never on a face */
+#hud.dg .bigmsg{top:auto;left:24%;right:0;bottom:calc(5vh + var(--sb));font-size:clamp(2.2rem,6vw,5.4rem)}#hud.dg .bigmsg.count{font-size:min(20vw,34vh)}
+/* the last sixteen beats: a cloth over both numbers and over the bar */
+.dg.cloth .plate b{justify-self:start;padding:0 .35em;background:#6b34ab;color:#ffd21f;border-radius:6px 10px 5px 11px;rotate:-2deg;animation:cloth .5s var(--pop,ease-out)}.dg.cloth .tug{background:repeating-linear-gradient(115deg,#6b34ab 0 13px,#54258b 13px 26px)}.dg.cloth .tug i{opacity:0}@keyframes cloth{from{translate:0 -26px;opacity:0}}
+/* the end: the figures have told it already, so the words stand low and cover nobody */
+body:has(#hud.dg) .finale{background:none;justify-content:flex-end;padding-bottom:calc(9vh + var(--sb))}body:has(#hud.dg) .finale :is(i,canvas){display:none}body:has(#hud.dg) .finale b{font-size:min(15vw,20vh)}body:has(#hud.dg) .finale.lose b{color:#fffdf4;font-size:min(12.5vw,16vh)}
 /* one big card is now, one small card is next, a ring closes on the beat */
 .dg .lane{left:0;right:0;top:auto;bottom:var(--sb);width:auto;height:0;scale:1;transform:none;transition:opacity .2s;--H:calc(var(--W)*1.2)}.dg .lane.hide{opacity:0}
 .lane>*,.mv,.bit{position:absolute}.run{left:0;bottom:0}.boom{left:var(--x);bottom:calc(var(--y) + var(--H)*.5);z-index:21}
@@ -25,24 +34,20 @@
 .rays{left:var(--x);bottom:calc(var(--y) + var(--H)*.5);width:calc(var(--W)*2);height:calc(var(--W)*2);translate:-50% 50%;border-radius:50%;background:repeating-conic-gradient(#ffd21f 0 15deg,#ff943300 15deg 30deg);-webkit-mask:radial-gradient(#000 45%,#0000 70%);mask:radial-gradient(#000 45%,#0000 70%);opacity:0;transition:opacity .3s;animation:rays 9s linear infinite}@keyframes rays{to{rotate:360deg}}.lane[data-heat="1"] .rays{opacity:.45}.lane[data-heat="2"] .rays{opacity:.75}.lane[data-heat="3"] .rays{opacity:1}
 /* the button for the next move fills with its colour and is full on the beat */
 .dg .pad button{position:relative;overflow:hidden;background:color-mix(in srgb,var(--c) 42%,#fffdf4)}.dg .pad button i{position:absolute;inset:0;background:var(--c);transform:scaleY(0);transform-origin:50% 100%}.dg .pad button svg{position:relative}.dg .pad button.want i{transform:scaleY(var(--p,0))}.dg .pad button:active{background:#fffdf4}
+/* wound up: the button stays down until the beat. In a robot's solo all four hang on strings */
+.dg .pad button.held{background:var(--c);outline:6px solid #fffdf4;transform:translateY(6px) scale(1,.9);animation:held .09s linear infinite alternate}@keyframes held{from{rotate:-1.4deg}to{rotate:1.4deg}}
+.dg .pad.strings button{background:var(--c);animation:string .44s ease-in-out infinite alternate}.dg .pad.strings button:nth-child(2){animation-delay:-.31s}.dg .pad.strings button:nth-child(3){animation-delay:-.13s}.dg .pad.strings button:nth-child(4){animation-delay:-.4s}@keyframes string{from{rotate:-5deg;translate:0 3px}to{rotate:5deg;translate:0 -7px}}
 .dg .combo{display:none}.pad button.want{scale:1.1;outline:4px solid var(--ink);z-index:1}
-/* longer words are smaller, so that they stay on one line and off your face */
-.verdict.late b{font-size:clamp(2rem,4.6vw,3.8rem)}.dg .bigmsg.long{top:14%;font-size:clamp(1.9rem,5vw,4.2rem);white-space:nowrap}
 /* the super only turns up when you can use it */
 .dg .charge{left:auto;right:calc(24px + var(--sr));bottom:calc(24px + var(--sb));top:auto;opacity:0;pointer-events:none;width:130px;height:130px}.dg .charge.full{opacity:1;pointer-events:auto}.dg .charge.full span{font-size:1.5rem}
+#hud.dg .charge.full span{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:1.25rem;background:#ff8fb8;color:var(--ink)}#hud.dg .charge svg{width:58%;height:58%;margin-top:-4%}#hud.dg .charge b{font-weight:400;white-space:nowrap}
 @media (pointer:coarse){.dg .pad{display:grid}}
 @media (max-width:980px) and (min-height:561px){
-.verdict.late b,.cammode .verdict.late b{font-size:8.4vw}.dg .bigmsg.long{top:21%;font-size:8.6vw;white-space:normal;text-wrap:balance}
-.who{font-size:1.35rem}.dg .charge{top:auto;left:auto;right:12px;bottom:calc(36vh + var(--sb));width:104px;height:104px}
+#hud.dg .bigmsg{left:0;bottom:calc(158px + var(--sb));font-size:12.5vw}#hud.dg .bigmsg.count{font-size:46vw;bottom:calc(140px + var(--sb))}.cammode #hud.dg .bigmsg{bottom:calc(64px + var(--sb))}
+.who{font-size:1.35rem}#hud.dg .charge.full span{font-size:1.05rem}.dg .charge{top:auto;left:auto;right:12px;bottom:calc(36vh + var(--sb));width:104px;height:104px}
 .dg .sect{text-align:left;padding:0 0 0 8px;font-size:1.1rem}.cammode .dg .sect{font-size:1.35rem}
-/* the camera picture stands on the right: big words keep to its left */
-body.camslot .dg .bigmsg:not(.count){right:108px;padding:0 0 0 14px;font-size:10.4vw}body.camslot .dg .bigmsg.long{font-size:8.2vw}
-body.camslot:has(#hud.dg) .verdict{right:108px}body.camslot:has(#hud.dg) .verdict b{font-size:13.5vw}body.camslot.cammode:has(#hud.dg) .verdict,body.camslot:has(#hud.dg.cammode) .verdict{right:62px;bottom:calc(284px + var(--sb))}body.camslot.cammode:has(#hud.dg) .verdict b,body.camslot:has(#hud.dg.cammode) .verdict b{font-size:16.5vw}
-/* the first hint: under the big words, left of the camera */
-.dg .tip,.cammode .dg .tip{left:0;right:108px;top:calc(29vh + 46px);bottom:auto;padding:0 8px;font-size:1.15rem;line-height:1.1;text-wrap:balance}
 }
-@media (max-width:980px) and (min-height:561px) and (max-height:620px){.dg .tip,.cammode .dg .tip{top:calc(29vh + 34px);font-size:1.02rem}}
-@media (max-height:560px){.verdict.late b,.cammode .verdict.late b{font-size:12vh}.dg .bigmsg:not(.count){top:17%;font-size:11vh;white-space:nowrap}body.camslot .dg .bigmsg:not(.count){left:304px;right:162px;padding:0;font-size:clamp(18px,calc((100vw - 466px)/7),11vh)}body.camslot .dg .tip{left:306px;right:162px;padding:0;text-wrap:balance}body:has(#hud.dg) .verdict{bottom:calc(112px + var(--sb))}body:has(#hud.dg) .verdict b{font-size:17vh}/* what is coming on top, how it went below it: never on each other */.dg .charge{right:auto;left:50%;bottom:calc(8px + var(--sb));width:92px;height:92px}.who{font-size:1.15rem;border-width:3px}.who.them{font-size:.9rem}}
-.cammode .dg .lane{left:0;bottom:var(--sb);scale:1}@media (prefers-reduced-motion:reduce){.rays,.mv.free img{animation:none}}
+@media (max-height:560px){#hud.dg .bigmsg{left:180px;right:180px;padding:0;bottom:calc(6px + var(--sb));font-size:min(11vh,6.4vw)}#hud.dg .bigmsg.count{font-size:40vh}.dg .charge{right:auto;left:50%;bottom:calc(8px + var(--sb));width:92px;height:92px}.who{font-size:1.15rem;border-width:3px}.who.them{font-size:.9rem}}
+.cammode .dg .lane{left:0;bottom:var(--sb);scale:1}@media (prefers-reduced-motion:reduce){.rays,.mv.free img,.dg .pad button.held,.dg .pad.strings button,.dg.cloth .plate b{animation:none}}
 /* the smallest phones held sideways: one line between the names, above your picture */
 @media (max-width:640px) and (max-height:560px){.dg .sect{font-size:.82rem;white-space:nowrap}}

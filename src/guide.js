@@ -3,7 +3,7 @@ import { Avatar, mesh, grp, ball, tor, PAPER } from './avatar.js';
 import { outline } from './ink.js';
 import { Ribbon } from './fx.js';
 import { Lane, HUE } from './lane.js';
-import { groove } from './groove.js';
+import { groove, windUp } from './groove.js';
 import { buzz, isPhone } from './phone.js';
 import { oops } from './oops.js';
 import { verdict } from './drama.js';
@@ -144,7 +144,7 @@ export class Guide {
   press(k) {
     if (this.game !== 'dance' || !this.live || this.L.state !== 'try') return; const c = this.cards[this.next], id = this.L.id; if (id === 'super') return this.strike('noodle', 0.7);
     if (id === 'pose') { this.strike(k === c.k ? c.m : 'noodle', 1.6); if (k === c.k) { this.lane.hit(0, 3, 0); this.off = true; this.win(); } else this.oops('Not that one!'); return; }
-    const err = (this.beat() - c.b) * this.spb; if (Math.abs(err) > TAP) { if (err < 0 && err > -1.1) this.word('Wait for the ring!'); return; } this.strike(k === c.k ? c.m : 'noodle'); this.judge(gradeTap(err, k === c.k));
+    const err = (this.beat() - c.b) * this.spb; if (Math.abs(err) > TAP) { if (k === c.k && err < 0 && c.b - this.beat() < 1.9) { this.early = c; this.app.audio.toy('creak', { vol: 0.35 }); } return; } /* too early is never wrong: wound up now, done on the beat */ this.strike(k === c.k ? c.m : 'noodle'); this.judge(gradeTap(err, k === c.k));
   }
   judge(q) { const i = this.next; this.lane.hit(i, q, 0); if (!q) { this.av[0].tumble(0.6); this.oops('Whoops!'); this.app.audio.flinch(); } else this.win(q); if (this.L.state === 'try') this.deal(i + 1); else this.off = true; }
   super() {
@@ -154,7 +154,7 @@ export class Guide {
   danceTick(dt) {
     const { app, L, W } = this, T = app.tracker, beat = this.beat(), [me, co] = this.av, tapping = performance.now() - this.tapAt < 6000, body = T.see === 'body' && !tapping, arm = T.see === 'arm' && !tapping, c = this.cards[this.next], on = this.live && L.state === 'try', id = L.id; this.stepT += dt;
     // you: exactly what the battle shows
-    let p; if (this.key_ && beat < this.key_.until) p = this.key_.p; else if (L.state === 'end') p = party(this.t); else if (T.see === 'body' && T.ok) p = T.pose; else { p = groove(beat); if (arm) for (const s of [0, 1]) if (T.act[s] > 0.6) for (let k = 0; k < (T.fore[s] ? 6 : 3); k++) p[s * 6 + k] = T.pose[s * 6 + k]; } me.setPose(p);
+    let p; if (id === 'beat' && this.early === c) p = windUp(c.m, cl(1 - (c.b - beat) / 1.9, 0, 1), W.calm ? 0 : this.t); else if (this.key_ && beat < this.key_.until) p = this.key_.p; else if (L.state === 'end') p = party(this.t); else if (T.see === 'body' && T.ok) p = T.pose; else { p = groove(beat); if (arm) for (const s of [0, 1]) if (T.act[s] > 0.6) for (let k = 0; k < (T.fore[s] ? 6 : 3); k++) p[s * 6 + k] = T.pose[s * 6 + k]; } me.setPose(p);
     // Coach Flump: shows the move again and again, then waits for you, not very patiently
     let q = groove(beat); if (this.dropIn >= 0) q = party(this.t); else if (L.state !== 'try') q = party(this.t + 0.3); else if (id === 'pose' && (beat % 4 < 2.9 || this.bigNow)) q = movePose(c.m); else if (id === 'beat' && beat > c.b - 0.45 && beat < c.b + 1.2) q = movePose(c.m); else if (id === 'super' && (this.way === 'body' || this.bigNow) && beat % 2 < 1.4) q = movePose('sky'); co.setPose(q);
     if (on && id === 'pose') {
@@ -162,7 +162,8 @@ export class Guide {
       else if (arm && this.stepT > 0.9) { const a = T.arm(c.m); if (a >= 2 || (a && this.stepT > 2.4)) { this.strike(c.m, 1.6); this.lane.hit(0, 3, 0); this.off = true; this.win(); } }
     }
     if (on && id === 'beat') { const d = (beat - c.b) * this.spb, s = d - 0.1; // the camera sees you a moment late
-      if (body) { if (s > -0.24) this.bestS = Math.max(this.bestS, T.ok ? gradeBody(T.pose, c.m) : 0); if ((s > 0.02 && this.bestS === 3) || s > 0.34) this.judge(this.bestS); }
+      if (this.early === c) { if (d >= 0) { this.early = null; this.strike(c.m); this.judge(1); } }
+      else if (body) { if (s > -0.24) this.bestS = Math.max(this.bestS, T.ok ? gradeBody(T.pose, c.m) : 0); if ((s > 0.02 && this.bestS === 3) || s > 0.34) this.judge(this.bestS); }
       else if (arm) { if (s > -0.26) this.bestA = Math.max(this.bestA, T.arm(c.m)); if ((s > 0.02 && this.bestA === 3) || s > 0.3) { if (this.bestA) this.strike(c.m); this.judge(this.bestA); } }
       else if (d > TAP + 0.01) this.judge(0); }
     if (on && id === 'super') { this.charge = Math.min(1, this.charge + dt * 1.7); if (this.charge >= 1 && body && handsUp(p)) { if ((this.held += dt) > 0.3) this.super(); } else this.held = 0; }
