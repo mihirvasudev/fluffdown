@@ -35,7 +35,7 @@ export function relay({ id, secret, home, port, proxy = false, max = 300, maxNet
   // ---------- the matches ----------
   class Court {
     constructor(d) {
-      Object.assign(this, { id: d.m, game: d.g, song: d.n, wait: d.w, bot: d.b === 1, seats: [null, null], ready: [false, false], done: [0, 0], keys: [null, null], out: [null, null], tapes: [new Tape(), new Tape()], ref: null, began: false, over: false, home: link.was }); courts.set(this.id, this);
+      Object.assign(this, { id: d.m, game: d.g, song: d.n, wait: d.w, bot: d.b === 1, pride: d.p, lead: d.l, seats: [null, null], ready: [false, false], done: [0, 0], keys: [null, null], out: [null, null], tapes: [new Tape(), new Tape()], ref: null, began: false, over: false, home: link.was }); courts.set(this.id, this);
       this.cap = setTimeout(() => (this.ref ? this.ref.end() : this.close(HOME)), LONGEST); this.cap.unref?.();
     }
     /** The seat is yours, and with this key you get it back if your line breaks. */
@@ -43,11 +43,11 @@ export function relay({ id, secret, home, port, proxy = false, max = 300, maxNet
     sit(c, s) { this.give(c, s); tellHome({ t: 'in', m: this.id, s }); if (this.seats[0] && (this.bot || this.seats[1])) this.open(); }
     /** Everyone is here: now there is a referee. */
     open() {
-      let r, winner = null; const m = this.ref = referee({ game: this.game, song: this.song, wait: this.wait, delay: (i) => this.seats[i]?.lag.ms ?? null, send: (i, x) => {
+      let r, winner = null; const m = this.ref = referee({ game: this.game, song: this.song, wait: this.wait, lead: this.lead, delay: (i) => this.seats[i]?.lag.ms ?? null, send: (i, x) => {
         if (x.t === 'start' && !this.began) { this.began = true; tellHome({ t: 'began', m: this.id }); } if (x.t === 'end') { winner = x.winner; if (this.left !== undefined) x = { ...x, gone: this.left }; }
         if (i && this.bot) r?.hear(x); else this.tapes[i].say(this.seats[i]?.ws, x);
       }, onEnd: () => { const w = m.p.map((_, i) => m.outcome?.(i) ?? null); this.finish({ s: m.p.map((p) => p.score), b: m.p.map((p) => p.best), w, win: winner }); } });
-      if (this.bot) r = this.robot = new Robot(m); this.ready.forEach((x, i) => x && m.setReady(i));
+      if (this.bot) r = this.robot = new Robot(m, this); this.ready.forEach((x, i) => x && m.setReady(i));
     }
     /** Home hears once that somebody is ready (1), and once that they are really playing (2): it decides whose fault it is when a match ends early. */
     did(s, n) { if (n > this.done[s]) { this.done[s] = n; tellHome({ t: 'did', m: this.id, s, n }); } }

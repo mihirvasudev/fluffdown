@@ -38,6 +38,21 @@ export const PRIDE = [
   { trip: [0, 0.02, 0.07, 0.2, 0.4, 0.22], save: [0.25, 0.55, 0.7], floor: 0.55 },
   { trip: [0, 0.01, 0.04, 0.1, 0.2, 0.1], save: [0.35, 0.7, 0.85], floor: 0.8 },
 ];
+/**
+ * The same six steps on the dance floor, where his result waits for yours and follows it: you fall, and he throws himself after you.
+ * after: what he gets when you got an OK, a Great or a Perfect, each as his chances in % of a fall, an OK, a Great and a Perfect.
+ * show: so many points behind he already believes that he has won, and has ideas of his own, the more the further he is ahead. long: an idea costs him the cards of so many beats, or of two beats less. care: how much he thinks of the streak he would lose with it, 1 is what it is worth.
+ * mind: [from, over]. So many points behind he begins to mind his feet, and so many further on nearly every move is perfect.
+ * Tried in the same way: nearly everybody wins the first match, even without moving at all. From the third one on newcomers win about 7 of 10, good players at first 9 and then 8, and in the long run both about 7. Hardly anybody loses three in a row, and most matches of newcomers are decided by less than 700 points. Only whoever gets nearly every move perfect wins nearly every match: he can be as good as you, not better.
+ */
+export const DANCE = [
+  { after: [[8, 62, 30, 0], [4, 10, 46, 40], [0, 4, 16, 80]], show: 1200, long: 6, care: 0.2, mind: [1000, 1200] },
+  { after: [[8, 62, 30, 0], [4, 10, 46, 40], [0, 4, 16, 80]], show: 500, long: 6, care: 0.4, mind: [400, 1200] },
+  { after: [[8, 62, 30, 0], [4, 10, 46, 40], [0, 4, 16, 80]], show: 300, long: 6, care: 0.6, mind: [0, 700] },
+  { after: [[8, 62, 30, 0], [4, 10, 46, 40], [0, 4, 16, 80]], show: 250, long: 4, care: 1, mind: [0, 600] },
+  { after: [[8, 62, 30, 0], [3, 9, 43, 45], [0, 2, 12, 86]], show: 200, long: 4, care: 1.25, mind: [0, 500] },
+  { after: [[8, 62, 30, 0], [2, 8, 40, 50], [0, 0, 8, 92]], show: 150, long: 4, care: 1.5, mind: [0, 500] },
+];
 export const isPride = (v) => Number.isInteger(v) && v >= 0 && v < PRIDE.length;
 export const climb = (step, won) => Math.max(0, Math.min(PRIDE.length - 1, (isPride(step) ? step : 0) + (won ? 1 : -2)));
 /**

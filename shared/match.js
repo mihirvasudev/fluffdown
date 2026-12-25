@@ -9,11 +9,13 @@ export function worth(q, beat, combo, late) { const l = !!late && q === 1, n = q
 export const SUPERS = ['bighead', 'noodle', 'balloon', 'tiny'];
 /** A full super goes off by itself after so many ms, and with the last card at the latest: nobody ever takes one home. Decided here, so both pages see the same. */
 export const SUPER_WAIT = 8000;
+/** From the moment both are ready to the first ball or the first beat, in ms: long enough to see who is playing. FAST: the same two again, whom nobody has to introduce. */
+export const LEAD = 3800, FAST = 2000;
 
 export class Match {
-  // send(i, msg) delivers to player i. now() is the shared clock in ms.
-  constructor({ game, song = 0, send, now = Date.now, onEnd = () => {}, wait = 25000 }) {
-    Object.assign(this, { game, song, send, now, onEnd });
+  // send(i, msg) delivers to player i. now() is the shared clock in ms. lead: see LEAD.
+  constructor({ game, song = 0, send, now = Date.now, onEnd = () => {}, wait = 25000, lead = LEAD }) {
+    Object.assign(this, { game, song, send, now, onEnd, lead: num(lead, 1000, 10000, LEAD) });
     this.ready = [false, false]; this.timers = new Set(); this.over = false; this.started = false;
     this.p = [0, 1].map(() => ({ score: 0, combo: 0, charge: 0, last: -1, best: 0, perfect: 0, free: -1, supers: 0, full: 0, power: 0, lag: 100, fast: 0, lean: null })); this.slack = 1;
     this.after(wait, () => this.start());
@@ -25,12 +27,12 @@ export class Match {
   setReady(i) { this.ready[i] = true; if (this.ready[0] && this.ready[1]) this.start(); }
   start() {
     if (this.started) return; this.started = true;
-    this.t0 = this.now() + 3800;
+    this.t0 = this.now() + this.lead;
     this.all({ t: 'start', at: this.t0 });
     if (this.game === 'dance') {
       this.s = SONGS[this.song]; this.beatMs = 60000 / this.s.bpm;
-      this.after(3800 + END * this.beatMs, () => { this.p.forEach((_, i) => this.spare(i)); this.end(); });
-    } else { this.rally = 0; this.after(3800, () => this.serve(Math.random() < 0.5 ? 0 : 1)); }
+      this.after(this.lead + END * this.beatMs, () => { this.p.forEach((_, i) => this.spare(i)); this.end(); });
+    } else { this.rally = 0; this.after(this.lead, () => this.serve(Math.random() < 0.5 ? 0 : 1)); }
   }
   event(i, e) {
     if (!this.started || this.over || !e) return;
