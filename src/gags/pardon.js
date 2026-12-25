@@ -122,7 +122,7 @@ const knock = {
 /** The same before a rematch, there is no time for bows then. */
 const again = {
   id: 'knock2', len: 1.35, cut: true, play(s, u) {
-    const y = -3.1 * (1 - spring(u, 0, 0.14, 0.05)), open = ease(seg(u, 0.2, 0.32)) * (1 - seg(u, 0.54, 0.62) ** 2), off = seg(u, 1, 1.12), e = ease(seg(u, 1.06, 1.26)); if (off < 1) { away(s); door(s, 0, y, u < 0.52 ? 0.7 : 0.3, 0, open, 1 - off); }
+    const y = -3.1 * (1 - spring(u, 0, 0.14, 0.05)), open = ease(seg(u, 0.2, 0.32)) * (1 - seg(u, 0.54, 0.62) ** 2), off = seg(u, 1, 1.12), e = ease(seg(u, 1.06, 1.26)); if (off < 1) { away(s); door(s, 0, y, mix(0.86, 0.3, seg(u, 0.44, 0.58)), 0, open, 1 - off); }
     s.go(0, 0.12, Math.min(0, y)); s.arms(mix(20, 40, e), mix(24, 100, e), mix(20, 40, e), mix(24, 100, e)); s.p[5] = s.p[11] = 0.8 * e; s.face(u < 0.62 ? 'happy' : 'wow'); if (s.once('up')) s.thud(); if (u > 0.2 && s.once('open')) s.toy('creak'); if (u > 0.62 && s.once('shut')) { s.snd('bonk'); s.knock(0.6); s.shake(0.5); } if (u > 0.66 && u < 1) s.freeze(); if (off > 0 && s.once('gone')) s.toy('pop!');
   },
 };

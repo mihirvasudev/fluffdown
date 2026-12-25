@@ -90,7 +90,7 @@ const belt = {
     s.party(u); s.face('happy'); if (s.once('yes')) s.toy('yip'); s.p[HIGH] = 0.2 * pull * (1 - off) + 0.08 * off;
     s.put(s.thing('shorts', shorts), back > 0 ? s.fly(s.fly(top, s.on('body', 0, 0.12, 0.6), seg(back, 0, 0.55)), hip, seg(back, 0.55, 1)) : s.fly(pull > 0 ? s.on('body', 0, -0.35 + 0.4 * pull, 0) : hip, top, off, 0.1), mix(mix(1 + 0.55 * pull, 1.28 * s.big, off), 1, back) - 0.28 * tuck, Math.PI * (off - ease(back))); if (off > 0 && back < 1) s.put(s.thing('pants', pants), s.on('body', 0, -0.35, 0), 1 - 0.3 * seg(back, 0.6, 0.9)); else if (u < 0.1) early(s, 'pants', pants);
     if (u < 0.36) s.put(s.thing('glint', glint), s.on('body', 0.05, -0.32 + 0.4 * pull, 0.3), 1.6 * hump(seg(u, 0.04, 0.34)), u * 5); if (s.once('gleam')) s.toy('note', { semi: 12 }); if (u > 0.16 && s.once('pull')) s.toy('creak', { semi: 5 }); if (u < 0.52) return;
-    if (s.once('clonk')) { s.snd('bonk'); s.stars(s.on('prop', 0, 0.75, 0.2), 0.5); s.knock(1); s.jolt(0.6); } if (u < 0.84) { s.freeze(); return; } if (u > 1.44) { if (s.once('home')) s.toy('flap'); return; }
+    if (s.once('clonk')) { s.snd('bonk'); s.stars(s.on('prop', 0, 0.75, 0.2), 0.5); s.knock(1); } if (u < 0.84) { s.freeze(); return; } if (u > 1.44) { if (s.once('home')) s.toy('flap'); return; }
     if (u < 1.02) { s.arms(140, 164, 140, 164); s.eyes(0, 1); s.p[NOD] = -0.9; s.face('smile'); } else { s.arms(102, 168, 102, 168); s.look('oops', 1.45); if (s.once('look')) s.toy('boop'); }
   },
 };
