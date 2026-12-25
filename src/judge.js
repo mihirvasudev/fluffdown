@@ -1,8 +1,8 @@
 // The rules of the dance floor that the page itself applies: which card a pose belongs to, which solo beats are still owed, what to say at the end. No drawing in here, so it can be tested on its own (src/dance.js shows it).
 import { matchPose, gradeOf, movePose } from '../shared/pose.js';
 /** Seconds. lag: the camera sees you a moment late. from, to: when a pose is on time. late: until then the right pose is still OK, and no more than OK. up: so long after its beat a card is the big one, then the next one takes its place.
-    lit: so many beats before its own beat a card is open and its button lights up; from then on nothing right comes too early. good, best: how close a tap must be for a Great and a Perfect. echo: so long after a beat its button may still be tapped without harm to the next card. */
-export const TIME = { lag: 0.1, from: -0.24, to: 0.34, arm: [-0.26, 0.3], late: 0.8, up: 0.16, tap: 0.37, hold: 0.06, rest: 0.4, lit: 1.9, good: 0.18, best: 0.09, echo: 0.7 };
+    lit: so many beats before its own beat a card is open and its button lights up; from then on nothing right comes too early. open: at most so many beats before its beat it can be seen big. good, best: how close a tap must be for a Great and a Perfect. echo: so long after a beat its button may still be tapped without harm to the next card. */
+export const TIME = { lag: 0.1, from: -0.24, to: 0.34, arm: [-0.26, 0.3], late: 0.8, up: 0.16, tap: 0.37, hold: 0.06, rest: 0.4, lit: 1.9, open: 4, good: 0.18, best: 0.09, echo: 0.7 };
 /** A late pose must look like the card at least this much, and more like it than like its neighbours. */
 const LATE = 0.45, CLEAR = 0.62, MOVED = 20, TOWARDS = 0.12, D = 180 / Math.PI;
 /** How far the arms are apart in two poses, in degrees, seen flat. fore: 1 the right forearm can be seen, 2 the left one; what cannot be seen is left out. */
@@ -51,9 +51,11 @@ export class Judge {
       if (s < LATE || near || !this.moved(pose, m, s, this.used?.f)) { this.since = -1; return null; } if (this.since < 0) this.since = pic; if (s < CLEAR && pic - this.since < TIME.hold * 1000) return null; this.shape = Float32Array.from(pose); this.seen = this.fore; return this.done(1, t, true);
     } if (how && !bare && arm(m) > 1 && ![-1, 1].some((k) => { const x = this.chart[this.i + k]; return x && x[1] !== m && arm(x[1]) >= arm(m); })) return this.done(1, t, true); return null;
   }
-  /** With a body, too, the right thing never comes too early: struck while the card is open, long before its beat, it is an OK at least. Standing there already when it opened is not striking it. */
+  /** When card k moves up and can be seen big, in seconds: on the beat of the one before it. */
+  up(k) { const b = this.chart[k][0]; return Math.min(b - TIME.lit, Math.max(b - TIME.open, (this.chart[k - 1]?.[0] ?? -9) + TIME.up / this.spb)) * this.spb; }
+  /** With a body, too, the right thing never comes too early: struck while the card can be seen, long before its beat, it is an OK at least. Standing there already when it came up is not striking it. */
   keep(k, t, from, pose, arm) {
-    const c = this.chart[k], d = c ? t - c[0] * this.spb : 9; if (d > from || d < -TIME.lit * this.spb || this.kept[k]) return; const was = (this.lay[k] ??= pose ? Float32Array.from(pose) : arm(c[1]));
+    const c = this.chart[k], d = c ? t - c[0] * this.spb : 9; if (d > from || t < this.up(k) || this.kept[k]) return; const was = (this.lay[k] ??= pose ? Float32Array.from(pose) : arm(c[1]));
     if (pose ? was.length && matchPose(pose, c[1]) > CLEAR && apart(pose, was, this.fore) > MOVED : !(was > 1) && arm(c[1]) > 1) this.kept[k] = { p: pose && Float32Array.from(pose), f: this.fore };
   }
   got() { return Math.max(gradeOf(this.best), this.arm, this.kept[this.i] ? 1 : 0); }

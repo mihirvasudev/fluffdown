@@ -223,7 +223,7 @@ export class DanceGame {
   }
   /** The parade of moves, and the button to press for it filling up until the beat. */
   lane(beat, live, cam) {
-    const S = this.solo, wild = beat >= S.from - 4 && beat < S.from + 16 && !(beat > 124) ? S.from - beat : null; this.parade.update(beat, live, this.J.i, this.J.big(this.time(), cam), wild, this.J.soon); const c = live ? this.cards[this.J.i] : null, d = c ? c.b - beat : 9, k = c && d < 1.9 ? c.k : '';
+    const S = this.solo, wild = beat >= S.from - 4 && beat < S.from + 16 && !(beat > 124) ? S.from - beat : null; const big = this.J.big(this.time(), cam); this.parade.update(beat, live, this.J.i, big, wild, this.J.soon || !!this.J.kept[big]); const c = live ? this.cards[this.J.i] : null, d = c ? c.b - beat : 9, k = c && d < 1.9 ? c.k : '';
     if (k !== this.want) { this.keys[this.want]?.classList.remove('want'); this.keys[k]?.classList.add('want'); this.want = k; } this.keys[k]?.style.setProperty('--p', Math.max(0, Math.min(1, 1 - d / 1.9)).toFixed(3));
   }
   // ---------- one picture ----------
