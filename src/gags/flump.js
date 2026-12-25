@@ -107,7 +107,7 @@ const kiss = {
     }
     if (s.once('splat')) { s.snd('splat'); s.thud(s.at()); s.shake(1); } s.arms(90, 92, 90, 92); s.p[HAND] = s.p[FAR] = 2; s.p[HIGH] = -0.42; s.groove = 0; s.flat(1 - up); s.face('wow');
     if (u < 1.06) { s.put(s.thing('kiss', heart), s.at(0, 1.02 + 0.14 * hump(seg(u, 0.72, 0.84)), 0.2), 1.5, -0.1); if (u > 0.86) s.freeze(); return; }
-    if (s.once('burst')) { s.toy('pop!'); s.W.sparks.emit({ at: s.pos(s.at(0, 0.7, 0.4)), n: 16, colors: [PINK, '#fff'], size: 0.5, speed: 6, up: 0.5, life: 0.6, shape: 1, gravity: 4 }); }
+    if (s.once('burst')) { s.toy('pop!'); s.wear('paint', PINK); s.W.sparks.emit({ at: s.pos(s.at(0, 0.7, 0.4)), n: 16, colors: [PINK, '#fff'], size: 0.5, speed: 6, up: 0.5, life: 0.6, shape: 1, gravity: 4 }); }
     const z = ease(seg(u, 1.48, 1.72)); if (u < 1.5) { s.look(u < 1.32 ? 'wow' : 'happy'); if (s.once('look')) s.toy('ooh'); } else s.face('happy'); s.arms(mix(74, 40, z), mix(128, 100, z), mix(74, 40, z), mix(128, 100, z)); s.p[HIGH] = mix(-0.42, -0.16, z);
   },
 };
