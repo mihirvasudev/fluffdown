@@ -72,19 +72,19 @@ export class DanceGame {
   tags(now) {
     this.av.forEach((a, i) => {
       const d = this.who[i], off = this.fall[i].on || now < this.hush[i] || (this.over && now > this.endAt + SHOWN * 1000); if (off !== d.off) { d.off = off; d.style.opacity = off ? 0 : 1; } if (off) return; const [x, y] = this.W.project(a.headWorld()), up = this.W.tall ? 30 : 26, dy = a.look.species === 6 || a.look.species === 2 || a.look.hat === 7 ? up + 16 : up, w = (this.wide[i] ||= d.offsetWidth || 1) / 2 + 6;
-      d.style.transform = `translate(${Math.max(w, Math.min(innerWidth - w, x)).toFixed(1)}px,${Math.max(this.W.tall ? 176 : 60, y - dy).toFixed(1)}px) translate(-50%,-100%)`;
+      d.style.transform = `translate(${Math.max(w, Math.min(innerWidth * (this.W.tall && !i ? 0.62 : 1) - w, x)).toFixed(1)}px,${Math.max(this.W.tall ? 176 : 60, y - dy).toFixed(1)}px) translate(-50%,-100%)`;
     });
   }
   // ---------- news from the referee ----------
   msg(m) {
     const { app, W } = this;
-    if (m.t === 'start') { this.t0 = performance.now() + m.at - this.link.now(); app.audio.play(this.S.id, this.t0); app.closeVersus(this.t0 - performance.now() - 2100); this.counts = [3, 2, 1, 0]; this.doze.stir(this.t0 / 1000); this.joke('enter', { hit: this.t0 }); }
+    if (m.t === 'start') { this.t0 = performance.now() + m.at - this.link.now(); app.audio.play(this.S.id, this.t0); app.closeVersus(this.t0 - performance.now() - (this.show ? 3100 : 2100)); /* an entrance wants to be seen */ this.counts = [3, 2, 1, 0]; this.doze.stir(this.t0 / 1000); this.joke('enter', { hit: this.t0 }); }
     if (m.t === 'pose' && validMove(m.m)) { this.rivalMove = m.m; if (m.m && this.sec === `solo${app.seat}`) this.visit(1); }
     if (m.t !== 'ev') return; const who = m.who === app.seat ? 0 : 1, a = this.av[who]; if (m.score !== undefined) this.score[who] = m.score;
     if (m.k === 'gag' && m.yes === 'trip') this.idea = this.joke('trip', { hit: this.t0 + this.cards[m.i].b * 60000 / this.S.bpm }) ? m.i + m.n : 0; // a proud one says beforehand which cards an idea of his own will cost him
     if (m.k === 'g') {
       this.told[who].run = Math.max(this.told[who].run, m.combo); if (m.fx && !who) this.loaded = m.fx;
-      this.charge[who] = m.charge; if (!who) { this.pend = Math.max(0, (this.pend || 0) - 1); return; } this.combo[1] = m.combo; this.his = (this.his || 0) + 1; if (this.doze.on && this.link.bot) return; this.react(1, m.q); if (m.q) this.tell(1, `+${m.pts}`, 'pts', 800);
+      this.charge[who] = m.charge; if (!who) { this.pend = Math.max(0, (this.pend || 0) - 1); return; } this.combo[1] = m.combo; this.his = (this.his || 0) + 1; if ((this.doze.on || this.pulling) && this.link.bot) return; this.react(1, m.q); if (m.q) this.tell(1, `+${m.pts}`, 'pts', 800);
     }
     if (m.k === 'f') {
       this.told[who].solo += m.pts; if (m.v > 0.45) { for (const h of a.handW) W.burst(h, 0.3 + m.v * 0.5); W.wave(a.root.position.x, 0.6, 2); } if (who ? m.pts > 9 : m.v > 0.12) this.tell(who, `+${m.pts}`, who ? 'pts' : m.v > 0.55 ? 'q3' : m.v > 0.3 ? 'q2' : 'q1', 420); if (!who) { if (m.v > 0.3) app.audio.fx('grade', m.v > 0.55 ? 3 : 2); else if (m.v < 0.12) this.doze.miss(); }
@@ -117,6 +117,13 @@ export class DanceGame {
     const n = KEYS.indexOf(k), F = FREE[n], a = this.av[0]; m ||= F[1 + (this.turns[n]++ % 4)]; this.strike(m, 1.3); a.hop(this.W.calm ? 0.8 : 1.9); a.setFace('happy', 0.6); this.app.audio.toy('note', { semi: F[0] }); buzz(8); this.W.wave(a.root.position.x, 1.4, 2); for (const h of a.handW) this.W.burst(h, 0.32);
     if (this.link.bot) this.copy = { m, n, at: performance.now() + 300 };
   }
+  /** Nobody has touched anything yet, so a robot begins: a move on every second beat, and the button for it hops. The last one is your first card, much too early. No words. */
+  invite(beat, now) {
+    const n = beat < 1.9 ? 0 : beat < 9 ? Math.floor((beat + 0.1) / 2) : 5; if (n === this.asked) return; this.asked = n; if (!n || n > 4 || now - (this.tapAt || -9e9) < 2600 || this.copy) return; const c = n < 4 ? null : this.cards[0], b = c ? KEYS.indexOf(c.k) : [3, 0, 1][n - 1];
+    this.copy = { m: c ? c.m : FREE[b][1 + Math.floor(Math.random() * 4)], n: b, at: now }; this.keys[KEYS[b]].animate([{ translate: '0 0' }, { translate: `0 ${this.W.calm ? -4 : -16}px` }, { translate: '0 0' }], { duration: 420, easing: 'ease-out' });
+  }
+  /** In front of a camera it copies the moves you make when no card is near: only the nearest one from the list, and only here in your own page. */
+  mimic(p, now) { if (now < (this.seeAt || 0)) return; this.seeAt = now + 90; const m = nearestMove(p, this.seen); if (m === this.seen) return; this.seen = m; const d = this.cards[this.J.i]; if (m && !(d && d.b - this.beat < 1.6)) this.copy = { m: MOVE_KEYS[m - 1], n: m % 4, at: now + 300 }; }
   /** Too early is never wrong: down into the knees, and on the beat it goes off by itself (see Judge). */
   wind(c, right = true) {
     if (this.coil?.c === c) return this.app.audio.toy('plip', { semi: right ? 12 : 5, vol: 0.4 }); if (this.fall[0].on) this.fall[0].up(); this.keyPose = null; this.coil = { c, from: this.beat }; this.app.audio.toy('creak', { vol: 0.35 }); this.app.audio.toy('plip', { semi: FREE[KEYS.indexOf(c.k)][0], vol: 0.6 }); buzz(12); this.av[0].setFace('smile', 2); this.held(c.k); this.parade.hold(c.i);
@@ -128,12 +135,12 @@ export class DanceGame {
   react(who, q, left = 9) { const a = this.av[who], W = this.W; if (!q) return this.slip(who, left); this.slips[who].hit(); a.setFace(q > 1 ? 'happy' : 'smile', 0.9); if (who && this.fall[1].on) this.fall[1].up(); if (q >= 2) { for (const h of a.handW) W.burst(h, (q === 3 ? 0.8 : 0.45) * (who ? 0.6 : 1)); W.wave(a.root.position.x, 0.6, q - 2 + who); } if (q === 3) { a.hop(2.1); if (!who && !W.calm) W.punch = 0.7; } }
   /** Somebody goes down, always towards the middle, and every time in another way. If the other one is still on the way down as well, their heads meet. From the second miss in a row the crowd falls over with you. */
   slip(who, left) {
-    if (this.doze.on || this.over) return; if (!who) this.slipAt = performance.now() / 1000; const F = this.fall, me = F[who], o = F[1 - who], { app, W } = this, body = !who && app.tracker.see === 'body', s = this.slips[who].miss(left, body); if (who && (this.his <= this.idea || this.joke('trip'))) return;
-    this.av[who].setFace('oops', s.secs + 0.2); if (o.on && o.kind !== 'bonk' && o.t < 0.6 && this.copyable() && (this.both = (this.both || 0) + 1) % 3 === 1) { const secs = Math.min(s.secs, 0.85); me.start('bonk', secs); o.start('bonk', secs); this.av[1 - who].setFace('oops', secs); } else me.start(s.kind, s.secs); if (s.kind === 'spin' && me.kind === 'spin') app.audio.fx('whoosh');
+    if (this.doze.on || this.over) return; if (!who) this.slipAt = performance.now() / 1000; const F = this.fall, me = F[who], o = F[1 - who], { app, W } = this, body = !who && app.tracker.see === 'body', s = this.slips[who].miss(left, body); if (who && (this.his <= this.idea || this.joke('trip', { hit: performance.now() }))) return;
+    this.av[who].setFace('oops', s.secs + 0.2); if (o.on && o.kind !== 'bonk' && o.t < 0.6 && this.next() > 0.6 && (this.both = (this.both || 0) + 1) % 3 === 1) { const secs = app.tracker.see === 'body' ? 0.8 : Math.max(0.8, Math.min(1.2, this.next())); me.start('bonk', secs); o.start('bonk', secs); this.av[1 - who].setFace('oops', secs); } else me.start(s.kind, s.secs); if (s.kind === 'spin' && me.kind === 'spin') app.audio.fx('whoosh');
     if (!who && s.reach) { W.topple(0, s.reach); for (let i = 0; i < 5; i++) setTimeout(() => app.audio.toy('plip', { semi: 9 - i * 4, vol: 0.55 }), 150 + i * 110); if (s.reach > 9) setTimeout(() => app.audio.toy('giggle', { vol: 0.5 }), 900); }
   }
-  /** Is there time for two heads? */
-  copyable() { const n = this.cards[this.J.i]; return !n || (n.b - this.beat) * 60 / this.S.bpm > 0.5; }
+  /** Seconds until the next card is due. */
+  next() { const n = this.cards[this.J.i]; return n ? (n.b - this.beat) * 60 / this.S.bpm : 9; }
   /** The moment somebody hits the floor. */
   thud(i, kind) {
     const { app, W } = this, a = this.av[i], [snd, toy] = NOISE[kind], h = a.headWorld(); if (kind === 'bonk') { if (i) return; const b = this.av[1].headWorld(); h.add(b).multiplyScalar(0.5); h.y -= 0.35; h.z += 0.5; W.burst(h, 1.5); this.hats(true); if (!W.calm) W.punch = 0.9; } else { this.hats(false); W.burst(h, 0.75); W.wave(h.x, h.z, 2); }
@@ -153,12 +160,12 @@ export class DanceGame {
   // ---------- nobody does anything ----------
   /** Somebody stirs. True if everybody was asleep: then the whole stage jumps up. */
   stir() {
-    if (!this.doze.stir(performance.now() / 1000)) return false; const { app, W } = this; app.audio.hush(false); W.doze(false); this.av.forEach((a, i) => { a.setFace('wow', 0.9); a.hop(i ? 3.2 : 2.6); W.burst(a.headWorld(), 0.9); }); app.audio.toy('cuckoo'); setTimeout(() => app.audio.fx('cheer', 0.5), 250); this.lights.party(performance.now() / 1000, 1.6); return true;
+    if (!this.doze.stir(performance.now() / 1000)) return false; const { app, W } = this; this.show?.stop?.(0.25); app.audio.hush(false); W.doze(false); this.av.forEach((a, i) => { a.setFace('wow', 0.9); a.hop(i ? 3.2 : 2.6); W.burst(a.headWorld(), 0.9); }); app.audio.toy('cuckoo'); setTimeout(() => app.audio.fx('cheer', 0.5), 250); this.lights.party(performance.now() / 1000, 1.6); return true;
   }
   /** Asleep on their feet, and the crowd with them. Between two people only you doze: the other one is wide awake. */
   sleepy(now) {
     if (!(now - this.slipAt < 1.3) && this.doze.see(now)) { const { app, W } = this; this.dozeT = now; this.snores = 0; app.audio.hush(true); if (this.link.bot) { W.doze(true); this.joke('wait'); } this.held(); this.coil = null; }
-    if (!this.doze.on) return; const n = Math.floor((now - this.dozeT) / 1.7); if (n !== this.snores) { this.snores = n; this.app.audio.toy(n % 2 ? 'snore' : 'whistle', { vol: n % 2 ? 0.8 : 0.35 }); if (n % 2) this.tell(this.link.bot && n % 4 === 3 ? 1 : 0, 'Zzz…', 'nap', 1500); } for (const i of this.link.bot ? [0, 1] : [0]) if (this.av[i].face !== 'sleep') this.av[i].setFace('sleep', 99);
+    if (!this.doze.on) return; const n = Math.floor((now - this.dozeT) / 1.7); if (n !== this.snores) { this.snores = n; this.app.audio.toy(n % 2 ? 'snore' : 'whistle', { vol: n % 2 ? 0.8 : 0.35 }); if (n % 2) this.tell(this.link.bot && n % 4 === 3 ? 1 : 0, 'Zzz…', 'zzz', 1500); } for (const i of this.link.bot ? [0, 1] : [0]) if (this.av[i].face !== 'sleep') this.av[i].setFace('sleep', 99);
   }
   // ---------- its solo: you hold the strings ----------
   /** From here to there a robot hangs on your four buttons. */
@@ -174,7 +181,7 @@ export class DanceGame {
   /** One pull too many: the head jumps off on its spring, the body dances on for a beat and sits down. That was its solo. */
   blow(now) {
     const { app, W } = this, a = this.av[1]; this.pulling.blown = now; this.link.send({ t: 'ev', e: { k: 'pull', m: 5 } }); this.puppet.drop(); this.neck.spring(1.15, W.calm ? 0 : 9); a.setFace('wow', 9); W.burst(a.headWorld(), 1.7); W.wave(a.root.position.x, a.root.position.z, 1); if (!W.calm) W.punch = 1.4; app.audio.toy('boing', { semi: 5 }); app.audio.fx('gasp'); buzz(40);
-    setTimeout(() => { if (this.over) return; app.audio.fx('cheer', 0.9); this.av[0].setFace('happy', 2.5); this.av[0].hop(3.4); W.cannon(-5); W.cannon(5); }, 1000);
+    setTimeout(() => { if (this.over) return; app.audio.fx('cheer', 0.9); this.puppet.toss(); app.audio.fx('whoosh'); this.av[0].setFace('happy', 2.5); this.av[0].hop(3.4); W.cannon(-5); W.cannon(5); }, 1000);
   }
   /** How it moves on its strings. */
   dangle(now, dt) {
@@ -189,7 +196,7 @@ export class DanceGame {
   pose(beat, dt) {
     const app = this.app, me = this.av[0], now = performance.now(); let p;
     const T = app.tracker, see = T.see, key = this.keyPose && now < this.keyPose.until; if (this.coil) p = windUp(this.coil.c.m, Math.min(1, Math.max(0, 1 - (this.coil.c.b - this.beat) / 1.9)), this.W.calm ? 0 : now / 1000, this.wp); else if (key) p = this.keyPose.p; else if (this.doze.on) p = nod(now / 1000, this.np); else if (see === 'body' && T.ok) p = T.pose; else { p = groove(beat, this.wp); if (see === 'arm' && !this.tapping()) for (const s of [0, 1]) if (T.act[s] > 0.6) for (let k = 0; k < (T.fore[s] ? 6 : 3); k++) p[s * 6 + k] = T.pose[s * 6 + k]; } // one free arm moves your character's arm, and the rest of it grooves
-    if (this.pulling && !key && !(see === 'body' && T.ok)) { setArm(p, 0, 152 + 8 * Math.sin(now / 160), 172); p[2] = p[5] = 0.2; p[32] = 1; p[28] = 0.4; } // the hand that holds the cross
+    if (this.pulling && this.puppet.on && !key && !(see === 'body' && T.ok)) { setArm(p, 0, 152 + 8 * Math.sin(now / 160), 172); p[2] = p[5] = 0.2; p[32] = 1; p[28] = 0.4; } // the hand that holds the cross
     me.setPose(p); if (!this.link.bot) this.share(p, beat, dt);
     return p;
   }
@@ -219,7 +226,7 @@ export class DanceGame {
     { const L = this.solo.over(beat); if (L.length) { const old = this.hist[0], me = this.av[0]; let va = 0; if (old) for (let i = 0; i < 12; i++) va += Math.abs(old[i] - p[i]); const v = this.doze.on ? 0.03 /* snoring is dancing, a little */ : Math.min(1, me.energy * 0.85 + Math.min(0.35, va * 0.05)); for (const b of L) this.link.send({ t: 'ev', e: { k: 'f', b, v } }); } const b = Math.floor(beat); if (sec === `solo${app.seat}` && b !== this.freeB) { this.freeB = b; this.hist.push(Float32Array.from(p)); if (this.hist.length > 3) this.hist.shift(); } }
     if (this.charge[0] >= 1 && T.lm && T.see) { if (this.raise.see(wristsUp(T.lm, T.video.videoWidth / T.video.videoHeight), T.t)) this.superMe(); } else this.raise.stop();
     if (this.pulling && body && !tap && !this.pulling.blown) { const m = nearestMove(T.pose, this.bodyM), wild = this.av[0].energy > 0.8 && now - this.pulling.at > 125; if ((m && m !== this.bodyM) || wild) { this.bodyM = m; const at = this.tapAt; this.pull(m ? m % 4 : this.pulling.n % 4); this.tapAt = at; } } // in front of a camera your own moves pull the cords
-    const his = !!this.show?.tick(dt, now); if (!his) this.other(beat, dance, sec, now, dt); else if (this.fall[1].on) this.fall[1].stop();
+    const his = !!this.show?.tick(dt, now); if (this.link.bot && !this.over && !his) { this.invite(beat, now); if (body && T.ok && !tap) this.mimic(T.pose, now); } if (!his) this.other(beat, dance, sec, now, dt); else if (this.fall[1].on) this.fall[1].stop();
     this.fall.forEach((f, i) => { const kind = f.kind; if (f.tick(dt, !i && body && !this.over)) this.thud(i, kind); }); this.dress(now);
     this.av.forEach((a, i) => { if (!i || !his) a.update(dt, dance); }); this.av[0].look3 = 0.5; this.av[1].look3 = -0.5; if (this.backwards && beat > 131.5) { this.backwards = false; app.audio.toy('creak'); this.av[1].setFace('wow', 0.8); } this.neck?.update(dt, this.backwards); if (this.puppet?.on) { const [h, a] = [this.av[0].handW[0], this.av[1]]; this.hang ||= [0, 1, 2, 3].map(() => new THREE.Vector3()); this.hang[0].copy(a.handW[1]); a.headWorld(this.hang[1]); a.legs[1].f.getWorldPosition(this.hang[2]); this.hang[3].copy(a.handW[0]); this.puppet.update(dt, h, this.hang, W.calm); }
     this.av.forEach((a, i) => a.handW.forEach((h, k) => this.rib[i][k].update(h, sec === 'intro' && !this.keyPose ? 0 : Math.min(1, a.energy * 1.3) * (0.35 + Math.min(1, this.combo[i] / 8)), W.cam, dt)));
@@ -252,7 +259,7 @@ export class DanceGame {
     if (n === 1) this.note('Your solo next!'); if (n === 2) this.note('Get ready: double points!'); if (n === 3 && !this.over) this.note('Last four moves!');
   }
   section(s) {
-    this.sec = s; const { W, app } = this, mine = s === `solo${app.seat}`; if (s.startsWith('solo')) { this.shake(mine ? 0 : 1); if (mine) this.say('Your solo! Go wild!', 'hot', 1900); else if (!this.link.bot) this.say('Their solo!', '', 1900); else this.link.send({ t: 'ev', e: { k: 'pull', m: 4 } }); } if (s === 'final') { this.shake(0); this.shake(1); this.backwards = !!this.neck?.off; this.neck?.spring(0); if (this.backwards) { this.fall[1].stop(); app.audio.toy('pop!'); } this.note('Double points!'); }
+    this.sec = s; const { W, app } = this, mine = s === `solo${app.seat}`; if (s.startsWith('solo')) { this.shake(mine ? 0 : 1); if (mine) this.note('Your solo!'); /* the card says the rest */ else if (!this.link.bot) this.say('Their solo!', '', 1900); else this.link.send({ t: 'ev', e: { k: 'pull', m: 4 } }); } if (s === 'final') { this.shake(0); this.shake(1); this.backwards = !!this.neck?.off; this.neck?.spring(0); if (this.backwards) { this.fall[1].stop(); app.audio.toy('pop!'); } this.note('Double points!'); }
     const V = mine ? 'solo' : { drop: 'drop', final: 'final' }[s]; if (V && !this.doze.on) app.audio.say(V, true); // nobody shouts at people who are asleep
     if ((s === 'drop' || s === 'final') && !this.doze.on) { W.flash(); if (!W.calm) W.shake = 1.4; W.punch = 2.4; W.cannon(-5); W.cannon(5); app.audio.fx('cheer', 1); this.lights.party(performance.now() / 1000, 1.2); }
     if (s === 'end') { this.say('And the winner is…', '', 2000); app.audio.say('who', true); app.audio.fx('roll'); }

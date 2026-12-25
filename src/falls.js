@@ -3,8 +3,8 @@
 import { restPose, setArm } from '../shared/pose.js';
 
 const cl = (v) => Math.max(0, Math.min(1, v)), soft = (k) => k * k * (3 - 2 * k), mix = (a, b, k) => a + (b - a) * k;
-/** Seconds: until somebody is down, for getting up again, and until two heads meet. */
-export const DOWN = 0.17, UP = 0.24, TOUCH = 0.16;
+/** Seconds: until somebody is down, for getting up again, until two heads meet, and how long they stay like that: without this moment nobody sees the joke. */
+export const DOWN = 0.17, UP = 0.24, TOUCH = 0.16, HOLD = 0.3;
 const arms = (p, a, b, c = a, d = b) => { setArm(p, 0, a, b); setArm(p, 6, c, d); p[2] = p[8] = 0.12; };
 /**
  * Every one is a picture of its own. k: how far down, 0 to 1. u: seconds since it began. s: 1 falls to the right of the picture, -1 to the left.
@@ -38,7 +38,7 @@ export class Fall {
   tick(dt, own = false) {
     if (!this.on) return false; const u = (this.t += dt), T = this.secs, { root } = this.av, S = this.size; if (u >= T) { this.stop(); this.av.land = 1; return false; }
     const r = this.r; r.x = r.y = r.z = r.px = r.pz = r.up = r.down = 0; r.wide = r.tall = 1; r.feet = null; const i = cl(u / DOWN), o = cl((u - T + UP) / UP), down = i * i + (u > DOWN ? -0.13 * Math.sin(cl((u - DOWN) / 0.2) * Math.PI) : 0), k = (this.k = this.calm ? (u < T - 0.1 ? 1 : 0) : down * (1 - soft(o))); // for people who want less movement it is a cut: down, and up
-    if (this.kind === 'bonk') { const b = u < TOUCH ? soft(cl(u / TOUCH)) : mix(1, -1.5, soft(cl((u - TOUCH - 0.04) / 0.22))) * (1 - soft(o)); r.z = u < TOUCH ? mix(this.z0, -this.side * 0.24, b) : -this.side * 0.24 * b + (u > 0.2 ? 0.07 * Math.sin(u * 17) * (1 - o) : 0); r.px = this.side * 0.12 * (1 - o); r.pz = soft(cl(u / TOUCH)) * (1 - soft(o)); arms(this.p, 40, 30); } // heads together: both lean in until they touch, are thrown back and sway
+    if (this.kind === 'bonk') { const e = TOUCH + HOLD, b = u < TOUCH ? soft(cl(u / TOUCH)) : mix(1, -1.5, soft(cl((u - e) / 0.2))) * (1 - soft(o)); r.z = u < TOUCH ? mix(this.z0, -this.side * 0.24, b) : -this.side * 0.24 * b + (u > e ? 0.07 * Math.sin(u * 17) * (1 - o) : this.calm ? 0 : 0.014 * Math.sin(u * 75)); r.px = this.side * 0.12 * (1 - o); r.pz = soft(cl(u / TOUCH)) * (1 - soft(o)); arms(this.p, 40, 30); } // heads together: both lean in until they touch, are thrown back and sway
     else FALLS[this.kind](k, u, this.side, r, this.p); const jump = o > 0 ? Math.sin(o * Math.PI) * 0.16 : 0;
     root.rotation.set(r.x, r.y, r.z); root.scale.set(S * r.wide, S * (r.tall + jump), S * r.wide); this.px = r.px; this.pz = r.pz; root.position.x += r.px; root.position.y += r.up * S; if (!own) { this.p[31] = -1.15 * r.down; this.p[24] = 0; this.av.setPose(this.p); }
     if (r.feet) { for (const n of [0, 1]) { const f = this.feet[n], a = r.feet; f[0] = (n ? -1 : 1) * mix(0.24, a[0], k); f[1] = mix(0.08, a[1], k); f[2] = mix(0.04, a[2], k); f[3] = a[3] * k; } this.av.feet = this.feet; } else this.av.feet = null;

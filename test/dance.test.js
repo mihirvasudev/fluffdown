@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { Fall, KINDS, DOWN } from '../src/falls.js';
 import { Judge, Raise, Solo, Lights, Slips, Doze, Fuse, why, TIME, FADE, STAY, NAP } from '../src/judge.js';
@@ -15,6 +16,22 @@ const to = (t) => { for (;;) { const b = clock.q.filter((x) => x.at <= t).sort((
 const fresh = () => { clock.q.length = 0; clock.now = 1e6; }, dice = (s) => () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 /** Two seats and a referee; act(m, i, x) hears what seat i hears. */
 const court = (song, act = () => {}) => { const out = []; const m = new Match({ game: 'dance', song, now: () => clock.now, send: (i, x) => { if (!i) out.push({ ...x, at: clock.now }); act(m, i, x); } }); return { m, out, ms: 60000 / SONGS[song].bpm }; };
+
+// ---------- the end ----------
+test('what the page notes on a game at the end is not a name that the dance uses for something else', () => {
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), dance = readFileSync(new URL('../src/dance.js', import.meta.url), 'utf8'), play = main.slice(main.indexOf('\nfunction play(m)'), main.indexOf('\nfunction results(m)'));
+  const names = [...play.matchAll(/\bg\.(\w+) = /g)].map((x) => x[1]); assert.deepEqual(names, ['skip'], 'main.js puts one thing on a game: the way to skip the end'); for (const n of names) assert.ok(!new RegExp(`this\\.${n} = `).test(dance), `${n} belongs to the page`);
+  for (const [, n] of play.matchAll(/\bg\.(\w+)\b(?! =)/g)) assert.ok(['msg', 'finish', 'skip'].includes(n), `play() looks at g.${n}: is that really what it thinks it is?`); // it once asked g.shown, which in the dance is the list of the two numbers, and no result ever came
+});
+
+// ---------- the strings ----------
+test('the cords have no size until somebody holds them, and the cross is thrown away once', async () => {
+  const { Strings } = await import('../src/strings.js'); const scene = new THREE.Group(), S = new Strings(scene, ['#f00', '#0f0', '#00f', '#ff0']), M = new THREE.Matrix4(), size = (k) => { S.cords.getMatrixAt(k, M); return Math.max(...M.elements.slice(0, 11).map(Math.abs)); };
+  for (let k = 0; k < S.cords.count; k++) assert.equal(size(k), 0, 'a cord nobody has asked for must not stand on the stage as a fat drum'); assert.equal(S.cross.visible, false);
+  const hand = new THREE.Vector3(0, 2, 1), to = [0, 1, 2, 3].map((i) => new THREE.Vector3(1 + i * 0.2, 1, -1)); S.show(true); for (let i = 0; i < 40; i++) S.update(1 / 60, hand, to, false); assert.ok(size(0) > 0.05 && S.cross.visible, 'now they hang there'); assert.ok(Math.abs(S.cross.position.y - 2.2) < 0.1, 'and the cross is in the hand');
+  S.drop(); for (let i = 0; i < 30; i++) S.update(1 / 60, hand, to, false); S.toss(); let top = 0; for (let i = 0; i < 180 && S.on; i++) { S.update(1 / 60, hand, to, false); if (S.on) top = Math.max(top, S.cross.position.y); } assert.ok(top > 3, 'up it goes'); assert.equal(S.on, false, 'and it is gone within three seconds'); S.toss(); assert.equal(S.on, false); S.show(false);
+  S.show(true); S.update(1 / 60, hand, to, true); S.toss(); S.update(1 / 60, hand, to, true); assert.equal(S.on, false, 'with reduced motion it is simply gone'); S.dispose(); assert.equal(scene.children.length, 0);
+});
 
 // ---------- the judge ----------
 const FAST = [[2, 'frog'], [4, 'sky'], [6, 'frog'], [8, 'teapot']], spb = 0.47;
@@ -178,6 +195,17 @@ test('nobody does anything: two falls, then everybody sleeps, and one tap wakes 
 test('the stage is on while nobody has to read, and quiet while a card is due', () => {
   const at = (M, a, b) => M.stage.filter(([x]) => x > a && x < b).map((x) => x[1]), all = (l, v) => l.length > 5 && l.every((x) => x === v); const M = match(null, { press: player((G, c) => (c.i % 6 === 5 ? (G.press(wrong(c)), true) : (G.press(c.k), true))) });
   assert.ok(all(at(M, 0, 9), 0), 'before the first card'); assert.ok(all(at(M, 50, 63), 1), 'cards are due'); assert.ok(all(at(M, 97, 124), 0), 'both solos'); assert.ok(all(at(M, 159, 162), 0), 'after the last card'); const S = match(null, { press: player((G, c) => (G.press(c.k), true)) }); assert.ok(all(at(S, 66, 94), 0), 'and all the time from ten in a row on'); assert.ok(S.stage.every((x, i) => !i || Math.abs(x[1] - S.stage[i - 1][1]) < 0.1), 'without a jump');
+});
+test('a rival with a flaw gets the stage at five moments, and nothing else moves him meanwhile', () => {
+  const plays = [], put = (G, on = () => false) => { G.show = { play: (k, how = {}) => { plays.push([G.beat, k, how.hit && (how.hit - G.t0) * G.S.bpm / 60000]); return true; }, tick: () => on(G), stop: (s) => plays.push([G.beat, 'stop', s]) }; }; let moved = 0;
+  const M = match(null, { until: 60, press: (G, b) => { if (!G.show) { put(G, () => G.beat > 5 && G.beat < 6); G.msg({ t: 'start', at: G.t0 }); const set = G.av[1].setPose; G.av[1].setPose = function (p) { if (G.beat > 5.1 && G.beat < 5.9) moved++; set.call(this, p); }; } if (b > 13.5 && !G.miss_) { G.miss_ = true; G.msg({ t: 'ev', k: 'g', who: 1, i: 0, q: 0, pts: 0, score: 0, combo: 0, charge: 0 }); } if (b > 40 && !G.did) { G.did = true; G.press('ArrowUp'); } if (b > 50 && !G.told_) { G.told_ = true; const i = G.J.i + 1; G.msg({ t: 'ev', k: 'gag', who: 1, yes: 'trip', i, n: 1 }); G.want_ = G.cards[i].b; } } });
+  const first = (k) => plays.find((x) => x[1] === k); assert.ok(Math.abs(first('enter')[2]) < 0.01, 'the entrance is over by the first beat'); assert.equal(moved, 0, 'while he belongs to the show nobody else moves him'); assert.ok(first('wait')[0] > 17 && first('wait')[0] < 24, 'as soon as everybody dozes off'); assert.ok(plays.some(([b, k, s]) => k === 'stop' && s === 0.25 && b > 39.9 && b < 41), 'and up again with the first tap');
+  assert.ok(plays.some(([b, k, hit]) => k === 'trip' && b > 49.5 && Math.abs(hit - M.G.want_) < 0.01), 'an idea is told beforehand, and the accident falls on its card'); assert.ok(plays.some(([b, k, hit]) => k === 'trip' && Math.abs(hit - b) < 0.2), 'an ordinary miss has its accident now'); assert.equal(M.falls.filter(([, i]) => i).length, 0, 'none of the usual falls while there is a gag for it');
+  for (const win of [0, 1]) { plays.length = 0; const E = match(null, { until: 3, press: (G) => { if (!G.show) put(G); } }); E.G.finish(win); for (let t = 0; t < 2.5; t += 1 / 40) { clock.now += 25; E.G.update(1 / 40); } assert.deepEqual(plays.map((x) => x[1]).filter((k) => /win|lose/.test(k)), [win ? 'win' : 'lose']); }
+});
+test('before the first card a robot begins by itself, with your first card at the end, and stops as soon as you do something', () => {
+  const asked = (press, bot = true) => { const l = []; match(null, { until: 11, bot, press: (G, b) => { if (!G.inv) { G.inv = true; const f = G.invite; G.invite = function (...a) { const was = this.copy; f.apply(this, a); if (this.copy && this.copy !== was) l.push([Math.round(a[0]), this.copy.m, this.cards[0].m]); }; } press?.(G, b); } }); return l; };
+  const l = asked(null); assert.deepEqual(l.map((x) => x[0]), [2, 4, 6, 8]); assert.equal(l[3][1], l[3][2], 'the last one is the card that is waiting'); assert.ok(asked((G, b) => { if (b > 1.5 && Math.floor(b) !== G.k) { G.k = Math.floor(b); G.press('ArrowUp'); } }).length === 0, 'you lead, it follows'); assert.equal(asked(null, false).length, 0, 'a person does what a person wants');
 });
 test('in its solo you pull the strings with the same four buttons', () => {
   const M = match(null, { until: 134, press: (G, b) => { const n = Math.floor(b * 1.5); if (b > 112.3 && b < 124 && n !== G.n) { G.n = n; G.press(K[n % 4]); } } }), p = M.sent.filter((e) => e.k === 'pull'); assert.equal(p[0].m, 4, 'this page holds them'); assert.ok(p.length > 14 && p.slice(1).every((e) => e.m < 4)); assert.ok(!M.G.pulling && !M.G.neck.off, 'let go before the cards come back');

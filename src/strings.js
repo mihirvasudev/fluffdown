@@ -12,19 +12,21 @@ export class Strings {
   /** scene: where it hangs. colors: of the four buttons. */
   constructor(scene, colors) {
     const wood = '#c98a4b'; this.cross = new THREE.Group(); this.cross.add(mesh(box(1.34, 0.09, 0.13, 0.03), wood), mesh(box(0.13, 0.09, 0.94, 0.03), '#b4753a')); outline(this.cross); this.cross.traverse((o) => { o.castShadow = false; });
-    this.cords = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 7, 1, true), ink('#fff', { key: 'cord', noRim: true, paint: 'flatten_=1.;' }), 4 * N); this.cords.frustumCulled = false; colors.forEach((c, k) => { for (let i = 0; i < N; i++) this.cords.setColorAt(k * N + i, new THREE.Color(c)); });
+    this.cords = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 7, 1, true), ink('#fff', { key: 'cord', noRim: true, paint: 'flatten_=1.;' }), 4 * N); this.cords.frustumCulled = false; const none = new THREE.Matrix4().makeScale(0, 0, 0); colors.forEach((c, k) => { for (let i = 0; i < N; i++) { this.cords.setColorAt(k * N + i, new THREE.Color(c)); this.cords.setMatrixAt(k * N + i, none); } });
     this.on = false; this.k = 0; this.tug = [0, 0, 0, 0]; this.tilt = V(); this.t = 0; this.end = [V(), V(), V(), V()]; this.a = V(); this.b = V(); this.c = V(); this.p = V(); this.q = V(); this.d = V(); this.Q = new THREE.Quaternion(); this.M = new THREE.Matrix4(); this.S = V();
     this.cross.visible = false; scene.add(this.cross, this.cords); // the cords are there from the start, with no length at all, so that their colours are ready when they are needed and no picture is late
   }
-  show(on) { this.want = on; if (on && !this.on) { this.on = this.cross.visible = this.cords.visible = true; this.k = this.cut = 0; } }
+  show(on) { this.want = on; if (on && !this.on) { this.on = this.cross.visible = this.cords.visible = true; this.k = this.cut = 0; this.fly = null; } }
   /** One pull at cord k, 0 to 3. */
   pull(k) { this.tug[k] = 1; }
   /** The cords let go of it and swing back. */
   drop() { this.cut = 1e-3; }
+  /** Away with the cross, over the shoulder. */
+  toss() { if (this.on) this.fly = V(-2.6, 6.5, -1.5); }
   /** hand: where the cross is held. to: four places on the puppet, in the order of the buttons. calm: nothing swings. */
   update(dt, hand, to, calm) {
     if (!this.on) return; this.t += dt; this.k = cl(this.k + (this.want ? dt : -dt) * 4); if (!this.k && !this.want) return this.hide(); if (this.cut) this.cut += dt; const T = this.tug, e = 1 - (1 - this.k) ** 3; for (let k = 0; k < 4; k++) T[k] *= Math.exp(-dt * 7);
-    const X = this.cross, wob = calm ? 0 : 0.05 * Math.sin(this.t * 3.1); X.position.set(hand.x + 0.16, hand.y + 0.2 + (1 - e) * 2.4 + 0.06 * (T[0] + T[1] + T[2] + T[3]), hand.z - 0.1); X.rotation.set(0.5 + (T[2] - T[1]) * 0.45 + wob, 0.1, (T[0] - T[3]) * 0.5 + wob); X.updateMatrix();
+    const X = this.cross, wob = calm ? 0 : 0.05 * Math.sin(this.t * 3.1); X.position.set(hand.x + 0.16, hand.y + 0.2 + (1 - e) * 2.4 + 0.06 * (T[0] + T[1] + T[2] + T[3]), hand.z - 0.1); if (this.fly) { const f = this.fly, p = (this.at ||= V()); if (!this.cut) this.cut = 1e-3; if (!f.on) { f.on = true; p.copy(X.position); } f.y -= dt * 15; p.addScaledVector(f, dt); X.position.copy(p); if (calm || p.y < -0.6) return this.hide(); } X.rotation.set(0.5 + (T[2] - T[1]) * 0.45 + wob, 0.1, (T[0] - T[3]) * 0.5 + wob + (this.fly ? (6.5 - this.fly.y) * 0.6 : 0)); X.updateMatrix();
     for (let k = 0; k < 4; k++) {
       const a = this.a.copy(ENDS[k]).applyMatrix4(X.matrix), z = this.end[k]; if (!this.cut) z.copy(to[k]); else z.set(a.x + Math.sin(this.cut * 5 + k) * 0.5 * Math.exp(-this.cut * 1.4), a.y - 1.15, a.z + 0.2); // cut: they hang down from the cross
       const sag = (0.55 - 0.5 * T[k] + (calm ? 0 : 0.05 * Math.sin(this.t * 4 + k * 2))) * e, m = this.b.addVectors(a, z).multiplyScalar(0.5); m.y -= sag; m.x += (k - 1.5) * 0.1; let p = this.p.copy(a); const w = (0.026 + 0.022 * T[k]) * e + 1e-4;
