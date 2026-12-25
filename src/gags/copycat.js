@@ -23,8 +23,8 @@ const wash = {
     if (u < 0.86) { if (u < 0.46) swipe(s, u); else { proud(s); if (s.once('tada')) s.toy('note', { semi: 7 }); } s.meet(s.next('ball')); return; }
     if (s.once('stick')) { s.snd('bonk'); s.wear('ball'); s.stars(s.on('head', 0, 0.75, 0.2), 1); s.jolt(1.6); } const r = down(u, 0.88, 3); s.gone(); s.put(frame(s), s.at(0, mix(1.75, 0.09, r), mix(0.62, 0.08, r)), 1 + 0.15 * r, 0, 0, 1.55 * r); if (u > 1.02 && s.once('ring')) s.toy('bell', { semi: -4 }); // his frame falls down round his feet
     if (u < 1.86) { proud(s); s.face('wow'); if (u > 1.02) s.freeze(); if (u > 1.36) { s.look('wow'); if (s.once('oh')) s.toy('ooh'); } return; }
-    const k = ease(seg(u, 1.86, 2)), on = k * (1 - ease(seg(u, 2.68, 2.82))), w = 0.5 - 0.5 * Math.cos((u - 1.92) * 17); s.groove = 0; s.sit(on); drop(s, down(u, 1.86, 3), 0.9, 1.5); s.face('sleep'); // his paw goes over his ear
-    s.arms(mix(122, mix(74, 146, w), k), mix(150, mix(238, 204, w), k), mix(122, 16, k), mix(150, 30, k)); s.p[5] = 0.5; s.p[11] = 0.5; s.p[TILT] = mix(0.1, 0.42, w) * on; s.p[NOD] = -0.35 * w * on; if (u > 1.98 && s.once('lick')) s.toy('purr', { secs: 0.7 });
+    const k = ease(seg(u, 1.86, 2)), off = ease(seg(u, 2.66, 2.8)), on = k * (1 - off), w = 0.5 - 0.5 * Math.cos((u - 1.92) * 17); s.groove = 0; s.sit(on); drop(s, down(u, 1.86, 3), 0.9, 1.5); s.face('sleep'); // his paw goes over his ear
+    s.arms(mix(mix(122, mix(74, 146, w), k), 40, off), mix(mix(150, mix(238, 204, w), k), 70, off), mix(mix(122, 16, k), 40, off), mix(mix(150, 30, k), 70, off)); s.p[5] = 0.5; s.p[11] = 0.5; s.p[TILT] = mix(0.1, 0.42, w) * on; s.p[NOD] = -0.35 * w * on; if (u > 1.98 && s.once('lick')) s.toy('purr', { secs: 0.7 });
   },
 };
 
@@ -39,9 +39,9 @@ const hoop = {
       s.put(ring, s.at(0.45, 0.82, 0), 1, 0, 1.15); s.turn(1.35); s.board(1.46 * k, 1.57); s.go(-0.5, 0, 0.66 * k); s.arms(mix(170, 20, hang), mix(170, 10, hang), mix(170, 20, hang), mix(170, 10, hang)); s.p[2] = s.p[8] = 1.6 * hang; s.p[5] = s.p[11] = 2 * hang; s.foot(0, 0.2, 0.3, 0.5 * hang, 0.4); s.foot(1, -0.12, 0.2, 0.4 * hang, 0.4); s.face('wow');
       if (u > 1.02) s.freeze(); if (u > 1.42) { s.look('wow', 1.8); if (s.once('oh')) s.toy('ooh'); } return;
     }
-    s.board(1.46 * (1 - out), 1.57); s.turn(1.35 * (1 - out)); s.go(-0.5 * (1 - out), 0, 0.66 * (1 - out)); if (u > 2.74 && s.once('neck')) s.wear('frame');
+    s.board(1.46 * (1 - out), 1.57); s.turn(1.35 * (1 - out)); s.go(-0.5 * (1 - out), 0, 0.66 * (1 - out)); if (u > 2.4 && s.once('neck')) s.wear('frame'); if (u > 2.74 && s.once('on')) { s.knock(1); s.toy('plip'); } // his own one is round his neck before the one he dances with is gone
     if (u < 2.74) s.put(ring, s.at(0.45 * (1 - out), mix(0.82, 0.95, out) + 0.05 * hump(seg(u, 2.12, 2.3)) + 0.47 * seg(u, 2.6, 2.74), 0), 1 - 0.28 * seg(u, 2.6, 2.74), 0, 1.15 * (1 - out), 1.4 * out); // up again, and it is a skirt
-    const w = ease(seg(u, 2.6, 2.74)); s.spin(2 * Math.PI * ease(seg(u, 2.14, 2.52))); s.arms(mix(140, 40, w), mix(205, 70, w), mix(140, 40, w), mix(205, 70, w)); s.p[HIGH] = 0.1 * (1 - w); s.foot(0, mix(0.04, 0.2, w), 0.08, 0.1); s.foot(1, mix(-0.04, -0.2, w), 0.08, 0); s.face('happy'); if (u > 2.1 && s.once('dance')) s.toy('bell');
+    const w = ease(seg(u, 2.6, 2.74)); s.spin(2 * Math.PI * ease(seg(u, 2.14, 2.52))); s.arms(mix(136, 40, w), mix(172, 70, w), mix(136, 40, w), mix(172, 70, w)); s.p[HIGH] = 0.1 * (1 - w); s.foot(0, mix(0.04, 0.2, w), 0.08, 0.1); s.foot(1, mix(-0.04, -0.2, w), 0.08, 0); s.face('happy'); if (u > 2.1 && s.once('dance')) s.toy('bell');
   },
 };
 
@@ -50,21 +50,22 @@ const crooked = {
   id: 'crooked', hit: 0.8, len: 3, play(s, u) {
     if (u < 0.44) { swipe(s, u); s.meet(s.on('prop', 0.4, 0.3, 0)); return; }
     const a = s.cut(ease(seg(u, 0.8, 1))), b = s.cut(ease(seg(u, 2.6, 2.8))), t = Math.PI * (a + b), up = b > 0 || a < 1; s.groove = 0; s.rival.front = true; s.arms(16, 6, 16, 6); s.p[NOD] = 0.3 * (1 - a); s.foot(0, 0.12, 0.08, 0.04); s.foot(1, -0.12, 0.08, 0.04); s.face('smile'); drop(s, down(u, 0.44, 3), 0.6, 0.9);
-    s.over(t, 1.57); s.go(-1.95 * a, 0); if (u < 0.8) { s.meet(s.on('prop', 0.4, 0.3, 0)); if (s.once('pose')) s.toy('note', { semi: 5 }); return; }
-    if (s.once('hit')) { s.snd('bonk'); s.toss(-2, 4.5, 2); s.stars(s.on('prop', 0.4, 0.3, 0.1), 1.1); } if (u > 1 && s.once('clonk')) { s.toy('thump'); s.shake(0.4); }
-    if (!up) { const q = ease(seg(u, 1.9, 2.06)) + ease(seg(u, 2.12, 2.28)); s.put(frame(s, true), s.at(0, 0.72, 0.68), 1, Math.PI / 2 * q); if (u > 1.86) { const h = 1 - seg(u, 2.3, 2.4); s.arms(mix(30, 100, h), mix(90, 160, h), mix(30, 100, h), mix(90, 160, h)); s.p[5] = s.p[11] = 0.7 * h; } if (q > 0 && s.once('turn')) s.toy('creak'); if (q > 1 && s.once('more')) s.toy('creak', { semi: 4 }); if (u > 2.28) { s.face('happy'); if (s.once('there')) s.toy('note', { semi: 5 }); } }
-    if (u < 1.84) { if (u > 0.88) s.face('wow'); if (u > 1.04) s.freeze(); if (u > 1.36) { s.look('wow', 1.7); if (s.once('oh')) s.toy('ooh'); } }
+    s.over(t, 1.57); s.go(-2.15 * a, 0); if (u < 0.8) { s.meet(s.on('prop', 0.4, 0.3, 0)); if (s.once('pose')) s.toy('note', { semi: 5 }); return; }
+    if (s.once('hit')) { s.snd('bonk'); s.toss(-1.5, 6.5, 1.6); s.stars(s.on('prop', 0.4, 0.3, 0.1), 1.1); } if (u > 1 && s.once('clonk')) { s.toy('thump'); s.shake(0.4); }
+    if (!up) { const q = ease(seg(u, 1.9, 2.06)) + ease(seg(u, 2.12, 2.28)); s.put(frame(s, true), s.at(0, 0.72 * (0.4 + 0.6 * s.big), 0.68 + 0.4 * (s.big - 1)), 0.4 + 0.6 * s.big, Math.PI / 2 * q); if (u > 1.86) { const h = 1 - seg(u, 2.3, 2.4); s.arms(mix(30, 100, h), mix(90, 160, h), mix(30, 100, h), mix(90, 160, h)); s.p[5] = s.p[11] = 0.7 * h; } if (q > 0 && s.once('turn')) s.toy('creak'); if (q > 1 && s.once('more')) s.toy('creak', { semi: 4 }); if (u > 2.28) { s.face('happy'); if (s.once('there')) s.toy('note', { semi: 5 }); } }
+    if (u < 1.84) { if (u > 0.88) s.face('wow'); if (u > 1.04) s.freeze(); if (u > 1.36) { s.look('wow', 1.6); if (s.once('oh')) s.toy('ooh'); } }
   },
 };
 /** There is no glass in his frame. Your ball thinks there is, and then it is even broken. */
+const CRACK = [0.1, -0.25], RAYS = [[0.12, 0.44], [0.92, 0.6], [1.86, 0.66], [2.72, 0.58], [3.6, 0.52], [4.55, 0.42], [5.5, 0.46]]; // where the ball hits, and how the cracks run from there: round his eyes
 const pane = {
   id: 'pane', hit: 0.6, len: 2.1, play(s, u) {
-    s.rival.front = true; s.groove = 0; if (u < 0.6) { s.echo(0.3); s.face('smile'); s.meet(s.on('prop', 0.06, 0.05, 0.1)); return; }
-    if (s.once('crack')) { s.toy('bell', { semi: 7 }); s.toss(-0.7, 3, 9); s.knock(1); } const b = seg(u, 1.46, 1.68) ** 2, k = ease(seg(u, 1.3, 1.42)) * (1 - ease(seg(u, 1.6, 1.72)));
-    if (u < 1.46) s.put(s.thing('star', () => lump([[0.2, 0.42], [1.05, 0.5], [1.9, 0.52], [2.7, 0.4], [3.5, 0.4], [4.4, 0.56], [5.3, 0.5]].flatMap(([a, l], i) => { const x = 0.06 + Math.cos(a) * l * 0.42, y = 0.05 + Math.sin(a) * l * 0.42, c = a + (i % 2 ? 0.5 : -0.5); return [[box(l * 0.84, 0.03, 0.012, 0.004).rotateZ(a), PAPER, x, y, 0], [box(0.2, 0.024, 0.012, 0.004).rotateZ(c), PAPER, 0.06 + Math.cos(a) * l * 0.55 + Math.cos(c) * 0.1, 0.05 + Math.sin(a) * l * 0.55 + Math.sin(c) * 0.1, 0]]; }), 0)), s.on('prop', 0, 0, 0.05), s.rival.prop.scale.x);
+    s.rival.front = true; s.groove = 0; if (u < 0.6) { s.echo(0.3); s.face('smile'); s.meet(s.on('prop', CRACK[0], CRACK[1], 0.1)); return; }
+    if (s.once('crack')) { s.toy('bell', { semi: 7 }); s.toss(-0.7, 3, 9); s.knock(1); } const b = seg(u, 1.5, 1.72) ** 2, k = ease(seg(u, 1.36, 1.47)) * (1 - ease(seg(u, 1.64, 1.76)));
+    if (u < 1.5) s.put(s.thing('star', () => lump(RAYS.flatMap(([a, l], i) => { const x = CRACK[0], y = CRACK[1], c = a + (i % 2 ? 0.5 : -0.5), to = (m) => [x + Math.cos(a) * l * m, y + Math.sin(a) * l * m], [p, q] = to(0.42), [v, w] = to(0.55); return [[box(l * 0.84, 0.03, 0.012, 0.004).rotateZ(a), PAPER, p, q, 0], [box(0.2, 0.024, 0.012, 0.004).rotateZ(c), PAPER, v + Math.cos(c) * 0.1, w + Math.sin(c) * 0.1, 0]]; }), 0)), s.on('prop', 0, 0, 0.05), s.rival.prop.scale.x);
     else s.put(s.thing('bits', () => lump([[-0.3, 0.3, 0.4], [0.1, 0.46, 1.2], [0.32, 0.2, 0.2], [-0.12, 0.04, 0.9], [0.24, -0.16, 1.9], [-0.28, -0.24, 2.4], [0.04, -0.44, 0.6]].map(([x, y, a]) => [box(0.22, 0.13, 0.025, 0.008).rotateZ(a), '#d5f2f7', x, y, 0]), 0.014)), s.at(0, mix(1.75, 0.06, b), mix(0.66, 0.9, b)), 1 + 0.35 * b, 0, 0, 1.5 * b);
-    s.arms(mix(50, 84, k), mix(95, -108, k), 50, 95); s.p[2] = 1.3 * k; s.p[5] = mix(0.3, 2.4, k); s.p[11] = 0.3; if (u > 1.28) drop(s, down(u, 1.28, 2.1), 0.8, 1.1, 1);
-    if (u < 1.28) { s.face('wow'); if (u > 0.68) s.freeze(); if (u > 0.96) { s.look('wow', 1.5); if (s.once('oh')) s.toy('ooh'); } return; } s.face(u < 1.74 ? 'wow' : 'happy'); if (b > 0 && s.once('tick')) s.toy('plip'); if (b === 1 && s.once('down')) s.toy('bell', { semi: 12 });
+    s.arms(mix(50, 84, k), mix(95, -108, k), 50, 95); s.p[2] = 1.3 * k; s.p[5] = mix(0.3, 2.4, k); s.p[11] = 0.3; if (u > 1.34) drop(s, down(u, 1.34, 2.1), 0.8, 1.1, 1);
+    if (u < 1.34) { s.face('wow'); if (u > 0.68) s.freeze(); if (u > 0.92) { s.look('wow', 1.5); if (s.once('oh')) s.toy('ooh'); } return; } s.face(u < 1.78 ? 'wow' : 'happy'); if (b > 0 && s.once('tick')) s.toy('plip'); if (b === 1 && s.once('down')) s.toy('bell', { semi: 12 });
   },
 };
 
@@ -91,10 +92,10 @@ const legs = {
 /** An empty golden mirror. He tiptoes up behind it, and is your reflection. Almost. */
 const mirrored = {
   id: 'reflection', len: 2.7, cut: true, play(s, u) {
-    const w = seg(u, 0, 0.72), there = u > 0.72; s.groove = 0; s.rival.front = true; if (!there) { s.put(frame(s, true), s.at(0, 1.75, 0.62)); s.go(-2.4 * (1 - w)); s.turn(1.1); s.p[HIGH] = 0.12; s.arms(34, 130, 34, 130); s.p[5] = s.p[11] = 0.8; s.p[PITCH] = 0.2; s.face('smile'); if (u < 0.7 && s.once(`t${Math.floor(u * 7)}`)) s.snd('tap'); return; }
+    const w = seg(u, 0, 0.72), there = u > 0.72; s.groove = 0; s.rival.front = true; if (!there) { s.put(frame(s, true), s.at(0, 1.75, 0.62)); s.go(-2.4 * (1 - w)); s.turn(1.1); s.p[HIGH] = 0.12; s.arms(24, 40, 24, 40); s.p[2] = s.p[8] = -0.9; s.p[5] = s.p[11] = -0.5; s.p[PITCH] = 0.25; s.face('smile'); if (u < 0.7 && s.once(`t${Math.floor(u * 7)}`)) s.snd('tap'); return; }
     if (u > 1.28 && u < 2.44) drop(s, down(u, 1.28, 2.44), 0.6, 1.1, 1);
     if (u < 1.3 || u > 2.24) { s.echo(0.25); s.face('smile'); if (s.once('ping')) s.toy('bell'); if (u > 2.24 && s.once('again')) s.toy('whistle', { vol: 0.6 }); return; }
-    const k = ease(seg(u, 1.3, 1.4)), a = u < 1.72 && !s.calm ? Math.sin(u * 40) : 0; s.arms(mix(40, 132 + 5 * a, k), mix(70, 212 + 12 * a, k), 14, 8); s.p[TILT] = 0.34 * k; s.face(u < 1.72 ? 'happy' : 'wow'); if (s.once('itch')) s.toy('rustle'); if (u > 1.74) { s.freeze(); if (u > 1.82) { s.look('wow', 1.5); if (s.once('oh')) s.toy('ooh'); } }
+    const k = ease(seg(u, 1.3, 1.4)), a = u < 1.72 && !s.calm ? Math.sin(u * 40) : 0; s.arms(mix(40, 122 + 5 * a, k), mix(70, 200 + 12 * a, k), 14, 8); s.p[TILT] = 0.34 * k; s.face(u < 1.72 ? 'happy' : 'wow'); if (s.once('itch')) s.toy('rustle'); if (u > 1.74) { s.freeze(); if (u > 1.82) { s.look('wow', 1.5); if (s.once('oh')) s.toy('ooh'); } }
   },
 };
 /** For a rematch: too low. Too high. Just right. */
@@ -122,11 +123,11 @@ const sulk = {
   id: 'sulk', len: 2.6, stay: true, play(s, u) {
     s.groove = 0; s.rival.front = true; if (u < 0.95) { s.party(u); s.face('happy'); if (s.once('yes')) { s.snd('cheer', 0.4); s.hop(3); } if (u > 0.5 && s.once('more')) s.hop(3); return; }
     if (u < 1.75) { s.arms(150, 170, 150, 170); s.face('wow'); if (u > 1.02) s.freeze(); if (u > 1.25) { s.look('wow', 1.5); if (s.once('oh')) s.toy('ooh'); } return; }
-    const k = s.cut(ease(seg(u, 1.75, 2.05))), t = u < 2.6 ? -1 : (u - 2.6) % 3.6, w = Math.floor((u - 2.6) / 3.6), peep = t > 1.2 && t < 2.4; s.turn(2.7 * k); s.sit(ease(seg(u, 1.95, 2.15))); drop(s, seg(u, 1.75, 1.9) ** 2, 0.9, 1.7); s.put(frame(s, true), s.at(0, mix(1.75, 1.1, ease(seg(u, 1.95, 2.15))), 0.62)); s.arms(30, -70, 30, -70); s.p[5] = s.p[11] = 0.9; s.face(peep ? 'oops' : 'sleep'); s.p[NOD] = 0.2; if (s.once('hm')) s.toy('grumble'); if (peep) { s.watch(s.you(0, 1.6, 0)); if (s.once(`${w}peep`)) s.toy('sniff'); }
+    const k = s.cut(ease(seg(u, 1.95, 2.2))), r = seg(u, 1.75, 1.93) ** 2, t = u < 2.6 ? -1 : (u - 2.6) % 3.6, w = Math.floor((u - 2.6) / 3.6), peep = t > 1.2 && t < 2.4; // the frame lies on the floor now, and cats sit down in everything that is round
+    s.put(frame(s), s.at(0, mix(1.75, 0.09, r), mix(0.62, 0, r)), 1 + 0.35 * r, 0, 0, 1.55 * r); drop(s, r, 1.15, 1.7); s.turn(2.75 * k); s.sit(ease(seg(u, 2.05, 2.25))); s.arms(mix(150, 26, r), mix(170, -60, r), mix(150, 26, r), mix(170, -60, r)); s.p[5] = s.p[11] = 0.9 * r;
+    s.face(peep ? 'oops' : 'sleep'); s.p[NOD] = peep ? 0.1 : -0.3 * k; if (r === 1 && s.once('ring')) s.toy('bell', { semi: -4 }); if (u > 2.2 && s.once('hm')) s.toy('grumble'); if (peep) { s.watch(s.you(0, 1.6, 0)); if (s.once(`${w}peep`)) s.toy('sniff'); }
   },
 };
-
-/** He has won, and wants to shake hands with the winner. That one lives in the mirror. Nobody there? Oh, of course: he has to be that one as well. */
 const REACH = [0, -0.12, 1, 0, 0.08, 1]; // an arm straight out in front of him
 const both = {
   id: 'both', len: 3.3, stay: true, play(s, u) {
