@@ -227,7 +227,7 @@ export class Show {
   }
   /** Everything he borrowed goes back, and he is an ordinary figure again. */
   leave() {
-    const { av, s, cur: c } = this; if (!c) return; this.cur = null; s.tidy(true); s.loose = null; av.own = false; av.swell = av.eyeY = 0; av.drop = 1; av.root.visible = true; Object.assign(av, { groove: c.old.groove, live: c.old.live, walk: c.old.walk, feet: c.old.feet, twos: c.old.twos }); av.root.scale.copy(c.scale); this.rival.screen(''); av.setFace('smile', 0); if (this.held) this.soft = this.ball.visible ? 1 : 0; this.held = this.hasBall = false; this.end(c);
+    const { av, s, cur: c } = this; if (!c) return; this.cur = null; s.tidy(true); s.loose = null; av.own = false; av.swell = av.eyeY = 0; av.drop = 1; av.root.visible = true; Object.assign(av, { groove: c.old.groove, live: c.old.live, walk: c.old.walk, feet: c.old.feet, twos: c.old.twos }); av.root.scale.copy(c.scale); this.rival.screen(''); av.setFace('smile', 0); this.free(); this.hasBall = false; this.end(c);
   }
   /** Back on his feet where the game wants him, now or within so many seconds. */
   stop(secs = 0) {
@@ -263,13 +263,14 @@ export class Show {
   /** The ball: on its last bit of way it is bent towards him; afterwards it sticks, flies by itself, or belongs to the game again. */
   carry(c, u, dt) {
     const { ball: b, s, bp } = this, w = s.wish, g = c.g, l = s.loose; if (!b) return; this.hasBall = !!(w.ball || l || w.gone); const near = !this.hasBall && w.meet && u <= g.hit ? seg(u, g.hit - 0.45 * c.rate, g.hit) ** 2 : 0;
-    if (!this.hasBall && !near) { if (this.held) { this.held = false; this.soft = b.visible ? 1 : 0; } return this.settle(dt); }
+    if (!this.hasBall && !near) { this.free(); return this.settle(dt); }
     if (near) bp.copy(b.position).lerp(s.pos(w.meet, this.v2), near); else if (w.ball) s.pos(w.ball, bp); else if (l) {
       const S = s.size, low = this.floor + 0.2; if (l.new) { l.new = false; if (!this.held) bp.copy(b.position); } l.y -= 9 * dt; bp.addScaledVector(s.r, l.x * s.side * S * dt).addScaledVector(s.f, l.z * S * dt); bp.y += l.y * S * dt; if (bp.y < low && l.y < 0) { bp.y = low; l.y *= -0.55; l.x *= 0.7; l.z *= 0.7; if (l.n++ < 2) s.snd('bounce'); }
     }
-    if (this.hasBall) { b.visible = !w.gone && !(l?.n > 4); b.scale.setScalar(Math.cbrt(b.scale.x * b.scale.y * b.scale.z)); } this.held = true; this.soft = 0; b.position.copy(bp); // round again: a game may have stretched it along its path
+    this.lost = false; if (this.hasBall) { this.lost = !!w.gone || l?.n > 4; b.visible = !this.lost; b.scale.setScalar(Math.cbrt(b.scale.x * b.scale.y * b.scale.z)); } this.held = true; this.soft = 0; b.position.copy(bp); // round again: a game may have stretched it along its path
   }
-  /** Let go of, the ball does not jump: it slides over to where the game has it. */
+  /** Let go of, the ball does not jump: it slides over to where the game has it. One that was nowhere to be seen is simply there again. */
+  free() { if (this.held) this.soft = this.ball.visible && !this.lost ? 1 : 0; this.held = false; }
   settle(dt) { const b = this.ball; if (!b || !(this.soft > 0)) return; this.soft = Math.max(0, this.soft - dt / 0.2); this.bp.lerp(b.position, 1 - ease(this.soft)); b.position.copy(this.bp); }
   over() { this.home(); this.leave(); this.set(this.hp, this.hq); this.av.root.rotation.set(0, this.av.yaw, 0); this.mp.set(NaN, 0, 0); return false; }
   /** The soft way out, when the game goes on earlier than he thought. */
