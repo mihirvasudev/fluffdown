@@ -31,6 +31,8 @@ const pairs = (l) => l.map((say, id) => ({ id, say })), WON = pairs([['% meant t
 const LOST = pairs([['% can’t believe it either.', '% believes it now.'], ['% is writing a book about it.', 'Chapter two!'], ['% would like a statue, please.', 'The statue is nearly done.'], ['% asks if that was on TV.', 'It was not on TV.'], ['Quick, somebody tell %’s mum!', '%’s mum says well done.'], ['Nobody is more surprised than %.', '% is a little less surprised.']]);
 /** A serve with less force than this waits a moment: it may only be the arm going back. */
 const SOFT = 0.45;
+/** So long after the top of the toss, in ms, a rival has swung past his own ball for sure. */
+const MISS = 215;
 /** k: -1 wound up, 0 contact, 1 done. aim: where the arm has to go so that the racket is on the ball. */
 function stroke(kind, side, k, t, aim, serve) {
   const p = ready(t), S = STROKE[serve ? SMASH : kind], o = side > 0 ? 0 : 6, q = 6 - o, w = k < 0 ? 1 : 0, e = k < 0 ? 1 - soft(cl(-k * 1.6)) : soft(cl(k * 1.5)), [u, f, zu, zf] = k < 0 ? S.back : S.end; setArm(p, o, u, f); p[o + 2] = zu; p[o + 5] = zf;
@@ -38,6 +40,8 @@ function stroke(kind, side, k, t, aim, serve) {
   p[26] = side * (k < 0 ? -0.65 * (1 - e) : 0.6 * e); p[24] = side * (k < 0 ? 0.12 : -0.14 * e); p[31] = k < 0 ? mix(S.y[0], S.y[1], e) : mix(S.y[1], S.y[2], e); p[25] = kind === SMASH || serve ? (k < 0 ? -0.2 : 0.25 * e) : 0;
   if (kind === SMASH || serve || kind === LOB) { if (k < 0.2) { setArm(p, q, 158, 172); p[q + 2] = 0.3; } } else { setArm(p, q, 62, 118); p[q + 5] = 0.4; } return p;
 }
+/** A rival stays on the floor when he serves: his head must not be in front of the ball. */
+const low = (p, on) => { if (on) p[31] = Math.min(p[31], 0.25); return p; };
 /** How far a finger or a wrist strayed from the straight line: -1..1, positive bulges to the right of a stroke going up. slack: the natural arc that does not count. */
 export function curveOf(pts, slack) {
   if (pts.length < 3) return 0; const [a, b] = [pts[0], pts.at(-1)], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); if (L < 1e-3) return 0; let d = 0; for (const p of pts) { const h = (dx * (p[1] - a[1]) - dy * (p[0] - a[0])) / (L * L); if (Math.abs(h) > Math.abs(d)) d = h; } return cl(-Math.sign(d) * Math.max(0, Math.abs(d) - slack) * 4.5, -1, 1);
@@ -158,7 +162,7 @@ export class TennisGame {
     if (this.phase === 'serve' && !this.server && !this.served && !this.bored && now > this.serveAt + this.lead + 3500 && !this.hic?.busy) { this.bored = true; show.play('wait'); } R.vain += (cl((this.score[1] - this.score[0]) / 3) - R.vain) * (1 - Math.exp(-dt * 3));
   }
   serve(who, at, lead, mood) {
-    const { app, W } = this; this.show.stop(0.25); this.turn++; this.fit(); Object.assign(this, { phase: 'serve', server: who, shot: null, serveAt: at, lead, served: false, raised: false, tried: false, hold: null, gust: null, wasUp: false, wild: false, swung: false, bored: false, joke: null }); { const b = this.ball.position, v = this.mv[who]; if (Math.abs(b.z) > 9 || Math.abs(b.x) > 7 || !this.ball.visible) { b.set(v.x + 0.34, 1.25 * this.size[who], v.z + (who ? 0.45 : -0.45)); this.last.copy(b); } } // the old ball rolled away out of sight: a new one comes out of the pocket
+    const { app, W } = this; this.show.stop(0.25); this.turn++; this.fit(); Object.assign(this, { phase: 'serve', server: who, shot: null, serveAt: at, lead, served: false, raised: false, tried: false, hold: null, gust: null, wasUp: false, wild: false, swung: false, bored: false, joke: null, bonk: null }); { const b = this.ball.position, v = this.mv[who]; if (Math.abs(b.z) > 9 || Math.abs(b.x) > 7 || !this.ball.visible) { who && this.who ? this.juggle(-1, b) : b.set(v.x + 0.34, 1.25 * this.size[who], v.z + (who ? 0.45 : -0.45)); this.last.copy(b); } } // the old ball rolled away out of sight: a new one comes out of the pocket
     this.cutBack(); this.$.rally.classList.remove('on'); W.lines = 0; W.hype = mood ? 0.6 : 0.25; this.fx.stop(); this.fx.setMood(mood ? 'last' : null, mood ? 'last' : null); this.mv.forEach((v, i) => { v.blow = v.dive = v.shove = 0; this.run(i, i === who ? -0.5 : 0, Z + 0.3, 700); }); this.sc.forEach((b, i) => b.parentElement.classList.toggle('ahead', this.score[i] > this.score[1 - i]));
     if (lead > 1200) this.melodrama(mood, lead); else if (!this.who || !who) this.say(who ? 'Get ready!' : 'Your serve!', '', who ? 1300 : 850); if (!mood && !this.greeted) app.audio.say('tennis', true); this.greeted = true;
   }
@@ -200,8 +204,8 @@ export class TennisGame {
     if (old?.guess && old.who === who && !guess) { // the referee agrees: keep flying, only the arrival time shifts
       if (old.kind === s.kind && old.el === s.el) { s.hitDone = old.hitDone; s.landed = old.landed; s.over = old.over; if (now < old.n0) { s.n0 = old.el ? start : old.n0; if (this.cine) this.cine.t1 = s.n0; if (this.sw[0]) this.sw[0].hit = s.n0; } else { s.u0 = this.prog(old, now); s.n0 = now; } s.a = old.a; this.shot = s; this.meter(); this.off.copy(this.ball.position).sub(this.at(s, now, this.tmp)); return this.chase(1, s); }
     }
-    s.n0 = !who && !s.el ? now : Math.max(now + 90, Math.min(start, s.end - 700)); this.shot = s; this.phase = 'rally'; this.tried = false; this.hold = this.cheer = this.joke = null; if (this.bored && !who) { this.bored = false; this.show.stop(0.2); } this.off.copy(this.ball.position).sub(this.at(s, now, this.tmp)); this.last.copy(this.ball.position);
-    this.sw[who] = { kind: s.kind, serve: s.serve, side: this.reach(who), t0: now, hit: s.el ? s.n0 : who ? s.n0 : now + 20, wind: Math.max(120, Math.min(s.n0 - now, 420)), there: !!who && !!this.who && !s.el }; if (s.el) this.super(s, now); else if (who && !this.show.busy) this.stamp('them', s);
+    s.n0 = !who && !s.el ? now : Math.max(now + 90, Math.min(who && this.who && s.serve && !s.el ? now + 110 : start, s.end - 700)); /* a rival's racket is at the ball already when he serves: it leaves at once and arrives when it always does */ this.shot = s; this.phase = 'rally'; this.tried = false; this.hold = this.cheer = this.joke = null; if (this.bored && !who) { this.bored = false; this.show.stop(0.2); } this.off.copy(this.ball.position).sub(this.at(s, now, this.tmp)); this.last.copy(this.ball.position);
+    this.sw[who] = { kind: s.kind, serve: s.serve, side: who && this.who && s.serve ? -1 : this.reach(who), t0: now, hit: s.el ? s.n0 : who ? s.n0 : now + 20, wind: Math.max(120, Math.min(s.n0 - now, 420)), there: !!who && !!this.who && !s.el }; if (s.el) this.super(s, now); else if (who && !this.show.busy) this.stamp('them', s);
   }
   /** Which arm: the one on the ball's side. */
   reach(i, x = this.ball.position.x) { const d = x - this.mv[i].x; return (d >= -0.05 ? 1 : -1) * (i ? -1 : 1); }
@@ -260,24 +264,38 @@ export class TennisGame {
   }
   /** Which way the upper arm and the forearm point so that the middle of the racket is exactly at p, in the avatar's own mirror view. A ball close by is met with a bent arm, the elbow out to the side. */
   aim(i, side, p) {
-    const v = this.mv[i], h = this.size[i] * this.av[i].bd[1], f = i ? -1 : 1, x = (p.x - v.x) * f / h - side * 0.26, y = p.y / h - 1.31, z = Math.max(-0.1, (v.z - p.z) * f / h), d = Math.hypot(x, y, z) || 1, A = 0.43, B = 1.2 /* to the elbow, and from there to the middle of the racket */, c = cl((A * A + d * d - B * B) / (2 * A * d), -1, 1), s = Math.sqrt(1 - c * c), o = this.arm ||= [0, 0, 0, 0, 0, 0];
+    const v = this.mv[i], h = this.size[i] * this.av[i].bd[1], f = i ? -1 : 1, x = (p.x - v.x) * f / h - side * 0.26, y = p.y / h - 1.31 - (i && this.who ? Math.max(0, this.av[i].p[31]) * 0.8 : 0) /* while he is in the air his shoulder is higher */, z = Math.max(-0.1, (v.z - p.z) * f / h), d = Math.hypot(x, y, z) || 1, A = 0.43, B = 1.2 /* to the elbow, and from there to the middle of the racket */, c = cl((A * A + d * d - B * B) / (2 * A * d), -1, 1), s = Math.sqrt(1 - c * c), o = this.arm ||= [0, 0, 0, 0, 0, 0];
     const q = side * x / (d * d), nx = side - q * x, ny = -q * y, nz = -q * z, n = Math.hypot(nx, ny, nz) || 1; o[0] = c * x / d + s * nx / n; o[1] = c * y / d + s * ny / n; o[2] = c * z / d + s * nz / n; const a = x - A * o[0], b = y - A * o[1], e = z - A * o[2], l = Math.hypot(a, b, e) || 1; o[3] = a / l; o[4] = b / l; o[5] = e / l; return o;
   }
   figure(i, now, cam) {
     if (!i && this.slip) { const t = (now - this.slip) / 1000; if (t < 0.85) return this.stumble(t); this.slip = 0; }
-    const w = this.sw[i], s = this.shot; if (w) { const dt = now - w.hit, q = this.ball.position; if (dt > 420) this.sw[i] = null; else if (w.there && dt < 0 && s) { this.at(s, now, this.tmp); return stroke(w.kind, w.side, 0, this.t + i, this.aim(i, w.side, this.tmp), w.serve); } else return stroke(w.kind, w.side, dt < 0 ? Math.max(-1, dt / (w.wind || 160)) : dt / 420, this.t + i, dt > -200 && dt < 150 && !w.soft ? this.aim(i, w.side, q) : null, w.serve); }
+    const w = this.sw[i], s = this.shot; if (w) { const dt = now - w.hit, q = this.ball.position; if (dt > 420) this.sw[i] = null; else if (w.there && dt < 0 && s) { w.serve ? this.tmp.copy(q) : this.at(s, now, this.tmp); return low(stroke(w.kind, w.side, 0, this.t + i, this.aim(i, w.side, this.tmp), w.serve), w.serve); } else return low(stroke(w.kind, w.side, dt < 0 ? Math.max(-1, dt / (w.wind || 160)) : dt / 420, this.t + i, dt > -200 && dt < 150 && !w.soft ? this.aim(i, w.side, q) : null, w.serve), w.there && w.serve); }
     if (this.cheer?.w === i) { const c = restPose(), a = 20 * Math.sin(this.t * 12); setArm(c, 0, 150 + a, 160); setArm(c, 6, 150 - a, 160); return c; }
-    if (this.phase === 'serve' && this.server === i) { const T = toss(now - this.serveAt, this.lead); if (i && this.who && T.up && T.err > -190) return stroke(SMASH, this.reach(i), Math.min(0, (T.err + 110) / 300), this.t, this.aim(i, this.reach(i), this.ball.position), true); const p = ready(this.t); if (T.up || now - this.serveAt > this.lead - 350) { const k = i ? 6 : 0; setArm(p, k, 150, 200); p[k + 5] = -0.6; setArm(p, 6 - k, 80 + 90 * cl(T.h * 2), 90 + 85 * cl(T.h * 2)); p[6 - k + 5] = 0.3; p[31] = -0.35 + T.h * 0.3; } return p; }
+    if (this.phase === 'serve' && this.server === i) { const T = toss(now - this.serveAt, this.lead); if (i && this.who) return this.serves(T); const p = ready(this.t); if (T.up || now - this.serveAt > this.lead - 350) { const k = i ? 6 : 0; setArm(p, k, 150, 200); p[k + 5] = -0.6; setArm(p, 6 - k, 80 + 90 * cl(T.h * 2), 90 + 85 * cl(T.h * 2)); p[6 - k + 5] = 0.3; p[31] = -0.35 + T.h * 0.3; } return p; }
     if (s && s.who !== i && this.phase === 'rally' && s.end - now < 520 && now > s.n0 && !cam) {
       const late = now - s.end + 80; if (!i || !this.who || late < -190) return stroke(DRIVE, this.reach(i), -1, this.t); // a rival is seen very well: his racket is where the ball will be before it gets there, and follows through if nothing comes of it
       return stroke(DRIVE, this.reach(i, s.tx), late < 340 ? Math.min(0, late / 300) : (late - 340) / 420, this.t, late < 420 ? this.aim(i, this.reach(i, s.tx), this.tmp.set(s.tx, KINDS[s.kind].meet, -s.tz)) : null);
     }
     const p = ready(this.t + i); this.idle = !!i && !!this.who && this.phase !== 'rally' && !this.show.busy; return this.idle ? this.show.rival.rest(p) : p;
   }
+  /** His serve: one hand throws the ball up and catches it again, the other one has the racket beside his head, never in front of it, and is half way there. If nothing has come of it a good while after the top, it goes past. */
+  serves(T) {
+    const late = T.err - MISS; if (T.up && late > 0) return stroke(SMASH, -1, cl(late / 260), this.t, null, true); const p = ready(this.t), c = T.up ? 0.5 * soft(cl((T.err + 230) / 150)) : 0;
+    setArm(p, 6, 118, 172); p[11] = -0.3; p[31] = mix(-0.35, 0.1, T.h); if (c) this.grab(p, -1, c); setArm(p, 0, 118, 150); p[5] = 0; if (T.err < 130 - TOSS.top || !T.up) this.grab(p, 1, 1); return p;
+  }
+  /** One of his arms stretches for the ball. side: 1 his left hand, -1 his right one. c: 1 all the way. */
+  grab(p, side, c) { const a = this.aim(1, side, this.ball.position), o = side > 0 ? 0 : 6; for (let j = 0; j < 6; j++) p[o + j] = mix(p[o + j], a[j], c); }
+  /** Where the ball is while he serves, ms after it went up. First it lies on his racket. Then it goes up beside his big head, where everybody can see it, and over it: if he lets it fall that is where it comes down, and from there it hops back. */
+  juggle(ms, o) {
+    const { app, W } = this, v = this.mv[1], a = this.av[1], h = this.size[1], k = cl(ms / (TOSS.top * 2)), x = v.x - 0.56 * h; o.set(x + 0.64 * h * soft(cl(k * 2)), h * (1.25 + 5.4 * k * (1 - k)), v.z + 0.45 * (1 - k)); if (ms < TOSS.top + MISS) { this.bonk = null; return o; }
+    let B = this.bonk; if (!B) { B = this.bonk = { ms: 0, p: V() }; app.audio.fx('whoosh'); }
+    if (!B.ms) { a.headWorld(B.p); B.p.y += 0.2; if (o.y > B.p.y && k < 1) return o; B.ms = ms; if (k < 0.95) { B.p.x = o.x; a.setFace('oops', 0.8); a.land = 1; this.show.rival.knock(1); app.audio.fx('bonk'); W.sparks.emit({ at: B.p, n: 5, colors: ['#ffe14a', '#fff'], size: 0.45, speed: 3, up: 2, life: 0.8, shape: 1, gravity: 2 }); } }
+    const c = cl((ms - B.ms) / (1640 - B.ms)); return o.set(mix(B.p.x, x, c), mix(B.p.y, 1.25 * h, c) + 1.3 * h * c * (1 - c), mix(B.p.z, v.z + 0.45, c));
+  }
   /** The ball was his: arms out for balance, and then the dust off your trousers. In less than a second it is forgotten. t: seconds. */
   stumble(t) {
     const p = restPose(); if (t < 0.38 && !this.W.calm) { const k = t / 0.38, a = Math.sin(k * 7), b = Math.cos(k * 7); setArm(p, 0, 95 + 45 * a, 110 + 50 * b); setArm(p, 6, 95 - 45 * b, 110 + 50 * a); p[24] = 0.4 * a * (1 - k); p[31] = -0.35 * Math.sin(k * 3.14); return p; }
-    const q = Math.sin(t * 34); setArm(p, 0, 24 + 9 * q, -14 + 20 * q); setArm(p, 6, 24 - 9 * q, -14 - 20 * q); p[2] = p[8] = 0.25; p[25] = 0.22; p[31] = -0.3; if ((this.pat = (this.pat || 0) - 1) < 0) { this.pat = 7; const v = this.mv[0]; this.W.sparks.emit({ at: { x: v.x + 0.3 * Math.sign(q), y: 0.55, z: v.z }, n: 2, colors: ['#fff1d6', '#e8d2a8'], size: 0.3, speed: 0.9, up: 0.5, life: 0.45, gravity: 0 }); } return p;
+    const q = Math.sin(t * 34); setArm(p, 0, 24 + 9 * q, -14 + 20 * q); setArm(p, 6, 24 - 9 * q, -14 - 20 * q); p[2] = p[8] = 0.25; p[25] = 0.22; p[31] = -0.3; const n = Math.floor(t * 9); if (n !== this.pat) { this.pat = n; const v = this.mv[0]; this.W.sparks.emit({ at: { x: v.x + 0.3 * Math.sign(q), y: 0.55, z: v.z }, n: 2, colors: ['#fff1d6', '#e8d2a8'], size: 0.3, speed: 0.9, up: 0.5, life: 0.45, gravity: 0 }); } return p;
   }
   // ---------- every frame ----------
   view(cut) {
@@ -291,10 +309,10 @@ export class TennisGame {
     // ---- the ball ----
     const u = s ? this.prog(s, now) : 0; let vis = this.who && this.phase === 'wait' ? 0 : 1, now_ = false, word = 'Swing!'; H.visible = false;
     if (this.phase === 'serve') {
-      const i = this.server, v = this.mv[i], T = toss(now - this.serveAt, this.lead), f = i ? 1 : -1, h = this.size[i]; this.tmp.set(v.x + 0.34, 1.25 * h + T.h * 1.75, v.z + f * 0.45); b.position.lerp(this.tmp, this.wasUp || T.up ? k(26) : k(7)); if (T.up && !this.wasUp) app.audio.fx('whoosh'); this.wasUp = T.up; this.off.set(0, 0, 0);
+      const i = this.server, v = this.mv[i], T = toss(now - this.serveAt, this.lead), f = i ? 1 : -1, h = this.size[i]; i && this.who ? this.juggle(T.err + TOSS.top, this.tmp) : this.tmp.set(v.x + 0.34, 1.25 * h + T.h * 1.75, v.z + f * 0.45); b.position.lerp(this.tmp, this.wasUp || T.up || this.bonk ? k(26) : k(7)); if (T.up && !this.wasUp) app.audio.fx('whoosh'); this.wasUp = T.up; this.off.set(0, 0, 0);
       if (!i && T.up && (!this.served || this.hold)) { const g = Math.abs(T.err) < 200; now_ = g; H.scale.setScalar(W.tall ? 1.5 : 1.25); H.visible = true; H.position.set(v.x + 0.34, 1.25 * h + 1.75, v.z + f * 0.45); H.material.uniforms.r.value = 0.46 + Math.max(0, -T.err / 1000) * 2.6; H.material.uniforms.on.value = g ? 1 : 0; H.material.uniforms.c.value.set(g ? '#7dff3a' : '#fff1d6'); }
     } else if (s) {
-      if (now > s.end && u < 1.6) { const late = (now - s.end) / 1000; s.over += dt * (s.missed || this.over ? 1 : s.who ? 0.14 : late < 0.7 ? 0.3 : 0.06) * 1000 / Math.max(700, s.T - s.rel); } this.at(s, now, this.tmp); this.off.multiplyScalar(Math.exp(-dt * (this.cine ? 7 : 13))); b.position.copy(this.tmp).add(this.off); if (this.cine) b.position.y += Math.sin(this.t * 9) * 0.05;
+      if (now > s.end && u < 1.6) { const late = (now - s.end) / 1000; s.over += dt * (s.missed || this.over ? 1 : s.who ? 0.14 : late < 0.7 ? 0.3 : 0.06) * 1000 / Math.max(700, s.T - s.rel); } this.at(s, now, this.tmp); const high = this.who && s.who && s.serve && !s.el; /* a rival hits his serve up there, at the top of the toss */ if (!high || now > s.n0) this.off.multiplyScalar(Math.exp(-dt * (this.cine ? 7 : high ? 5 : 13))); b.position.copy(this.tmp).add(this.off); if (this.cine) b.position.y += Math.sin(this.t * 9) * 0.05;
       const fb = KINDS[s.kind].fb; if (!s.landed && u > fb) { s.landed = true; app.audio.fx('bounce'); W.wave(b.position.x, b.position.z); W.sparks.emit({ at: b.position, n: 10, colors: ['#fff', '#ffe28a'], size: 0.16, speed: 2, life: 0.5, up: 1 }); if (s.el) { this.fx.land(b.position, s.el, s.lv); app.audio.fx('quake'); if (s.el === 6) for (const g of this.ghosts) if (g.visible) { W.burst(g.position, 0.8); g.visible = false; } } else if (s.kind === SMASH) this.fx.mark(0, b.position.x, b.position.z, 0.9); }
       if (s.who && this.phase === 'rally' && now > s.n0) { // my turn: the hoop
         // white: coming. yellow: any moment. green: now. Solid gold: your swing is in and the racket waits for the ball.
