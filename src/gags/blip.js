@@ -65,7 +65,7 @@ const keeper = {
     const k = s.cut(1 - (1 - seg(u, 0.05, 0.25)) ** 2), f = s.cut(fall(u, 0.98, 0.13)), up = s.cut(ease(seg(u, 1.44, 1.6))); s.groove = 0;
     s.board(1.5 * k * (1 - up), 1.57); s.go(-0.75 * k, 0, 0.95 * k * (1 - f)); s.arms(mix(40, 168, k), mix(100, 176, k), mix(40, 140, k), mix(100, 160, k)); s.foot(0, 0.16, 0.06, 0.02, 0.5); s.foot(1, -0.3, 0.2, -0.2, 0.9); if (u < 0.6) s.meet(s.on('head', 0.1, 0, 0.42));
     if (s.once('jump')) s.toy('dive'); if (u > 0.26 && u < 0.98) { s.screen('ring', u); if (u > 0.34) s.freeze(); } if (u > 0.6 && s.once('off')) { s.snd('bonk'); s.stars(s.on('head', 0.1, 0, 0.5)); }
-    if (u > 0.98) { if (u > 1.1 && s.once('floor')) s.thud(s.at(0.3)); s.look(u < 1.16 ? 'wow' : 'happy', 1.7); if (u > 1.16) { s.arms(60, 100, 92, 100); if (s.once('me')) s.toy('note', { semi: 5 }); } if (u > 1.5) s.wish.look = false; }
+    if (u > 0.98) { if (u > 1.1 && s.once('floor')) s.thud(s.at(0.3)); s.look(u < 1.16 ? 'wow' : 'happy', 1.7); if (u > 1.16) { s.arms(60, 100, 92, 100); if (u > 1.32 && s.once('me')) s.toy('note', { semi: 5 }); } if (u > 1.5) s.wish.look = false; }
   },
 };
 
