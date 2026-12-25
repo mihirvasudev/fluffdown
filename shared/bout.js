@@ -301,16 +301,16 @@ export class Bout extends Match {
   }
   /** Hit me here! And if nobody does, he manages alone. */
   lure(p) { this.offer(p, 'lure', this.vain(p).lure, () => this.trip(p, 'lure', this.vain(p).trip + 3 * p.trips++)); }
-  /** His own giant thing, over his own head. */
-  own(p) { p.ki = Math.max(0, p.ki - 60); this.offer(p, 'own', 1500, () => this.trip(p, 'own', FALL.dmg + 4)); }
+  /** His own giant thing, over his own head. more: how much more it costs him than the first time. */
+  own(p, more = 0) { p.ki = Math.max(0, p.ki - 60); this.offer(p, 'own', 1500, () => this.trip(p, 'own', FALL.dmg + 4 + more)); }
   /** Down he goes, by himself. As long as he lies there a hit still throws him. */
   trip(p, how, dmg) { const o = this.p[1 - p.i], g = this.gen, me = p.open = { how: 'trip' }; dmg = Math.min(p.hp, dmg); p.hp -= dmg; if (p.hp < 0.5) p.hp = 0; p.stun = this.now() + SPRAWL; p.calm = p.stun; p.row = 0; o.ki = Math.min(KI, o.ki + 10); this.ev({ k: 'trip', who: p.i, how, dmg, ms: SPRAWL }); this.after(SPRAWL, () => { if (g === this.gen && p.open === me) p.open = null; }); if (!p.hp) return this.last(o); this.down(o, p, 'trip', SPRAWL); }
   /** He has beaten himself. First everybody sees how, and then the round is over. o: who wins. */
   last(o) { const g = this.gen; this.after(LAST, () => g === this.gen && this.fight && this.won(o.i, { m: 'trip' })); }
   /** That was a good one! He forgets everything else, until you are on your feet again and a bit longer. */
   pleased(p, o, big) { const g = this.gen, [often, ms] = this.vain(p).enjoy; p.row++; if (!this.fight || p.open || !(big || p.row > 1) || this.rand() >= often) return; p.row = 0; this.after(300, () => { const now = this.now(); if (g === this.gen && this.fight && !p.open && now >= p.stun && now >= p.air) this.offer(p, 'enjoy', Math.max(0, o.stun - now, o.air - now) + ms); }); }
-  /** Four times a second: is it time for a number of his own? */
-  strut(p, now) { const V = this.vain(p), o = this.p[1 - p.i]; if (!V || p.open || p.act || now < p.stun || now < p.air || now < o.stun || now < o.air) return; if (now - p.calm >= (this.away(o, now) ? PAUSE : V.bored)) this.lure(p); }
+  /** Four times a second: is it time for a number of his own? If really nobody is there he shows two of them in turn, and each costs him more, so that nobody has to look at the same one all the time. */
+  strut(p, now) { const V = this.vain(p), o = this.p[1 - p.i]; if (!V || p.open || p.act || now < p.stun || now < p.air || now < o.stun || now < o.air) return; const gone = this.away(o, now); if (now - p.calm < (gone ? PAUSE : V.bored)) return; gone && p.trips % 2 ? this.own(p, 12 * p.trips++) : this.lure(p); }
   /** Nobody there? Holding a button is something, too. */
   away(o, now) { return now - (o.did ?? this.first) > AWAY && !o.guard && !o.charging; }
   ahead(p, o) { return p.hp - o.hp > AHEAD || (p.score > o.score && p.hp >= o.hp); }

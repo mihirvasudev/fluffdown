@@ -49,7 +49,7 @@ test('well ahead, his own giant thing falls on his own head', (t) => {
 });
 
 test('nobody who does nothing is hit: after four seconds he stops and does his own show, and in the end he beats himself', (t) => {
-  let seed = 7; const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }; for (const p of [0, 1, 2, 3, 4, 5]) { const r = ring(t, p, { rand }); for (let i = 0; i < 400 && !r.end; i++) r.tick(1000); assert.ok(r.end, 'it ends'); const n = r.all('land').filter((x) => x.who === 1 && x.dmg > 0).length; assert.ok(n <= 2, `step ${p}: hit ${n} times`); assert.ok(r.all('trip').length > 5); mock.timers.reset(); }
+  let seed = 7; const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }; for (const p of [0, 1, 2, 3, 4, 5]) { const r = ring(t, p, { rand }); for (let i = 0; i < 400 && !r.end; i++) r.tick(1000); assert.ok(r.end, 'it ends'); const n = r.all('land').filter((x) => x.who === 1 && x.dmg > 0).length; assert.ok(n <= 2, `step ${p}: hit ${n} times`); assert.ok(r.all('trip').length > 5); if (!p) assert.deepEqual(r.all('trip').map((x) => x.how), ['lure', 'own', 'lure', 'own', 'lure', 'lure', 'own', 'lure', 'own', 'lure'], 'two numbers in turn'); assert.ok(r.all('trip').length <= 2 * 6, `step ${p}: not ${r.all('trip').length} times`); mock.timers.reset(); }
   assert.ok(AWAY === 4000 && PAUSE < AWAY);
 });
 
