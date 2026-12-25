@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FLAWS, STICK, ENDS, still, clear, stick, under, through, newEcho, flawOf } from '../src/fightgags.js';
+import { FLAWS, STICK, ENDS, deal, still, clear, stick, under, through, newEcho, flawOf } from '../src/fightgags.js';
 import { FLIGHT, STUCK, SPRAWL } from '../shared/bout.js';
 import { ORDER, FIGHT } from '../shared/rivals.js';
 
@@ -39,4 +39,13 @@ test('what goes up comes down on either of you: only the shoes stick out, toward
 test('a round ends in one of three ways, each in time, and losing ends with him under the floor', () => {
   for (const E of ENDS) for (const calm of [false, true]) { const r = play(E.f, E.d, { calm }); assert.ok(r.end.gone || turn(r.end.pitch) > 1.4, 'he is away or flat on his back'); assert.ok(E.win <= E.d * 1000 && E.word < E.win); if (E.me) play(E.me, E.d, { calm, i: 0 }); }
   const r = play(through, 3, { calm: false }); assert.ok(r.all.some((x) => x.gone)); assert.ok(r.end.y < -1 && !r.end.gone && r.end.eye === 1, 'and he has one more look at you');
+});
+
+test('the endings are dealt like cards: the best one first, none twice before all have been seen, and whoever has beaten himself is not thrown by anybody', () => {
+  const was = Object.getOwnPropertyDescriptor(globalThis, 'localStorage'), put = (v) => Object.defineProperty(globalThis, 'localStorage', { value: v, configurable: true, writable: true });
+  try {
+    for (let k = 0; k < 40; k++) { put({}); const l = Array.from({ length: 9 }, () => deal()); assert.equal(l[0], 0); for (const i of [0, 3, 6]) assert.equal(new Set(l.slice(i, i + 3)).size, ENDS.length, String(l)); }
+    for (let k = 0; k < 40; k++) { put({}); const l = [deal(true), deal(true), deal(true)]; assert.ok(l[0] && l[1] && !l[2], String(l)); }
+    for (const bad of ['', '[7]', '{}', 'null', '["a"]']) { put({ fd_ko: bad }); assert.equal(deal(), 0, bad); } put(undefined); assert.ok(ENDS[deal()], 'and without a memory it works too');
+  } finally { if (was) Object.defineProperty(globalThis, 'localStorage', was); else delete globalThis.localStorage; }
 });

@@ -4,7 +4,7 @@ import { Avatar } from './avatar.js';
 import { Ribbon } from './fx.js';
 import { edge } from './drama.js';
 import { buzz, isPhone } from './phone.js';
-import { put, blend, still, clear, flawOf, under, stick, STICK, through, ENDS, faceOf, newEcho, SPOTS } from './fightgags.js'; import { rivalOf } from '../shared/rivals.js';
+import { put, blend, still, clear, flawOf, under, stick, STICK, through, ENDS, deal, faceOf, newEcho, SPOTS } from './fightgags.js'; import { rivalOf } from '../shared/rivals.js';
 import { buildRing, FX, Lens, mane } from './fightfx.js';
 import { restPose, movePose } from '../shared/pose.js';
 import { PUNCH, DODGE, answer, HP, KI, STYLES, styleOf, windOf, CHARGE, Rhythm, RHYTHM, FINISH, WIND, FIT, Told, Tips } from '../shared/bout.js';
@@ -86,8 +86,6 @@ class Fighter {
 
 /** How many fights this device has seen. The first one has almost no words and one button. n: so many more. */
 const fought = (n = 0) => { try { return (localStorage.fd_fights = (+localStorage.fd_fights || 0) + n); } catch { return 1; } };
-/** The next ending. Dealt like cards, none comes twice before all have been seen, and the best one is the very first. */
-const deal = () => { const mix = (l) => l.sort(() => Math.random() - 0.5); let l; try { l = JSON.parse(localStorage.fd_ko); } catch {} if (!Array.isArray(l) || !l.every((x) => ENDS[x])) l = [...mix(ENDS.map((_, i) => i).slice(1)), 0]; else if (!l.length) l = mix(ENDS.map((_, i) => i)); const n = l.pop(); try { localStorage.fd_ko = JSON.stringify(l); } catch {} return n; };
 const FIRST = ['Fight!', 'K.O.!', 'You win!'];
 const RED = new THREE.Color('#ff5144');
 const LOOSE = { l: 0, r: 0, t: 0, b: 0 };
@@ -259,7 +257,7 @@ export class FightGame {
     if (ko) { this.stop = 0.12; W.flash(); W.shake = 2.5; W.punch = 2.5; this.lines(0.9); A.fx('slowmo'); } else { this.say('Time!', 'xl ko', 1000, 9); A.fx('bell'); }
     const word = (ms) => { this.wt2 = setTimeout(() => { if (!this.f) return; this.say('K.O.!', me ? 'xl ko gold' : 'xl ko', 800, 9); A.say('ko', true); A.fx('bell'); }, ms); };
     if (ko && me) { // he has it coming, in one of three ways
-      const n = this.bot ? deal() : (m.end ?? 0) % ENDS.length, E = ENDS[n]; o.play(E.f, E.d, { more: 9 }); if (E.me) f.play(E.me, E.d, { more: 0 }); this.cut(E.cut, 9, o); word(E.word); this.wt = setTimeout(() => this.cheer(f, o, end, true), E.win); return;
+      const n = this.bot ? deal(m.m === 'trip') : (m.end ?? 0) % ENDS.length, E = ENDS[n]; o.play(E.f, E.d, { more: 9 }); if (E.me) f.play(E.me, E.d, { more: 0 }); this.cut(E.cut, 9, o); word(E.word); this.wt = setTimeout(() => this.cheer(f, o, end, true), E.win); return;
     }
     if (ko) { this.throw(o, 1900); word(520); } else if (!f.gone) o.do('lose');
     if (!f.i || !this.bot) { this.wt = setTimeout(() => this.cheer(f, o, end), ko ? 1900 : 900); return; }
