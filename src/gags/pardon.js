@@ -62,11 +62,11 @@ const after = {
     const aah = s.cut(ease(seg(u, 1.84, 2.12))), choo = seg(u, 2.16, 2.25), up = ease(seg(u, 2.36, 2.5));
     if (u < 2.16) { // a yellow nose. And a nose tickles
       s.put(s.thing('ball'), nose, 0.8 * s.big); s.p[NOD] = 0.6 * hump(seg(u, 0.95, 1.12)) + 0.8 * aah; s.p[PITCH] = -0.25 * aah; s.face('wow');
-      if (u > 1.08 && u < 1.42) s.freeze(); else if (u > 1.42 && u < 1.84) { s.look('wow'); if (s.once('look')) s.toy('boop'); } else if (u > 1.84) { s.flat(-0.5 * aah); s.over(-0.25 * aah); if (s.once('aah')) s.toy('aah', { secs: 0.32 }); } return;
+      if (u > 1.42) { const k = ease(seg(u, 1.42, 1.56)); s.go(0.36 * k, 0); s.p[HIGH] = -0.36 * k * (1 - aah); } if (u > 1.08 && u < 1.42) s.freeze(); else if (u > 1.42 && u < 1.84) { s.look('wow', 1.7); if (s.once('look')) s.toy('boop'); } else if (u > 1.84) { s.flat(-0.5 * aah); s.over(-0.25 * aah); if (s.once('aah')) s.toy('aah', { secs: 0.32 }); } return;
     }
     if (s.once('choo')) { s.toy('sneeze'); s.shake(0.9); s.W.sparks.emit({ at: s.pos(s.at(0, 1.3, 1)), n: 26, colors: ['#fff', '#c4eefa'], size: 0.42, speed: 7, up: 0.5, life: 0.7 }); }
     if (u < 2.62) s.put(s.thing('ball'), s.fly(s.mark('n', s.on('head', 0, 0.3, 1)), s.next('ball'), seg(u, 2.16, 2.62), 2)); else if (s.once('stick')) { s.wear('ball'); s.toy('plip'); }
-    s.go(0, -1.3 * s.cut(1 - (1 - seg(u, 2.18, 2.4)) ** 2)); s.over(mix(1.05 * Math.sqrt(choo), 0, up)); s.arms(mix(100, 40, up), mix(130, 100, up), mix(100, 40, up), mix(130, 100, up)); s.p[2] = s.p[5] = s.p[8] = s.p[11] = mix(-1, 0.6, up); s.face(u < 2.42 ? 'oops' : 'wow'); if (u > 2.62) bow(s, 0.6 * hump(seg(u, 2.62, 2.98)));
+    s.go(0.36 * (1 - ease(seg(u, 2.2, 2.56))), -1.3 * s.cut(1 - (1 - seg(u, 2.18, 2.4)) ** 2)); s.over(mix(1.05 * Math.sqrt(choo), 0, up)); s.arms(mix(100, 40, up), mix(130, 100, up), mix(100, 40, up), mix(130, 100, up)); s.p[2] = s.p[5] = s.p[8] = s.p[11] = mix(-1, 0.6, up); s.face(u < 2.42 ? 'oops' : 'wow'); if (u > 2.62) bow(s, 0.6 * hump(seg(u, 2.62, 2.98)));
   },
 };
 /** He has won the point, so he applauds YOU. For that he hangs his rackets on his antlers, and they applaud, too. */
@@ -155,7 +155,7 @@ const eggcup = {
   id: 'eggcup', len: 3.4, stay: true, play(s, u) {
     const up = ease(seg(u, 0, 0.22)), give = ease(seg(u, 0.5, 0.8)), z = 1.25, dip = ease(seg(u, 0.86, 1.02)), into = s.cut(ease(seg(u, 1.02, 1.18))), sink = seg(u, 1.84, 1.98), t = Math.max(0, u - 3.05); away(s); s.groove = 0;
     if (u < 0.86) { s.put(s.thing('trophy', trophy), s.fly(s.at(0, mix(4.6, 2.3, up), 0.1), s.at(0, 0, z), give), 1); s.arms(mix(150, 40, give), mix(166, 90, give), mix(150, 40, give), mix(166, 90, give)); s.p[5] = s.p[11] = 0.8 * give; s.p[NOD] = 0.4 * (1 - give); s.face('happy'); if (u > 0.2 && s.once('mine')) s.toy('note'); if (u > 0.78 && s.once('yours')) s.toy('thump'); return; }
-    const rock = u > 3.05 ? 0.3 * Math.sin(t * 5.2) * (t % 4.8 < 2.42 ? 1 : 0) : 0.05 * Math.sin((u - 1.18) * 26) * Math.exp((1.18 - u) * 5) * (u > 1.18 ? 1 : 0); s.put(s.thing('trophy', trophy), s.at(0, 0.1 * Math.abs(rock), z), 1, 0, 0, rock);
+    const rock = u > 3.05 ? (s.calm ? 0.12 : 0.3) * Math.sin(t * 5.2) * (t % 4.8 < 2.42 ? 1 : 0) : 0.05 * Math.sin((u - 1.18) * 26) * Math.exp((1.18 - u) * 5) * (u > 1.18 ? 1 : 0); s.put(s.thing('trophy', trophy), s.at(0, 0.1 * Math.abs(rock), z), 1, 0, 0, rock);
     if (u < 1.98) { // one bow too many
       const l = ease(seg(u, 1.8, 1.9)); if (into > 0.5) s.av.drop = 0.22; s.over(mix(0.8 * dip, Math.PI, into)); s.go(0, mix(0, z - 1.95, into) - 0.4 * l, 0.24 * into - 2.6 * sink * sink); s.arms(mix(mix(30, 70, into), 8, l), mix(mix(62, 110, into), 8, l), mix(mix(40, 70, into), 8, l), mix(mix(120, 110, into), 8, l)); s.face('wow');
       if (u > 1.18 && s.once('in')) { s.snd('bonk'); s.stars(s.at(0, 1.6, z)); s.shake(0.8); } if (u > 1.22 && u < 1.58) s.freeze(); else if (u > 1.58) { kick(s, u); if (s.once('flap')) s.toy('flap'); } return;
