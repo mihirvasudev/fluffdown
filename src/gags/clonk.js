@@ -30,7 +30,7 @@ const where = {
     const sw = ease(seg(u, 0.94, 1.04)); if (u < 1.2) { stroke(s, sw); s.face('wow'); if (u > 0.58 && u < 0.94) s.freeze(); if (u > 0.94 && s.once('air')) s.snd('whoosh'); return; }
     const l = u < 1.42 ? 1 : u < 1.66 ? -1 : 0, k = ease(seg(u, 1.2, 1.28)); s.arms(mix(40, 58, k), mix(100, 150, k), mix(40, 58, k), mix(100, 150, k)); s.p[YAW] = 0.7 * l; s.p[TWIST] = 0.35 * l; s.eyes(l, 0.3); s.face('oops'); if (s.once('here')) s.toy('sniff'); if (u > 1.42 && s.once('there')) s.toy('sniff');
     const back = ease(seg(u, 2.62, 2.82)); if (back < 1) for (const i of BOTH) { // his own rackets, one after the other: two big round ears
-      const d = i ? -1 : 1, k = ease(seg(u, 1.72 + 0.18 * i, 1.84 + 0.18 * i)), h = s.on(i ? 'far' : 'hand', 0, 0, 0); if (k <= 0) continue; s.put(s.racket(i), s.fly(s.fly(h, s.on('head', d * 0.17, 0.12, 0.05), k, 0.3), h, back), mix(mix(1, 0.8 * s.big, k), 1, back), d * (mix(mix(0.5, 1.3, k), 1.6, back) + 6.283 * (k + back)));
+      const d = i ? -1 : 1, k = ease(seg(u, 1.72 + 0.18 * i, 1.84 + 0.18 * i)), h = s.on(i ? 'far' : 'hand', 0, 0, 0); if (k <= 0) continue; s.put(s.racket(i), s.fly(s.fly(h, s.on('head', d * 0.17, 0.12, 0.05), k, 0.3), h, back), mix(mix(1, 0.8 * s.big, k), 1, back), d * (mix(mix(0.5, 1.3, k), 0.877, back) + 6.283 * (k + back)), d * 0.72 * back, 1.357 * back); // and back as he always holds them
       if (s.once('up' + i)) s.toy('dive', { semi: 5 }); if (k === 1 && s.once('clonk' + i)) { s.snd('bonk', 0.7); s.knock(d); s.jolt(1.4); }
     }
     if (u > 2.06) { s.arms(70, 60, 70, 60); s.p[HIGH] = -0.34 * (1 - seg(u, 2.56, 2.7)); s.go(0.3 * ease(seg(u, 2.06, 2.2)), 0); if (u < 2.56) { s.look('wow', 1.65); if (s.once('look')) s.toy('boop'); } else { const e = ease(seg(u, 2.6, 2.84)); s.arms(mix(70, 40, e), mix(60, 100, e), mix(70, 40, e), mix(60, 100, e)); s.p[5] = s.p[11] = 0.8 * e; s.face('happy'); } }
@@ -87,9 +87,9 @@ const skillet = {
     const near = ease(seg(u, 0.02, 0.2)), k = seg(u, 0.48, 0.62) ** 2, up = ease(seg(u, 1, 1.14)), sw = ease(seg(u, 1.06, 1.16)), e = ease(seg(u, 1.68, 1.9)), d = s.side, face = s.on('head', 0, 0.02, 0.62), a = d > 0 ? 0 : Math.PI, ring = u < 0.62 ? 0.16 * Math.sin(u * 46) * near * (1 - k) : 0.16 * Math.sin((u - 0.62) * 75) * (1 - seg(u, 0.62, 0.92)) * (s.calm ? 0 : 1);
     if (u < 1.14) s.put(s.thing('pan'), up > 0 ? s.fly(face, s.next('pan'), up, 0.3) : s.fly(s.fly(out(s, 1, 0.8, 1.1, 0.6), s.at(2, 1.3, 0.6), near), face, k), mix(mix(1.4, 1.9, k), 1, up), -d * (a + ring) * (1 - up), 0, -1.571 * (1 - up));
     if (u < 0.62) { wind(s, ease(seg(u, 0.06, 0.36))); s.face('happy'); s.meet(s.on('head', 0, 0.02, 0.9)); if (u > 0.46 && s.once('coming')) s.toy('dive', { semi: 6, vol: 0.7 }); return; }
-    if (s.once('gong')) { s.snd('bonk'); s.toy('bell', { semi: -14 }); s.stars(s.on('head', 0, 0.02, 0.95), 0.6); s.shake(0.6); } if (u < 1.2) { stroke(s, sw); s.p[HIGH] = -0.46; s.face('happy'); if (u < 1) s.freeze(); }
+    if (s.once('gong')) { s.snd('bonk'); s.toy('note', { semi: -10 }); s.stars(s.on('head', 0, 0.02, 0.95), 0.6); s.shake(0.6); } if (u < 1.2) { stroke(s, sw); s.p[HIGH] = -0.46; s.face('happy'); if (u < 1) s.freeze(); }
     if (u > 1.06 && s.once('air')) s.snd('whoosh'); if (u > 1.14 && s.once('clonk')) { s.snd('bonk', 0.6); if (!s.wear('pan')) s.once('full'); s.jolt(1.2); } if (u > 1.14 && s.did.has('full')) s.put(s.thing('pan'), s.on('prop', 0, 1.3, 0.1), 1 - e);
-    if (u > 1.2) { s.arms(mix(98, 40, e), mix(150, 100, e), mix(46, 40, e), mix(20, 100, e)); s.p[5] = s.p[11] = 0.8 * e; if (u < 1.66) { s.look('smile', 1.5); if (s.once('look')) s.toy('yip'); } else s.face('happy'); }
+    if (u > 1.2) { s.arms(mix(98, 40, e), mix(150, 100, e), mix(44, 40, e), mix(74, 100, e)); s.p[5] = s.p[11] = 0.8 * e; if (u < 1.66) { s.look('smile', 1.5); if (s.once('look')) s.toy('yip'); } else s.face('happy'); }
   },
 };
 /** Two legs of cloth, r: how wide at the top and at the hem, h: how long, c: the colour. The middle of the waist is at 0. */
