@@ -22,7 +22,7 @@ const proud = (s, k = 1) => { s.groove = 0; s.rival.front = true; s.face('happy'
 const wash = {
   id: 'wash', hit: 0.86, len: 3, play(s, u) {
     if (u < 0.86) { if (u < 0.46) swipe(s, u); else { proud(s); if (s.once('tada')) s.toy('note', { semi: 7 }); } s.meet(s.next('ball')); return; }
-    if (s.once('stick')) { s.snd('bonk'); s.wear('ball'); s.stars(s.on('head', 0, 0.75, 0.2), 1); s.jolt(1.6); } const r = down(u, 0.88, 3); s.gone(); s.put(frame(s), s.at(0, mix(1.75, 0.09, r), mix(0.62, 0.08, r)), 1 + 0.15 * r, 0, 0, 1.55 * r); if (u > 1.02 && s.once('ring')) s.toy('bell', { semi: -4 }); // his frame falls down round his feet
+    if (s.once('stick')) { s.snd('bonk'); s.wear('ball'); s.stars(s.on('head', 0, 0.75, 0.2), 1); s.jolt(1.6); } const r = down(u, 0.88, 3); s.gone(); s.put(frame(s), s.at(0, mix(1.75, 0.09, r), mix(0.62, 0.08, r)), 1 + 0.15 * r, 0, 0, 1.55 * r); if (u > 1.02 && s.once('flat')) s.toy('bell', { semi: -4 }); // his frame falls down round his feet
     if (u < 1.86) { proud(s); s.face('wow'); if (u > 1.02) s.freeze(); if (u > 1.36) { s.look('wow'); if (s.once('oh')) s.toy('ooh'); } return; }
     const k = ease(seg(u, 1.86, 2)), off = ease(seg(u, 2.66, 2.8)), on = k * (1 - off), w = 0.5 - 0.5 * Math.cos((u - 1.92) * 17); s.groove = 0; s.sit(on); drop(s, down(u, 1.86, 3), 0.9, 1.5); s.face('sleep'); // his paw goes over his ear
     s.arms(mix(mix(122, mix(74, 146, w), k), 40, off), mix(mix(150, mix(238, 204, w), k), 70, off), mix(mix(122, 16, k), 40, off), mix(mix(150, 30, k), 70, off)); s.p[5] = 0.5; s.p[11] = 0.5; s.p[TILT] = mix(0.1, 0.42, w) * on; s.p[NOD] = -0.35 * w * on; if (u > 1.98 && s.once('lick')) s.toy('purr', { secs: 0.7 });
@@ -128,7 +128,7 @@ const sulk = {
     if (u < 1.75) { s.arms(150, 170, 150, 170); s.face('wow'); if (u > 1.02) s.freeze(); if (u > 1.25) { s.look('wow', 1.5); if (s.once('oh')) s.toy('ooh'); } return; }
     const k = s.cut(ease(seg(u, 1.95, 2.2))), r = seg(u, 1.75, 1.93) ** 2, t = u < 2.6 ? -1 : (u - 2.6) % 3.6, w = Math.floor((u - 2.6) / 3.6), peep = t > 1.2 && t < 2.4; // the frame lies on the floor now, and cats sit down in everything that is round
     s.put(frame(s), s.at(0, mix(1.75, 0.09, r), mix(0.62, 0, r)), 1 + 0.35 * r, 0, 0, 1.55 * r); drop(s, r, 1.15, 1.7); s.turn(2.75 * k); s.sit(ease(seg(u, 2.05, 2.25))); s.arms(mix(150, 26, r), mix(170, -60, r), mix(150, 26, r), mix(170, -60, r)); s.p[5] = s.p[11] = 0.9 * r;
-    s.face(peep ? 'oops' : 'sleep'); s.p[NOD] = peep ? 0.1 : -0.3 * k; if (r === 1 && s.once('ring')) s.toy('bell', { semi: -4 }); if (u > 2.2 && s.once('hm')) s.toy('grumble'); if (peep) { s.watch(s.you(0, 1.6, 0)); if (w < 3 && s.once(`${w}peep`)) s.toy('sniff'); }
+    s.face(peep ? 'oops' : 'sleep'); s.p[NOD] = peep ? 0.1 : -0.3 * k; if (r === 1 && s.once('flat')) s.toy('bell', { semi: -4 }); if (u > 2.2 && s.once('hm')) s.toy('grumble'); if (peep) { s.watch(s.you(0, 1.6, 0)); if (w < 3 && s.once(`${w}peep`)) s.toy('sniff'); }
   },
 };
 const REACH = [0, -0.12, 1, 0, 0.08, 1]; // an arm straight out in front of him
