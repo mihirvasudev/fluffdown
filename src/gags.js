@@ -10,6 +10,7 @@
 //   show.tick(dt, now)    once per picture, after you have moved the ball and written his place into av.root. true: he belongs to the show, so leave his pose alone and do not call av.update() for him. He goes where av.root is told to be, and comes back there.
 //   show.hasBall          true while the show moves the ball, too. Then make no noise for it. Draw its trail after tick().
 //   show.stop()           at once on his feet where you want him. show.stop(0.25): softly, within that time
+//   show.loaded           a promise: his gags are here. For something that is played right at the start: show.loaded.then(() => { if (!this.gone) show.play('enter', { hit }) }). A game never waits for it
 //   show.rival            what he has on: .wear('ball') .worn .rest(pose) .vain (rivals.js)
 //   show.dispose()        with the game
 //   book                  for a game with piles of its own: the name of its file in src/gags/. Its default export has one entry per rival, { flump: { pile: [a, b] } }, and PILES says what its piles may take
@@ -199,7 +200,7 @@ export function deal(name, list, rnd = Math.random) {
 
 export class Show {
   constructor({ av, who = '', W, audio = null, me = null, ball = null, book = '', floor = 0 }) {
-    Object.assign(this, { av, who, W, ball, floor, book, cur: null, next: null, out: null, piles: null, hasBall: false, held: false, soft: 0, gone: false }); this.rival = new Rival(av, who); if (!who) return;
+    Object.assign(this, { av, who, W, ball, floor, book, cur: null, next: null, out: null, piles: null, hasBall: false, held: false, soft: 0, gone: false, loaded: Promise.resolve() }); this.rival = new Rival(av, who); if (!who) return;
     this.s = new Stage({ av, rival: this.rival, W, audio, me }); if (who === 'copycat' && me) this.s.film = { p: Array.from({ length: 96 }, () => new Float32Array(N)), t: new Float64Array(96), n: 0, i: 0, now: 0, me };
     this.P = V(); this.Q = new THREE.Quaternion(); this.hp = V(); this.hq = new THREE.Quaternion(); this.hl = V(); this.mp = V(NaN); this.mq = new THREE.Quaternion(); this.last = V(); this.bp = V(); this.v = V(); this.q = new THREE.Quaternion(); this.v2 = V(); this.m = new THREE.Matrix4();
     this.loaded = fetchGags(book || who).then((b) => { if (!this.gone) this.piles = (book ? b[who] : b) || {}; });
