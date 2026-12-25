@@ -14,7 +14,7 @@ export class Strings {
     const wood = '#c98a4b'; this.cross = new THREE.Group(); this.cross.add(mesh(box(1.34, 0.09, 0.13, 0.03), wood), mesh(box(0.13, 0.09, 0.94, 0.03), '#b4753a')); outline(this.cross); this.cross.traverse((o) => { o.castShadow = false; });
     this.cords = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 7, 1, true), ink('#fff', { key: 'cord', noRim: true, paint: 'flatten_=1.;' }), 4 * N); this.cords.frustumCulled = false; colors.forEach((c, k) => { for (let i = 0; i < N; i++) this.cords.setColorAt(k * N + i, new THREE.Color(c)); });
     this.on = false; this.k = 0; this.tug = [0, 0, 0, 0]; this.tilt = V(); this.t = 0; this.end = [V(), V(), V(), V()]; this.a = V(); this.b = V(); this.c = V(); this.p = V(); this.q = V(); this.d = V(); this.Q = new THREE.Quaternion(); this.M = new THREE.Matrix4(); this.S = V();
-    this.cross.visible = this.cords.visible = false; scene.add(this.cross, this.cords); // there from the start, so that the driver has them ready
+    this.cross.visible = false; scene.add(this.cross, this.cords); // the cords are there from the start, with no length at all, so that their colours are ready when they are needed and no picture is late
   }
   show(on) { this.want = on; if (on && !this.on) { this.on = this.cross.visible = this.cords.visible = true; this.k = this.cut = 0; } }
   /** One pull at cord k, 0 to 3. */

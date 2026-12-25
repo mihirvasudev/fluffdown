@@ -11,7 +11,7 @@ const card = css('camcard.css'), main = css('main.js');
 
 test('the slot is on the screen at every size, and the big words begin beside or below it', () => {
   const px = (s, k) => +(s.match(new RegExp(`${k}:(?:calc\\()?(\\d+)px`))?.[1] || 0), t = media(card, tall).split('\n')[0], l = media(card, low).split('\n')[0]; const w = px(t, '--sw'), right = +t.match(/--sx:calc\(100vw - (\d+)px/)[1]; assert.ok(right >= w + 8 && right <= 104, 'upright: against the right edge'); assert.ok(px(l, '--sy') + px(l, '--sh') <= 180);
-  for (const f of ['dance.css', 'tennis.css', 'arena.css']) assert.match(css(f), new RegExp(`body\\.camslot[^{]*\\.(?:bigmsg|ar-word)[^{]*\\{[^}]*right:${Math.max(106, right)}`.replace('106', '10[6-9]')), `${f}: beside it on upright phones`);
+  assert.match(css('dance.css'), /#hud\.dg \.bigmsg\{top:auto;[^}]*bottom:/, 'dance.css: far below it, on the floor'); for (const f of ['tennis.css', 'arena.css']) assert.match(css(f), new RegExp(`body\\.camslot[^{]*\\.(?:bigmsg|ar-word)[^{]*\\{[^}]*right:${Math.max(106, right)}`.replace('106', '10[6-9]')), `${f}: beside it on upright phones`);
   assert.match(css('fight.css'), /body\.camslot:not\(\.training\) \.ft \.ft-word\.xl:not\(\.ko\)\{top:calc\(var\(--sy\) \+ var\(--sh\)/); for (const f of ['dance.css', 'tennis.css', 'fight.css', 'arena.css', 'guide.css', 'training.css']) assert.doesNotMatch(css(f), /camcard|camchip|has\(#selfie/, `${f} only knows body.camslot`);
 });
 test('nothing about the camera lies on menus, windows and full-screen moments', () => {

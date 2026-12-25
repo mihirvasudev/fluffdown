@@ -101,6 +101,8 @@ export class DanceGame {
    */
   joke(kind, how) { return this.show?.play(kind, how) || false; }
   time() { return (performance.now() - this.t0) / 1000; }
+  /** For looking at something late in a song: __app.game.to(111). Only this page jumps there; the referee does not, and counts nothing from then on. */
+  to(b) { const i = this.S.chart.findIndex(([x]) => x > b); this.t0 -= (b - this.beat) * 60000 / this.S.bpm; this.J.i = i < 0 ? this.S.chart.length : i; this.J.clear(); this.solo.next = Math.max(this.solo.from, Math.floor(b)); this.stir(); }
   // ---------- your buttons ----------
   /** No tap is ever lost: it hits, it winds you up, it wakes everybody, or it is simply dancing. Only the wrong button of a card that is due is a splat. */
   press(k) {
@@ -275,7 +277,5 @@ export class DanceGame {
   flop(i, kind = this.W.calm ? 'plank' : ['plank', 'squash', 'split'][Math.floor(Math.random() * 3)]) { if (this.gone) return; this.av[i].setFace('oops', 99); this.fall[i].start(kind, 99); }
   /** Dancing on after it is decided: whoever won dances, whoever lost lies there. */
   ending(dance, now) { const u = (now - this.endAt) / 1000, k = MOVE_KEYS[(Math.floor(dance) * 7) % MOVE_KEYS.length]; this.av.forEach((a, i) => { if (u < SHOWN) { nod(0, this.rp); this.rp[29] = 0.2; this.rp[31] = -0.3; this.rp[28] = i ? -0.5 : 0.5; setArm(this.rp, 0, 30, 150); setArm(this.rp, 6, 30, 150); a.setPose(this.rp); } else if (this.champ < 0 || i === this.champ) a.setPose(into(this.rp, k)); }); }
-  dispose() {
-    this.gone = true; removeEventListener('keydown', this.onKey); this.parade.dispose(); this.puppet?.dispose(); this.neck?.dispose(); this.W.scene.remove(this.g); this.av.forEach((a) => a.dispose()); this.W.calmStage(false); this.W.doze(false); this.app.hud.classList.remove('dg', 'cloth'); this.rib.flat().forEach((r) => r.g.dispose()); for (const m of [...this.pads, ...this.spot]) { m.geometry.dispose(); m.material.dispose(); } this.app.audio.hush(false); this.app.audio.stop(); this.app.hud.innerHTML = ''; this.W.lines = 0; for (const x of [this.sayT, this.noteT, ...this.wordT]) clearTimeout(x);
-  }
+  dispose() { this.gone = true; removeEventListener('keydown', this.onKey); this.parade.dispose(); this.puppet?.dispose(); this.neck?.dispose(); this.W.scene.remove(this.g); this.av.forEach((a) => a.dispose()); this.W.calmStage(false); this.W.doze(false); this.app.hud.classList.remove('dg', 'cloth'); this.rib.flat().forEach((r) => r.g.dispose()); for (const m of [...this.pads, ...this.spot]) { m.geometry.dispose(); m.material.dispose(); } this.app.audio.hush(false); this.app.audio.stop(); this.app.hud.innerHTML = ''; this.W.lines = 0; for (const x of [this.sayT, this.noteT, ...this.wordT]) clearTimeout(x); }
 }

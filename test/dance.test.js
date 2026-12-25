@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
+import * as THREE from 'three';
+import { Fall, KINDS, DOWN } from '../src/falls.js';
 import { Judge, Raise, Solo, Lights, Slips, Doze, Fuse, why, TIME, FADE, STAY, NAP } from '../src/judge.js';
 import { Match, SUPER_WAIT, GIFT, worth } from '../shared/match.js';
 import { Robot } from '../shared/robot.js';
@@ -58,6 +60,12 @@ test('the next card moves up on the beat for a camera, and keys are judged as be
 test('the light of the stage fades and never flickers', () => {
   const L = new Lights(), r = dice(5), dt = 1 / 60; let was = 0, turns = [], up = 0; for (let t = 0; t < 60; t += dt) { const c = L.see(t, dt, r() < 0.5); assert.ok(Math.abs(c - was) <= dt / FADE + 1e-9, 'never a jump'); const d = Math.sign(c - was); if (d && d !== up) { turns.push(t); up = d; } was = c; } assert.ok(turns.length > 5 && turns.every((t, i) => !i || t - turns[i - 1] >= STAY - 0.02), 'and it stays for a while');
   const M = new Lights(); for (let t = 0; t < 3; t += dt) M.see(t, dt, false); assert.equal(M.see(3, dt, false), 1, 'quiet while a card is due'); M.party(3, 1.5); for (let t = 3; t < 3.4; t += dt) was = M.see(t, dt, false); assert.equal(was, 0, 'a super switches it on'); for (let t = 3.4; t < 5.2; t += dt) was = M.see(t, dt, false); assert.equal(was, 1);
+});
+test('every way of falling goes towards the middle, hits the floor once and ends on the feet', () => {
+  const figure = () => ({ root: new THREE.Group(), feet: null, own: false, land: 0, setPose() {} }), top = (av) => { av.root.updateMatrixWorld(true); return av.root.localToWorld(new THREE.Vector3(0, 2, 0)); };
+  for (const kind of [...KINDS, 'bonk']) for (const side of [-1, 1]) for (const calm of [false, true]) { const av = figure(), F = new Fall(av, side, 1.12, calm); let hits = 0, far = 0, n = 0; F.start(kind, 1); for (let t = 0; t < 1.4; t += 1 / 60) { av.root.position.set(0, 0, 0); if (F.tick(1 / 60)) { hits++; assert.ok(Math.abs(F.t - DOWN) < 0.04, 'and soon'); } const x = top(av).x * side; far = Math.max(far, x); if (F.on) { n++; assert.ok(av.own); if (calm && kind !== 'bonk') assert.ok(F.k === 0 || F.k === 1, 'a cut, nothing in between'); } }
+    assert.equal(hits, 1, kind); assert.ok(n > 50 && !F.on && !av.own && av.feet === null); assert.deepEqual([av.root.rotation.x, av.root.rotation.y, av.root.rotation.z, av.root.scale.x], [0, 0, 0, 1.12], `${kind} ends as it began`); if (['tip', 'plank', 'bonk'].includes(kind)) assert.ok(far > 0.2, `${kind} goes the right way: ${far}`); }
+  const F = new Fall(figure(), 1, 1); F.start('sit', 99); for (let t = 0; t < 5; t += 1 / 60) F.tick(1 / 60); assert.ok(F.on, 'whoever has lost stays there'); F.up(); for (let t = 0; t < 0.2; t += 1 / 60) F.tick(1 / 60); assert.ok(!F.on);
 });
 test('every fall is another one, and the crowd joins in from the second miss in a row', () => {
   const kinds = ['a', 'b', 'c', 'd'], S = new Slips(kinds, dice(9)), l = Array.from({ length: 40 }, () => S.miss(2).kind); for (let i = 0; i < 40; i += 4) assert.deepEqual([...l.slice(i, i + 4)].sort(), kinds, 'each once before one comes again'); assert.ok(l.every((k, i) => k !== l[i - 1]), 'never the same twice running');
