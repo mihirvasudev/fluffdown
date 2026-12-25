@@ -91,8 +91,8 @@ export const ROOM = 30;
 export const HP = 150, KI = 100, ROUND_MS = 55000, ROUNDS = 2, EDGE = 4.6, CLOSE = 2, CLASH_MS = 2300, PUMP_GAP = 290, CHARGE = 27, LOW = 45;
 /** What a rival at the first step (plain, see FIGHT in rivals.js) leaves out, and what he does instead, so that for a beginner one button, a step aside, is the answer to everything. */
 export const PLAIN = { hook: 'knee', high: 'upper' };
-/** AWAY: nobody has touched anything for this long (ms): he stops fighting and gives a show of his own, one number after the other with PAUSE between them. FLIGHT: a rival who is thrown is out of the fight for this long, so that everybody sees all of it, and STUCK the person he throws. SPRAWL: how long he lies there after tripping, or under his own giant thing. */
-export const AWAY = 4000, PAUSE = 1300, FLIGHT = 2350, STUCK = 1900, SPRAWL = 1900, AHEAD = 25;
+/** AWAY: nobody has touched anything for this long (ms): he stops fighting and gives a show of his own, one number after the other with PAUSE between them. FLIGHT: a rival who is thrown is out of the fight for this long, so that everybody sees all of it, and STUCK the person he throws. SPRAWL: how long he lies there after tripping, or under his own giant thing. LAST: if that was the end of him, everybody may look at it for so long before the round is over. */
+export const AWAY = 4000, PAUSE = 1300, FLIGHT = 2350, STUCK = 1900, SPRAWL = 1900, LAST = 1300, AHEAD = 25;
 /** WHAT GOES UP COMES DOWN: a giant thing that hits nobody falls out of the sky again so many ms later: on a rival, whoever threw it, and otherwise on whoever threw it. Only a rival is hurt by it: between two people it is a picture and nothing else. */
 export const FALL = { later: 1000, dmg: 22, ms: 1900 };
 /** The same two scenes are dull the fourth time: a clash (the way there, then the pushing) and the angry scene are as long as ever once in a match, and then shorter (ms). A page goes by what the message says. Against a person whose page is older than that they stay as they were. */
@@ -155,7 +155,7 @@ export class Bout extends Match {
     });
   }
   /** Time is up: whoever has more left takes the round. */
-  count() { const [a, b] = this.p; this.won(a.hp === b.hp ? (this.rand() < 0.5 ? 0 : 1) : a.hp > b.hp ? 0 : 1, { time: 1 }); }
+  count() { const [a, b] = this.p; this.won(a.hp === b.hp ? (this.rand() < 0.5 ? 0 : 1) : a.hp > b.hp ? 0 : 1, a.hp && b.hp ? { time: 1 } : {}); }
   /** Harder and harder towards the bell, for both. */
   get heat() { return this.fight ? 1 + (HOT - 1) * cl((this.now() - this.till + HEAT) / HEAT, 0, 1) : 1; }
   won(w, how = {}) { this.fight = false; this.clash = null; this.gen++; this.p[w].score++; if (!how.time) how.end = (this.pile = this.pile?.length ? this.pile : Array.from({ length: ENDINGS }, (_, i) => i).sort(() => Math.random() - 0.5)).pop(); /* dealt like cards, so that both see the same */ const done = this.p[w].score >= ROUNDS; this.ev({ k: 'won', who: w, wins: this.p.map((p) => p.score), done: done ? 1 : 0, ...how }); this.after(done ? 4600 : 4000, () => (done ? this.end() : this.bell())); }
@@ -304,7 +304,9 @@ export class Bout extends Match {
   /** His own giant thing, over his own head. */
   own(p) { p.ki = Math.max(0, p.ki - 60); this.offer(p, 'own', 1500, () => this.trip(p, 'own', FALL.dmg + 4)); }
   /** Down he goes, by himself. As long as he lies there a hit still throws him. */
-  trip(p, how, dmg) { const o = this.p[1 - p.i], g = this.gen, me = p.open = { how: 'trip' }; dmg = Math.min(p.hp, dmg); p.hp -= dmg; if (p.hp < 0.5) p.hp = 0; p.stun = this.now() + SPRAWL; p.calm = p.stun; p.row = 0; o.ki = Math.min(KI, o.ki + 10); this.ev({ k: 'trip', who: p.i, how, dmg, ms: SPRAWL }); this.after(SPRAWL, () => { if (g === this.gen && p.open === me) p.open = null; }); this.down(o, p, 'trip', SPRAWL); }
+  trip(p, how, dmg) { const o = this.p[1 - p.i], g = this.gen, me = p.open = { how: 'trip' }; dmg = Math.min(p.hp, dmg); p.hp -= dmg; if (p.hp < 0.5) p.hp = 0; p.stun = this.now() + SPRAWL; p.calm = p.stun; p.row = 0; o.ki = Math.min(KI, o.ki + 10); this.ev({ k: 'trip', who: p.i, how, dmg, ms: SPRAWL }); this.after(SPRAWL, () => { if (g === this.gen && p.open === me) p.open = null; }); if (!p.hp) return this.last(o); this.down(o, p, 'trip', SPRAWL); }
+  /** He has beaten himself. First everybody sees how, and then the round is over. o: who wins. */
+  last(o) { const g = this.gen; this.after(LAST, () => g === this.gen && this.fight && this.won(o.i, { m: 'trip' })); }
   /** That was a good one! He forgets everything else, until you are on your feet again and a bit longer. */
   pleased(p, o, big) { const g = this.gen, [often, ms] = this.vain(p).enjoy; p.row++; if (!this.fight || p.open || !(big || p.row > 1) || this.rand() >= often) return; p.row = 0; this.after(300, () => { const now = this.now(); if (g === this.gen && this.fight && !p.open && now >= p.stun && now >= p.air) this.offer(p, 'enjoy', Math.max(0, o.stun - now, o.air - now) + ms); }); }
   /** Four times a second: is it time for a number of his own? */
@@ -315,7 +317,7 @@ export class Bout extends Match {
   /** A giant thing has hit nobody. p: who threw it. Gives the seat it comes down on, so that everybody can look up in time. */
   falls(p) {
     const g = this.gen, v = this.p.find((q) => this.vain(q)), o = v || p, go = () => { if (g !== this.gen || !this.fight || this.clash) return; const now = this.now(), dmg = v ? Math.min(o.hp, FALL.dmg) : 0; if (v) { this.halt(o); Object.assign(o, { next: null, dodge: null, open: null, guard: false, charging: false, stun: now + FALL.ms, safe: now + FALL.ms, air: 0, calm: now + FALL.ms, row: 0 }); o.hp -= dmg; if (o.hp < 0.5) o.hp = 0; }
-      this.ev({ k: 'back', who: o.i, by: p.i, dmg, ms: FALL.ms }); if (v) this.down(this.p[1 - o.i], o, 'final', FALL.ms); };
+      this.ev({ k: 'back', who: o.i, by: p.i, dmg, ms: FALL.ms }); if (v && !o.hp) return this.last(this.p[1 - o.i]); if (v) this.down(this.p[1 - o.i], o, 'final', FALL.ms); };
     this.after(FALL.later, () => (v && this.now() < o.safe ? this.after(o.safe - this.now() + 150, go) : go())); return o.i; // he is on his way through the scenery just now: it waits for him
   }
   /** Called for a robot whenever something happens, so it can react like a person would: late, and not always. */

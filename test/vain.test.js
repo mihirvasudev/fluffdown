@@ -1,6 +1,6 @@
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { Bout, PUNCH, HP, KI, AWAY, PAUSE, FLIGHT, STUCK, SPRAWL, AHEAD, FALL, SHORTER, ENDINGS, PLAIN, CLASH_MS, EASY } from '../shared/bout.js';
+import { Bout, PUNCH, HP, KI, AWAY, PAUSE, FLIGHT, STUCK, SPRAWL, LAST, AHEAD, FALL, SHORTER, ENDINGS, PLAIN, CLASH_MS, EASY } from '../shared/bout.js';
 import { PRIDE, FIGHT, climb } from '../shared/rivals.js';
 
 /** You, and a rival who is as proud as we say. The clock only moves when we say so, and the dice always show the same. */
@@ -51,6 +51,14 @@ test('well ahead, his own giant thing falls on his own head', (t) => {
 test('nobody who does nothing is hit: after four seconds he stops and does his own show, and in the end he beats himself', (t) => {
   let seed = 7; const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }; for (const p of [0, 1, 2, 3, 4, 5]) { const r = ring(t, p, { rand }); for (let i = 0; i < 400 && !r.end; i++) r.tick(1000); assert.ok(r.end, 'it ends'); const n = r.all('land').filter((x) => x.who === 1 && x.dmg > 0).length; assert.ok(n <= 2, `step ${p}: hit ${n} times`); assert.ok(r.all('trip').length > 5); mock.timers.reset(); }
   assert.ok(AWAY === 4000 && PAUSE < AWAY);
+});
+
+test('when he has beaten himself everybody sees how, and only then the round is over', (t) => {
+  for (const how of ['lure', 'own', 'back']) {
+    const r = ring(t, 0), him = r.m.p[1]; r.asleep(); r.till('trip', 4000); r.tick(SPRAWL + 50); him.hp = 4; if (how === 'back') r.m.falls(him); else r.m[how](him);
+    const x = r.till(how === 'back' ? 'back' : 'trip', 4000); assert.equal(x.s.hp[1], 0, how); assert.equal(r.all('won').length, 0); const w = r.till('won', 3000); assert.ok(w && Math.abs(w.when - x.when - LAST) <= 20, `${how} ${w?.when - x.when}`); assert.equal(w.who, 0); assert.ok(w.end >= 0 && !w.time, 'and it is a K.O. like any other'); mock.timers.reset();
+  }
+  const r = ring(t, 0), him = r.m.p[1]; r.asleep(); r.till('trip', 4000); r.tick(SPRAWL + 50); him.hp = 4; r.m.lure(him); r.till('trip', 4000); r.m.till = Date.now() + 300; const w = r.till('won', 1200); assert.ok(w && !w.time && w.end >= 0, 'the bell does not take it away from him'); r.tick(LAST + 200); assert.equal(r.all('won').length, 1);
 });
 
 test('the first blow of a match never comes in the first eight seconds for a newcomer, and sooner the prouder he is', (t) => {
