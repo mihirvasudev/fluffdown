@@ -1,5 +1,6 @@
 // Counting, for the owner: how many people come, what they play, and where it is slow. It only looks, never touches the game, and sends nothing but words from a short fixed list.
 // No ids, no names, nothing from the camera except "it was on" and which way of playing was used. Whoever asks not to be tracked (Global Privacy Control, Do Not Track) sends nothing at all.
+import { atHome } from './line.js';
 const nav = globalThis.navigator || {}, GAMES = ['dance', 'tennis', 'zombies', 'blast', 'fight'];
 /** Which of five sizes: step(130, [50, 100, 200, 400]) is 2. */
 export const step = (v, edges) => { const i = edges.findIndex((e) => v < e); return i < 0 ? edges.length : i; };
