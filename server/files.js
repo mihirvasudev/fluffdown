@@ -22,7 +22,7 @@ export function files(dist, host, relays = []) {
   if (fs.existsSync(path.join(dist, 'index.html'))) walk(dist);
   const send = (req, res, p) => {
     if (!list.size) return res.writeHead(503).end('Run "npm run build" first');
-    const x = list.get(p === '/' ? '/index.html' : p) || list.get(`${p}.html`) || (/\.[a-z0-9]+$/i.test(p) ? null : list.get('/index.html')); if (!x) return res.writeHead(404, { ...safe, 'content-type': 'text/plain', 'cache-control': 'no-store' }).end('Not found');
+    const x = list.get(p !== '/' ? p : /[?&]room=/.test(req.url) && list.has('/room.html') ? '/room.html' : '/index.html') || list.get(`${p}.html`) || (/\.[a-z0-9]+$/i.test(p) ? null : list.get('/index.html')); if (!x) return res.writeHead(404, { ...safe, 'content-type': 'text/plain', 'cache-control': 'no-store' }).end('Not found');
     const br = x.br && /\bbr\b(?!\s*;\s*q=0(\.0*)?\s*(,|$))/.test(req.headers['accept-encoding'] || ''), etag = `"${x.tag}${br ? '-br' : ''}"`, h = { ...x.head, 'content-type': x.type, 'cache-control': x.cache, etag, ...(x.br ? { vary: 'accept-encoding' } : {}) };
     if ((req.headers['if-none-match'] || '').includes(x.tag)) return res.writeHead(304, h).end(); // a CDN may have repacked its copy; same content is same content
     res.writeHead(200, { ...h, 'content-length': br ? x.brSize : x.size, ...(br ? { 'content-encoding': 'br' } : {}) }); if (req.method === 'HEAD') return res.end(); const b = br ? x.sq : x.raw; if (b) return res.end(b); pipeline(fs.createReadStream(br ? `${x.f}.br` : x.f), res, () => {});

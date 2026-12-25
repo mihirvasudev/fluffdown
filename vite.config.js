@@ -43,7 +43,7 @@ const early = { name: 'early', apply: 'build', transformIndexHtml: { order: 'pos
   const all = Object.values(bundle), main = all.find((c) => c.type === 'chunk' && /\/src\/main\.js$/.test(c.facadeModuleId || '')); if (!main) return html; const js = new Set([main.fileName]); for (const f of js) for (const i of bundle[f]?.imports || []) js.add(i); js.delete(chunk?.fileName);
   const css = [...new Set([main, ...[...js].map((f) => bundle[f])].flatMap((c) => [...(c?.viteMetadata?.importedCss || [])]))], font = all.filter((c) => /(shrikhand-latin-400-normal|familjen-grotesk-latin-wght-normal).*\.woff2$/.test(c.fileName)).map((c) => c.fileName), snd = all.find((c) => /audio\/sounds-/.test(c.fileName))?.fileName;
   const head = [...[...js].map((f) => `<link rel="modulepreload" crossorigin href="/${f}">`), ...css.map((f) => `<link rel="preload" as="style" crossorigin href="/${f}">`), ...font.map((f) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="/${f}">`), ...(snd ? [`<meta name="sounds" content="/${snd}">`] : [])].join('\n');
-  return html.replace(/<link rel="(?:modulepreload|stylesheet)"[^>]*>\s*/g, '').replace('</head>', `${head}\n</head>`).replace('</body>', `${css.map((f) => `<link rel="stylesheet" crossorigin href="/${f}">`).join('')}\n</body>`);
+  return html.replace('/line.js', `/line.js?${hash(read('public/line.js'))}`).replace(/<link rel="(?:modulepreload|stylesheet)"[^>]*>\s*/g, '').replace('</head>', `${head}\n</head>`).replace('</body>', `${css.map((f) => `<link rel="stylesheet" crossorigin href="/${f}">`).join('')}\n</body>`);
 } } };
 
 // ---------- squeezing ----------
@@ -51,6 +51,7 @@ const early = { name: 'early', apply: 'build', transformIndexHtml: { order: 'pos
 let out = 'dist'; const br = promisify(zlib.brotliCompress), KEEP = path.resolve(process.env.SQUEEZE_DIR || 'node_modules/.cache/squeeze');
 const squeeze = { name: 'squeeze', apply: 'build', configResolved(c) { out = path.resolve(c.root, c.build.outDir); }, closeBundle: { sequential: true, order: 'post', async handler() {
   if (!fs.existsSync(out)) return; fs.rmSync(path.join(out, 'audio'), { recursive: true, force: true }); fs.mkdirSync(KEEP, { recursive: true }); // the single sounds are all in the packs
+  fs.writeFileSync(path.join(out, 'room.html'), read(path.join(out, 'index.html')).replace('id="boot"', 'id="boot" class="room"')); // a friend's link: the same page without the four games on its cover (server/files.js)
   await Promise.all(fs.readdirSync(out, { recursive: true }).filter((f) => /\.(js|css|svg|wasm|json|html)$/.test(f)).map(async (f) => {
     const p = path.join(out, f), b = fs.readFileSync(p); if (b.length < 1400) return; const q = b.length > 4e6 ? 10 : 11, k = path.join(KEEP, `${hash(b)}-${q}.br`); let z; try { z = fs.readFileSync(k); } catch { z = await br(b, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: q, [zlib.constants.BROTLI_PARAM_LGWIN]: 24, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: b.length } }); fs.writeFileSync(`${k}.${process.pid}`, z); fs.renameSync(`${k}.${process.pid}`, k); }
     if (z.length < b.length * 0.9) fs.writeFileSync(`${p}.br`, z);

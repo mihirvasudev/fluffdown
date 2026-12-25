@@ -21,10 +21,98 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 14 6 2l8 6h4l8-6 1 12c2 9-4 16-11 16S3 23 5 14z' fill='%23f4402c' stroke='%231a1220' stroke-width='2.5' stroke-linejoin='round'/%3E%3Cpath d='M8 15l7 3c-1 5-7 4-7-3zm16 0-7 3c1 5 7 4 7-3z' fill='%23fff1d6'/%3E%3C/svg%3E" />
 </head>
 <body>
-<style>#boot{position:fixed;inset:0;z-index:60;overflow:hidden;display:grid;place-content:center;justify-items:center;background:#ffa9a0;pointer-events:none;transition:opacity .3s}#boot.off{opacity:0}#boot:before{content:'';position:absolute;left:50%;top:50%;width:min(86vw,64vh);aspect-ratio:1;border-radius:50%;background:#fff4d2;border:7px solid #1a1220;translate:-50% -58%}#boot:after{content:'';position:absolute;left:-8%;right:-8%;bottom:-9vh;height:30vh;border-radius:50% 46% 0 0/34% 42% 0 0;background:#ffe6c4;border:7px solid #1a1220}#boot>*{position:relative;z-index:1}#boot b{font:400 min(17vw,15vh)/1 Shrikhand,Georgia,serif;color:#fff1d6;-webkit-text-stroke:.13em #1a1220;paint-order:stroke fill;rotate:-3deg}#boot svg{width:min(46vw,30vh);transform-origin:50% 100%;animation:hopp .62s cubic-bezier(.3,0,.6,1) infinite alternate}#boot p{margin:1.1em 0 0;font:700 1.15rem 'Familjen Grotesk Variable',system-ui,sans-serif;color:#1a1220}@keyframes hopp{from{transform:translateY(0) scale(1.1,.88)}to{transform:translateY(-34%) scale(.95,1.06)}}@media (prefers-reduced-motion:reduce){#boot svg{animation:none}}</style>
-<div id="boot" role="status"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 14 6 2l8 6h4l8-6 1 12c2 9-4 16-11 16S3 23 5 14z" fill="#f4402c" stroke="#1a1220" stroke-width="2.2" stroke-linejoin="round"/><path d="M8 15l7 3c-1 5-7 4-7-3zm16 0-7 3c1 5 7 4 7-3z" fill="#fff1d6"/><path d="M12 24.500c2.500 2 5.500 2 8 0" fill="none" stroke="#1a1220" stroke-width="1.800" stroke-linecap="round"/></svg><b>Fluffdown</b><p>Waking up the town…</p></div>
-<noscript><style>#boot{display:none}</style><p style="padding:2em;font:1.2em sans-serif;color:#fff">Fluffdown needs JavaScript to draw the town. Please turn it on.</p></noscript>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="wob" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".022" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="7" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+<div id="boot">
+<style>
+/* The loading picture. It is here after the first packet, long before the game, and it is of use at once. The four buttons are the town's own (.play in src/style.css; test/start.test.js compares them), and a tap on one counts without any script. The cat is a toy: public/line.js moves him. */
+*{box-sizing:border-box;margin:0}html{font-size:17px}
+/* Until the lettering has arrived: something on the phone itself that is just as fat, as slanted and as wide. */
+@font-face{font-family:F;src:local('Georgia-BoldItalic'),local('NotoSerif-BoldItalic');ascent-override:103%;descent-override:43%}
+#boot{--paper:#fff1d6;--ink:#1a1220;--disp:Shrikhand,F,Georgia,serif;--pop:cubic-bezier(.3,1.7,.5,1);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--w:min(56vw,27vh);position:fixed;inset:0;z-index:60;overflow:hidden;display:grid;place-content:center;justify-items:center;padding-bottom:21vh;background:#ffa9a0;color:var(--ink);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;transition:opacity .3s}
+#boot:after{content:'';grid-area:2/1;align-self:center;justify-self:center;width:120vw;height:90vh;margin-bottom:-90vh;border-radius:50% 46% 0 0/12% 15% 0 0;background:#ffe6c4;border:7px solid var(--ink)}
+#boot>b,#boot p{position:relative;z-index:1}
+#boot>b{font:400 min(17vw,15vh)/1 var(--disp);color:var(--paper);-webkit-text-stroke:.13em var(--ink);paint-order:stroke fill;rotate:-3deg}
+#boot>b i{display:inline-block;font-style:normal;transition:transform .3s var(--pop)}
+#boot p{height:1.2em;margin:.8em 12px 0;text-align:center;font:700 1.15rem/1.2 'Familjen Grotesk Variable',system-ui,sans-serif}
+.play{--ph:20vh;position:absolute;z-index:2;left:calc(14px + var(--sl));right:calc(14px + var(--sr));bottom:calc(18px + var(--sb));display:grid;grid-template-columns:repeat(4,1fr);gap:14px;height:var(--ph);max-width:1500px;margin:0 auto;pointer-events:none}
+.play .big{position:relative;display:flex;align-items:center;margin:0;padding:1px 6px;height:100%;isolation:isolate;pointer-events:auto;transition:transform .16s var(--pop);animation:bop 1.25s infinite steps(9,end)}
+.play .big:nth-child(2n){animation-delay:-.625s}
+.play .big:before{content:'';position:absolute;inset:0;z-index:-1;border:6px solid var(--ink);border-radius:34px 60px 30px 70px/60px 32px 74px 36px;background:repeating-conic-gradient(from 8deg at 50% 45%,#fff6 0 9deg,transparent 9deg 18deg) var(--g);box-shadow:0 9px 0 var(--ink);filter:url(#wob)}
+.play .big b{position:relative;z-index:1;margin:auto 7% auto auto;font:400 min(3.9vw,10vh,3.6rem)/.95 var(--disp);color:var(--paper);-webkit-text-stroke:.16em var(--ink);paint-order:stroke fill}
+.play .big:active{transform:scale(1.04,.9)}
+.play input{position:absolute;inset:0;z-index:2;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.dance{--g:#ffc91f}.tennis{--g:#19b5a5}.zombies{--g:#8b55e0}.fight{--g:#ff6a3a}
+@keyframes bop{0%,60%,100%{scale:1}12%{scale:1.045 .965}26%{scale:.975 1.035}40%{scale:1.01 .995}}
+@media (max-height:560px){.play{--ph:25vh}}
+@media (max-width:980px) and (min-height:561px){.play{--ph:25dvh;left:10px;right:10px;bottom:calc(16px + var(--sb));grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:15px 10px}.play .big{padding:0 8px}.play .big:before{border-width:5px;box-shadow:0 7px 0 var(--ink);border-radius:26px 40px 22px 44px/36px 24px 42px 26px}.play .big b{margin:auto 5% auto auto;font-size:min(8.6vw,5.4dvh)}}
+/* The pictures come last (src/boot.js), and take no room before the town's own rules for them are there. */
+:where(#boot) .act{position:absolute;height:0;overflow:hidden}#boot .act img{opacity:1;animation:none}
+#boot .big:is(.on,:has(:checked)){transform:translateY(7px);animation:none}
+#boot .big:is(.on,:has(:checked)):before{box-shadow:none;border-color:#fffaf0;outline:5px solid var(--ink)}
+#boot .big:is(.on,:has(:checked)):after{content:'Coming!';position:absolute;z-index:2;right:-3px;top:-18px;padding:.15em .6em .2em;border:4px solid;border-radius:99px;background:var(--paper);font:400 min(1.1rem,2.6vh) var(--disp);rotate:6deg}
+.play .big:has(:focus-visible){outline:4px solid #2f6df0;outline-offset:4px}
+#pet{order:-1;position:relative;width:var(--w);aspect-ratio:1;padding:0;border:0;background:none;cursor:pointer}
+#pet:before{content:'';position:absolute;z-index:-1;inset:-34% -36% -38%;border-radius:50%;background:#fff4d2;border:7px solid var(--ink)}
+#pet svg{position:relative;display:block;width:100%;overflow:visible;pointer-events:none;transform-origin:50% 94%;transition:transform .2s var(--pop);animation:hopp .62s cubic-bezier(.3,0,.6,1) infinite alternate;fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+@keyframes hopp{from{transform:scale(1.1,.88)}to{transform:translateY(-22%) scale(.95,1.06)}}
+/* Not tied to #pet: inside a <use> nothing would match any more. */
+.cr{fill:var(--r,#f4402c)}.cw{fill:#fff1d6}.cy{fill:#ffc91f}.cv{fill:#ff8fc0}.ce{fill:#ffb27a}
+.cp{translate:calc(var(--x,0)*1.4px) calc(var(--y,0)*.9px)}
+#pet :is(.k,.b,.o,.c,.d,.g>g,.t>g){display:none}
+#boot:is([data-g=dance],:has([value=dance]:checked)) .g .dance,#boot:is([data-g=tennis],:has([value=tennis]:checked)) .g .tennis,#boot:is([data-g=zombies],:has([value=zombies]:checked)) .g .zombies,#boot:is([data-g=fight],:has([value=fight]:checked)) .g .fight{display:inline}
+#boot:is([data-g=zombies],:has([value=zombies]:checked)){--r:#8fd14f}
+#boot[data-n="1"] .t>:nth-child(1),#boot[data-n="2"] .t>:nth-child(2),#boot[data-n="3"] .t>:nth-child(3),#boot[data-n="4"] .t>:nth-child(4),#boot[data-n="5"] .t>:nth-child(5),#boot[data-n="6"] .t>:nth-child(6),#boot[data-n="7"] .t>:nth-child(7),#boot[data-n="1"] .o{display:inline}
+#boot[data-n="7"] a{opacity:0}
+#pet .t text{font:400 17px var(--disp);fill:#fff1d6;paint-order:stroke fill}
+#boot[data-g]:not([data-s]) svg{animation-duration:.4s}
+#boot[data-s=flat] svg>:not(.k),#boot[data-s=puff] .n,#boot[data-s=whizz] .n,#boot[data-s=dizzy] .z,#boot[data-s=dizzy] .o .cp{display:none}
+#boot[data-s=flat] .k,#boot[data-s=puff] .b,#boot[data-s=whizz] .b,#boot[data-s=whizz] .c,#boot[data-s=dizzy] .d,#boot[data-s=puff] .o,#boot[data-s=whizz] .o,#boot[data-s=dizzy] .o{display:inline}
+#boot[data-s] svg{animation:none}
+#boot[data-s=flat] use{transform-origin:50% 73%;animation:blink .56s steps(1)}
+#boot[data-s=pop] svg{animation:pop .5s}
+#boot[data-s=puff] svg{transform:scale(1.7);transform-origin:50% 60%;transition:transform 2.6s cubic-bezier(.2,.6,.4,1)}
+#boot[data-s=puff]>b i{transform:translate(-.3em,.45em) rotate(-22deg);transition:transform 2.6s .2s}#boot[data-s=puff]>b i+i{transform:translate(.3em,.45em) rotate(24deg)}
+#boot[data-s=whizz] svg{transform-origin:50% 60%;animation:whizz var(--d) linear}
+#boot[data-s=dizzy] svg{transform:rotate(-24deg)}
+#boot[data-s=whizz] svg{z-index:3}
+@keyframes blink{0%,60%,to{scale:1}45%,75%{scale:1 .1}}
+@keyframes pop{0%{transform:scale(1.5,.1)}35%{transform:translateY(-34%) scale(.8,1.3)}65%{transform:scale(1.15,.8)}85%{transform:scale(.96,1.06)}}
+@keyframes whizz{0%{transform:scale(1.7)}14%{transform:translate(-26vw,-8vh) rotate(-70deg) scale(1.55)}28%{transform:translate(6vw,16vh) rotate(-190deg) scale(1.45)}42%{transform:translate(30vw,-10vh) rotate(-330deg) scale(1.35)}58%{transform:translate(90vw,-20vh) rotate(-420deg) scale(1.25)}58.01%{transform:translate(-90vw,10vh) rotate(-420deg) scale(1.25)}76%{transform:translate(-14vw,24vh) rotate(-520deg) scale(1.1)}90%{transform:translate(8vw,-16vh) rotate(-660deg)}to{transform:rotate(-744deg)}}
+@keyframes peek{0%,55%,to{translate:0}20%{translate:-1.4px .9px}40%{translate:1.4px .9px}}
+#boot:not([style]) .cp{animation:peek 4s infinite steps(1)}
+#boot.q,#boot.q~#ui{z-index:1}#boot.off{opacity:0}#boot.off,#boot.off *{pointer-events:none!important}
+#boot.room{padding:0}#boot.room .play{display:none}
+@media (prefers-reduced-motion:reduce){#boot *,#boot :before{animation:none!important}}
+</style>
+<b role="img" aria-label="Fluffdown"><i><a>F</a>luff</i><i>down</i></b>
+<p role="status">Waking up the town…</p>
+<div class="play" role="radiogroup" aria-label="Games">
+<label class="big dance"><input type="radio" name="g" value="dance" autocomplete="off"><b>Dance!</b></label>
+<label class="big tennis"><input type="radio" name="g" value="tennis" autocomplete="off"><b>Tennis!</b></label>
+<label class="big zombies"><input type="radio" name="g" value="zombies" autocomplete="off"><b>Zombies!</b></label>
+<label class="big fight"><input type="radio" name="g" value="fight" autocomplete="off"><b>Fight!</b></label>
+</div>
+<button id="pet" aria-label="Poke the cat"><svg viewBox="0 0 32 32" aria-hidden="true">
+<g class="k"><path class="cr" d="M-3 26l-1-6 8 4zM35 26l1-6-8 4zM-7 27.5c0-3 10-4 23-4s23 1 23 4-10 4-23 4-23-1-23-4z"/><path d="M11 28c3 1.3 7 1.3 10 0" stroke-width="1.7"/><use href="#oo" y="2"/></g>
+<g class="n"><g id="cat"><path class="cr" d="M5 14 6 2l8 6h4l8-6 1 12c2 9-4 16-11 16S3 23 5 14z"/><path class="cw z" d="M8 15l7 3c-1 5-7 4-7-3zm16 0-7 3c1 5 7 4 7-3z" stroke="none"/><path class="cp z" d="M11.8 18.8h.01m8.4 0h.01" stroke-width="3"/><path d="M12 24.5c2.5 2 5.5 2 8 0" stroke-width="1.8"/></g></g>
+<g class="b"><path class="cr" d="M2 8 1-1l8 4c4-3 10-3 14 0l8-4-1 9c7 12-2 24-14 24S-5 20 2 8z"/><path d="M14.5 25h3M4 20c1 3 3 4 5 4m19-4c-1 3-3 4-5 4" stroke-width="1.8"/></g>
+<g class="o"><g id="oo"><circle class="cw" cx="10.5" cy="17" r="4.4" stroke-width="1.7"/><circle class="cw" cx="21" cy="17" r="4" stroke-width="1.7"/><path class="cp" d="M10.5 17h.01M21 17h.01" stroke-width="2.8"/></g></g>
+<g class="c"><path d="M10 35l-4 7M16 36v9M22 35l4 7" stroke="#fff"/></g>
+<g class="d"><path class="cv" d="M14 26c-1 8 7 8 6-.5z" stroke-width="1.7"/><path d="M10.5 17c0-1 2-1 2 .5s-3 2-3.5 0 1-3.5 3-3M21 17c0-1 2-1 2 .5s-3 2-3.5 0 1-3 3-2.5" stroke-width="1.2"/></g>
+<g class="g"><g class="dance"><path d="M3 15C0-6 32-6 29 15" stroke-width="5"/><path d="M3 15C0-6 32-6 29 15" stroke="#8b55e0" stroke-width="2"/><path d="M2.5 12v7M29.5 12v7" stroke-width="8"/><path d="M2.5 12v7M29.5 12v7" stroke="#ffc91f" stroke-width="4"/></g>
+<g class="tennis"><path class="cw" d="M4.6 14.5c7-4 16-4 22.8 0l-.4-5.5c-7-4-15-4-22 0z" stroke-width="1.7"/><path d="M5 12c7-4 15-4 22 0" stroke="#19b5a5" stroke-width="1.6"/><circle cx="16" cy="27" r="4.6" fill="#d8ee4e" stroke-width="1.8"/><path d="M13 24c3 1 4 4 2 7" stroke="#fff" stroke-width="1.3"/></g>
+<g class="zombies"><path class="cw" d="M4 11.5l1 5 22-2.5-.5-5zM5 23l-1-5.5L25.5 5l2 5z" stroke-width="1.7"/><path class="cw" d="M18 25.3l1 3 1.5-3.5z" stroke-width="1.2"/></g>
+<g class="fight"><g id="gl"><path class="cr" d="M21 3c-2-2-5-3-4-6s4-1 4-1c0-9 15-8 13 1-.5 3-2 4-2 6z"/><path class="cw" d="M20.5 2.5h12l-.5 5h-11z" stroke-width="1.8"/></g><use href="#gl" transform="matrix(-1 0 0 1 32 0)"/></g></g>
+<g class="t"><g><path class="cy" d="M8 9c-3-6 3-7 3-11 0-7 10-7 10 0 0 4 6 5 3 11-3 3-13 3-16 0z"/><use href="#oo" transform="translate(6.4 -11.5) scale(.6)"/><path class="ce" d="M13 2c2-1 4-1 6 0l-3 3z" stroke-width="1.4"/></g>
+<g><path fill="#9db8ff" d="M4 14 6-5h20l2 19z"/><path d="M4 14h24" stroke-width="3.5"/></g>
+<g><path class="ce" d="M8 8v-9h16v9z"/><path class="cv" d="M7 0v-3h18v3c-1 4-4 1-5 1s-2 4-5 1-4 3-5-1-2 1-3-1z" stroke-width="1.7"/><path d="M16-4v-5" stroke-width="4.2"/><path d="M16-4v-5" stroke="#fff" stroke-width="1.4"/><path class="cy" d="M16-10c-3-2 0-4 0-6 0 2 3 4 0 6z" stroke-width="1.4"/></g>
+<g><path d="M16 0v-13" stroke-width="4.4"/><path d="M16 0v-13" stroke="#ffd9a0" stroke-width="1.6"/><path fill="#b03a4a" d="M7 9.5c2-1 1-10 9-10s7 9 9 10z"/></g>
+<g><path d="M16 2v-11M16-1h-5v-4M16 1h5v-5" stroke-width="6.6"/><path d="M16 2v-11M16-1h-5v-4M16 1h5v-5" stroke="#46cf7c" stroke-width="3"/><path class="ce" d="M10.5 9 9 2h14l-1.5 7z"/></g>
+<g><use href="#cat" transform="translate(9.6 -3) scale(.4)"/><use href="#cat" transform="translate(13.3 -4.3) scale(.17)"/></g>
+<g><text x="9" y="9" font-size="17">F</text></g></g>
+</svg></button>
+</div>
+<noscript><style>#boot{display:none}</style><p style="padding:2em;font:1.2em sans-serif;color:#fff">Fluffdown needs JavaScript to draw the town. Please turn it on.</p></noscript>
 <canvas id="c"></canvas>
 <div id="hud"></div><div id="pops"></div><div id="game-ui"></div><canvas id="selfie" width="240" height="180"></canvas><main id="ui"></main>
 <script type="module" async src="/src/boot.js"></script>

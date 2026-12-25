@@ -7,7 +7,7 @@ import './camcard.css'; import { CamCard, WAYS, letGo, question } from './camcar
 import { CamRest, idle, resting } from './camrest.js';
 import { Net, LocalLink } from './net.js';
 import { watch } from './stats.js'; import { oops, safe } from './oops.js';
-import { groove } from './groove.js';
+import { groove } from './groove.js'; import { early } from './start.js';
 import { Ribbon } from './fx.js';
 import { finale } from './drama.js';
 import { Town } from './town.js';
@@ -297,4 +297,4 @@ document.addEventListener('visibilitychange', () => {
 });
 // Phones sometimes take the graphics away from a page in the background. If they don't come back, start again.
 $('#c').addEventListener('webglcontextlost', () => { const check = () => { if (document.hidden) return setTimeout(check, 1000); setTimeout(() => { if (world.r?.getContext().isContextLost()) location.reload(); }, 2500); }; check(); });
-invite ? enterRoom({ code: invite, make: true }) : home(); requestAnimationFrame(frame);
+invite ? enterRoom({ code: invite, make: true }) : early(app, (g) => (g === 'zombies' ? monsters() : go(g)), home, () => online(true)) || home(); requestAnimationFrame(frame);
