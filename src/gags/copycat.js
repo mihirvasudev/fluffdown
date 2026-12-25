@@ -1,8 +1,8 @@
 // Copycat does what you do. Only he does it at his own time, and he thinks nobody notices.
 import { seg, ease, mix, hump, fall, spring, lump, box, PAPER, LEAN, PITCH, TWIST, TILT, NOD, HIGH } from '../gags.js';
 
-/** His golden frame as a thing of its own. The one he carries is not there meanwhile. */
-const frame = (s) => { s.less(s.rival.prop); return s.thing('mirror', () => { const m = s.rival.prop.clone(); m.traverse((o) => { o.userData.shared = true; }); return m; }); };
+/** His golden frame as a thing of its own. The one he carries is not there meanwhile. near: it hangs in front of his face, and then it throws no shadow. */
+const frame = (s, near = false) => { s.less(s.rival.prop); const f = s.thing('mirror', () => { const m = s.rival.prop.clone(); m.traverse((o) => { o.userData.shared = true; }); return m; }); f.castShadow = !near; return f; };
 /** Down with it from second a on, and up again just before the gag is over: for rackets on the floor, k in drop(). */
 const down = (u, a, len) => seg(u, a, a + 0.14) ** 2 * (1 - ease(seg(u, len - 0.16, len - 0.02)));
 /** Both rackets fall down beside him. k from 0 to 1. */
@@ -52,7 +52,7 @@ const crooked = {
     const a = s.cut(ease(seg(u, 0.8, 1))), b = s.cut(ease(seg(u, 2.6, 2.8))), t = Math.PI * (a + b), up = b > 0 || a < 1; s.groove = 0; s.rival.front = true; s.arms(16, 6, 16, 6); s.p[NOD] = 0.3 * (1 - a); s.foot(0, 0.12, 0.08, 0.04); s.foot(1, -0.12, 0.08, 0.04); s.face('smile'); drop(s, down(u, 0.44, 3), 0.6, 0.9);
     s.over(t, 1.57); s.go(-1.95 * a, 0); if (u < 0.8) { s.meet(s.on('prop', 0.4, 0.3, 0)); if (s.once('pose')) s.toy('note', { semi: 5 }); return; }
     if (s.once('hit')) { s.snd('bonk'); s.toss(-2, 4.5, 2); s.stars(s.on('prop', 0.4, 0.3, 0.1), 1.1); } if (u > 1 && s.once('clonk')) { s.toy('thump'); s.shake(0.4); }
-    if (!up) { const q = ease(seg(u, 1.9, 2.06)) + ease(seg(u, 2.12, 2.28)); s.put(frame(s), s.at(0, 0.72, 0.68), 1, Math.PI / 2 * q); if (u > 1.86) { const h = 1 - seg(u, 2.3, 2.4); s.arms(mix(30, 100, h), mix(90, 160, h), mix(30, 100, h), mix(90, 160, h)); s.p[5] = s.p[11] = 0.7 * h; } if (q > 0 && s.once('turn')) s.toy('creak'); if (q > 1 && s.once('more')) s.toy('creak', { semi: 4 }); if (u > 2.28) { s.face('happy'); if (s.once('there')) s.toy('note', { semi: 5 }); } }
+    if (!up) { const q = ease(seg(u, 1.9, 2.06)) + ease(seg(u, 2.12, 2.28)); s.put(frame(s, true), s.at(0, 0.72, 0.68), 1, Math.PI / 2 * q); if (u > 1.86) { const h = 1 - seg(u, 2.3, 2.4); s.arms(mix(30, 100, h), mix(90, 160, h), mix(30, 100, h), mix(90, 160, h)); s.p[5] = s.p[11] = 0.7 * h; } if (q > 0 && s.once('turn')) s.toy('creak'); if (q > 1 && s.once('more')) s.toy('creak', { semi: 4 }); if (u > 2.28) { s.face('happy'); if (s.once('there')) s.toy('note', { semi: 5 }); } }
     if (u < 1.84) { if (u > 0.88) s.face('wow'); if (u > 1.04) s.freeze(); if (u > 1.36) { s.look('wow', 1.7); if (s.once('oh')) s.toy('ooh'); } }
   },
 };
@@ -91,7 +91,7 @@ const legs = {
 /** An empty golden mirror. He tiptoes up behind it, and is your reflection. Almost. */
 const mirrored = {
   id: 'reflection', len: 2.7, cut: true, play(s, u) {
-    const w = seg(u, 0, 0.72), there = u > 0.72; s.groove = 0; s.rival.front = true; if (!there) { s.put(frame(s), s.at(0, 1.75, 0.62)); s.go(-2.4 * (1 - w)); s.turn(1.1); s.p[HIGH] = 0.12; s.arms(34, 130, 34, 130); s.p[5] = s.p[11] = 0.8; s.p[PITCH] = 0.2; s.face('smile'); if (u < 0.7 && s.once(`t${Math.floor(u * 7)}`)) s.snd('tap'); return; }
+    const w = seg(u, 0, 0.72), there = u > 0.72; s.groove = 0; s.rival.front = true; if (!there) { s.put(frame(s, true), s.at(0, 1.75, 0.62)); s.go(-2.4 * (1 - w)); s.turn(1.1); s.p[HIGH] = 0.12; s.arms(34, 130, 34, 130); s.p[5] = s.p[11] = 0.8; s.p[PITCH] = 0.2; s.face('smile'); if (u < 0.7 && s.once(`t${Math.floor(u * 7)}`)) s.snd('tap'); return; }
     if (u > 1.28 && u < 2.44) drop(s, down(u, 1.28, 2.44), 0.6, 1.1, 1);
     if (u < 1.3 || u > 2.24) { s.echo(0.25); s.face('smile'); if (s.once('ping')) s.toy('bell'); if (u > 2.24 && s.once('again')) s.toy('whistle', { vol: 0.6 }); return; }
     const k = ease(seg(u, 1.3, 1.4)), a = u < 1.72 && !s.calm ? Math.sin(u * 40) : 0; s.arms(mix(40, 132 + 5 * a, k), mix(70, 212 + 12 * a, k), 14, 8); s.p[TILT] = 0.34 * k; s.face(u < 1.72 ? 'happy' : 'wow'); if (s.once('itch')) s.toy('rustle'); if (u > 1.74) { s.freeze(); if (u > 1.82) { s.look('wow', 1.5); if (s.once('oh')) s.toy('ooh'); } }
@@ -100,7 +100,7 @@ const mirrored = {
 /** For a rematch: too low. Too high. Just right. */
 const lift = {
   id: 'lift', len: 1.25, cut: true, play(s, u) {
-    s.groove = 0; s.rival.front = true; if (u > 0.8) { s.echo(0.2); s.face('happy'); if (s.once('fits')) s.toy('note', { semi: 7 }); return; } s.put(frame(s), s.at(0, 1.75, 0.62));
+    s.groove = 0; s.rival.front = true; if (u > 0.8) { s.echo(0.2); s.face('happy'); if (s.once('fits')) s.toy('note', { semi: 7 }); return; } s.put(frame(s, true), s.at(0, 1.75, 0.62));
     const y = s.calm ? +(u > 0.3 && u < 0.74) : Math.max(0, 1 - Math.abs((u - 0.5) / 0.24) ** 3); s.dig(1 - s.cut(seg(u, 0.24, 0.32))); s.go(0, 0, 1.15 * y); s.face('wow'); if (u > 0.24 && s.once('up')) s.toy('pop!'); if (u > 0.74 && s.once('feet')) { s.toy('thump'); s.jolt(1.3); }
     s.arms(mix(20, 120, y), mix(10, 150, y), mix(20, 120, y), mix(10, 150, y)); s.watch(s.at(0, u < 0.24 ? 2.6 : 0.6, 2)); if (y > 0.2) { s.foot(0, 0.2, 0.08, 0.04, 0.5); s.foot(1, -0.2, 0.08, 0.04, 0.5); }
   },
@@ -122,7 +122,7 @@ const sulk = {
   id: 'sulk', len: 2.6, stay: true, play(s, u) {
     s.groove = 0; s.rival.front = true; if (u < 0.95) { s.party(u); s.face('happy'); if (s.once('yes')) { s.snd('cheer', 0.4); s.hop(3); } if (u > 0.5 && s.once('more')) s.hop(3); return; }
     if (u < 1.75) { s.arms(150, 170, 150, 170); s.face('wow'); if (u > 1.02) s.freeze(); if (u > 1.25) { s.look('wow', 1.5); if (s.once('oh')) s.toy('ooh'); } return; }
-    const k = s.cut(ease(seg(u, 1.75, 2.05))), t = u < 2.6 ? -1 : (u - 2.6) % 3.6, w = Math.floor((u - 2.6) / 3.6), peep = t > 1.2 && t < 2.4; s.turn(2.7 * k); s.sit(ease(seg(u, 1.95, 2.15))); drop(s, seg(u, 1.75, 1.9) ** 2, 0.9, 1.7); s.put(frame(s), s.at(0, mix(1.75, 1.1, ease(seg(u, 1.95, 2.15))), 0.62)); s.arms(30, -70, 30, -70); s.p[5] = s.p[11] = 0.9; s.face(peep ? 'oops' : 'sleep'); s.p[NOD] = 0.2; if (s.once('hm')) s.toy('grumble'); if (peep) { s.watch(s.you(0, 1.6, 0)); if (s.once(`${w}peep`)) s.toy('sniff'); }
+    const k = s.cut(ease(seg(u, 1.75, 2.05))), t = u < 2.6 ? -1 : (u - 2.6) % 3.6, w = Math.floor((u - 2.6) / 3.6), peep = t > 1.2 && t < 2.4; s.turn(2.7 * k); s.sit(ease(seg(u, 1.95, 2.15))); drop(s, seg(u, 1.75, 1.9) ** 2, 0.9, 1.7); s.put(frame(s, true), s.at(0, mix(1.75, 1.1, ease(seg(u, 1.95, 2.15))), 0.62)); s.arms(30, -70, 30, -70); s.p[5] = s.p[11] = 0.9; s.face(peep ? 'oops' : 'sleep'); s.p[NOD] = 0.2; if (s.once('hm')) s.toy('grumble'); if (peep) { s.watch(s.you(0, 1.6, 0)); if (s.once(`${w}peep`)) s.toy('sniff'); }
   },
 };
 

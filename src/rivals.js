@@ -124,7 +124,7 @@ export function pong(t, o = score) {
 export class Rival {
   constructor(av, id = '') {
     Object.assign(this, { av, id, worn: [], on: [], vain: 0, doze: 0, bubble: 0, t: 0, idle: 0, waits: false, ear: 0, bub: 0, ka: 0, kv: 0, neck: 0, shown: '', step: -1, prop: null, extra: [], wet: [], taken: new Set() }); this.tmp = V(); this.lo = V(); this.mid = V(); this.back = V(0, 0.9, -0.2); if (!id) return; av.extra = this;
-    const P = PROP[id]; if (P) { this.prop = P.make(); this.prop.position.set(...P.at); av[P.on].add(this.prop); this.extra.push(this.prop); }
+    const P = PROP[id]; if (P) { this.prop = P.make(); this.prop.position.set(...P.at); av[P.on].add(this.prop); this.extra.push(this.prop); if (id === 'copycat') this.prop.castShadow = false; /* it hangs right in front of his face, and that must be seen */ }
     if (id === 'dozy') { this.pop = bubble(); av.head.add(this.pop); this.moons = moons(); av.shell.add(this.moons); this.extra.push(this.pop, this.moons); this.ears = av.springs.slice(0, 2).map((e) => ({ e, x: e.x, z: e.z })); }
     if (id === 'blip') { this.cable = new Limb(ink(INK, { rest: true, key: 'cable' }), () => 0.035, { n: 18, m: 8 }); this.plug = plug(); av.root.add(this.cable.mesh, this.plug); this.extra.push(this.cable.mesh, this.plug); this.lies = null; this.aerials = av.springs.slice(0, 2).map((e) => ({ e, z: e.z })); }
     if (id === 'clonk') { this.spoon = this.make('spoon'); this.spoon.position.set(0, 0.24, -0.02); this.spoon.rotation.z = HALF; this.spoon.visible = false; av.arms[0].hand.add(this.spoon); this.extra.push(this.spoon); }
