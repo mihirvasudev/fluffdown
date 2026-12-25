@@ -294,7 +294,7 @@ export class FightGame {
   trail(f) { f.rig.getWorldPosition(this.v); this.W.sparks.emit({ at: this.v, n: 1, colors: ['#fff1d6'], size: 0.15, speed: 0.6, life: 0.4, shape: 0, gravity: 0, spread: 0.1 }); }
   twinkle(f) { f.rig.getWorldPosition(this.v); this.W.sparks.emit({ at: this.v, n: 1, colors: ['#fff1d6'], size: 2.6, speed: 0, life: 0.8, shape: 5, gravity: 0, spread: 0 }); }
   poke(f) { f.poked = 0; this.pop(f.chest, 'tick', 'meh'); }
-  hole(f) { const p = this.fx.pit; p.position.set(f.at.x, 0.045, f.at.z); p.scale.setScalar(0.95); p.visible = true; this.W.shake = 2.5; this.fx.chunks(f.at, 26, { up: 7, speed: 4, size: 0.4, spread: 1.4 }); this.puff(f.at, 16); }
+  hole(f) { const p = this.fx.pit; p.position.set(f.at.x, 0.045, f.at.z); p.scale.setScalar(0.95); p.visible = true; this.W.shake = 2.5; const r = this.lens.r; for (const s of [-1, 1]) this.fx.chunks({ x: f.at.x + r.x * s * 0.7, y: 0.2, z: f.at.z + r.z * s * 0.7 }, 13, { up: 7, speed: 2, size: 0.4, spread: 0.6, dir: { x: r.x * s * 4, y: 0, z: r.z * s * 4 } }); /* to both sides, so his face stays free */ this.puff(f.at, 16); }
   // ---------- showing off ----------
   slowmo(k, secs) { if (this.W.calm) k = Math.max(k, 0.6); this.slow = Math.min(this.slow, k); this.slowT = Math.max(this.slowT, secs); }
   lines(secs) { this.lineT = secs; }
