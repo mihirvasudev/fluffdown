@@ -21,8 +21,10 @@ const where = {
     if (s.once('clonk')) { s.snd('bonk'); s.stars(s.next('ball')); if (!s.wear('ball')) s.once('full'); s.jolt(2.2); s.shake(0.5); } s.gone(); if (s.did.has('full')) s.put(s.thing('one', one), s.on('prop', 0, 1.3, 0.12));
     const sw = ease(seg(u, 0.94, 1.04)); if (u < 1.2) { s.arms(mix(118, 6, sw), mix(150, 24, sw), 62, 118); s.p[2] = mix(-0.7, 0.9, sw); s.p[5] = mix(-0.9, 1.2, sw); s.p[11] = 0.4; s.p[TWIST] = mix(-0.6, 0.6, sw); s.face('wow'); if (u > 0.58 && u < 0.94) s.freeze(); if (u > 0.94 && s.once('air')) s.snd('whoosh'); return; }
     const l = u < 1.42 ? 1 : u < 1.66 ? -1 : 0, k = ease(seg(u, 1.2, 1.28)); s.arms(mix(40, 58, k), mix(100, 150, k), mix(40, 58, k), mix(100, 150, k)); s.p[YAW] = 0.7 * l; s.p[TWIST] = 0.35 * l; s.eyes(l, 0.3); s.face('oops'); if (s.once('here')) s.toy('sniff'); if (u > 1.42 && s.once('there')) s.toy('sniff');
-    const a = ease(seg(u, 1.72, 1.84)), b = ease(seg(u, 1.9, 2.02)), back = ease(seg(u, 2.62, 2.82)); if (a > 0 && back < 1) { s.put(s.racket(0), s.fly(s.fly(s.on('hand', 0, 0, 0), s.on('prop', 0.36, 0.86, 0.1), a, 0.3), s.on('hand', 0, 0, 0), back), 1, mix(mix(0.5, 0.7, a), 1.6, back) + 6.283 * (a + back)); if (s.once('one')) s.toy('dive', { semi: 5 }); if (u > 1.84 && s.once('clonk1')) { s.snd('bonk', 0.7); s.knock(1); s.jolt(1.4); } }
-    if (b > 0 && back < 1) { s.put(s.racket(1), s.fly(s.fly(s.on('far', 0, 0, 0), s.on('prop', -0.36, 0.86, 0.1), b, 0.3), s.on('far', 0, 0, 0), back), 1, -mix(mix(0.5, 0.7, b), 1.6, back) - 6.283 * (b + back)); if (u > 2.02 && s.once('clonk2')) { s.snd('bonk', 0.7); s.knock(-1); s.jolt(1.4); } }
+    const back = ease(seg(u, 2.62, 2.82)); if (back < 1) for (const i of BOTH) { // his own rackets, one after the other: two big round ears
+      const d = i ? -1 : 1, k = ease(seg(u, 1.72 + 0.18 * i, 1.84 + 0.18 * i)), h = s.on(i ? 'far' : 'hand', 0, 0, 0); if (k <= 0) continue; s.put(s.racket(i), s.fly(s.fly(h, s.on('head', d * 0.17, 0.12, 0.05), k, 0.3), h, back), mix(mix(1, 0.8 * s.big, k), 1, back), d * (mix(mix(0.5, 1.3, k), 1.6, back) + 6.283 * (k + back)));
+      if (s.once('up' + i)) s.toy('dive', { semi: 5 }); if (k === 1 && s.once('clonk' + i)) { s.snd('bonk', 0.7); s.knock(d); s.jolt(1.4); }
+    }
     if (u > 2.06) { s.arms(70, 60, 70, 60); s.p[HIGH] = -0.34 * (1 - seg(u, 2.56, 2.7)); s.go(0.3 * ease(seg(u, 2.06, 2.2)), 0); if (u < 2.56) { s.look('wow', 1.65); if (s.once('look')) s.toy('boop'); } else { const e = ease(seg(u, 2.6, 2.84)); s.arms(mix(70, 40, e), mix(60, 100, e), mix(70, 40, e), mix(60, 100, e)); s.p[5] = s.p[11] = 0.8 * e; s.face('happy'); } }
   },
 };
@@ -71,15 +73,23 @@ const ballet = {
     if (u > 1.2 && u < 1.6) { s.face('sleep'); if (u > 1.24) s.freeze(); if (s.once('grace')) s.toy('note', { semi: 9 }); return; } if (u > 1.6) { s.put(s.thing('dizzy', dizzy), s.on('prop', 0, 0.55, 0), 1, 0, u * (s.calm ? 1 : 7)); s.face('oops'); s.eyes(Math.sin(u * 19), Math.cos(u * 19)); if (s.once('round')) s.toy('cuckoo'); } else s.face('wow');
   },
 };
-/** So proud that he lifts himself up, like a cup. Until he wonders who is holding him. */
-const baron = {
-  id: 'baron', hit: 0.4, len: 1.78, play(s, u) {
-    const up = ease(seg(u, 0.12, 0.3)), pull = 0.2 * ease(seg(u, 0.44, 0.52)) + 0.22 * ease(seg(u, 0.58, 0.66)), down = seg(u, 1.38, 1.48) ** 2, sat = ease(seg(u, 1.44, 1.48)) * (1 - ease(seg(u, 1.62, 1.76))), e = ease(seg(u, 1.6, 1.76)), high = ease(seg(u, 0.04, 0.3)), land = seg(u, 1.26, 1.4) ** 2, back = ease(seg(u, 1.6, 1.74)); s.go(0, 0, pull * (1 - down)); s.groove = 0;
-    for (const i of BOTH) { const d = i ? -1 : 1, h = s.on(i ? 'far' : 'hand', 0, 0, 0), top = s.at(d * 1.5, 6.4, 0), seat = s.on('prop', d * 0.32, 0.84, 0.05); if (back < 1) s.put(s.racket(i), u < 1 ? s.fly(h, top, high) : back > 0 ? s.fly(seat, h, back) : s.fly(top, seat, land), 1, u < 1 ? d * 9 * high : back > 0 ? d * mix(0.5, 1.6, back) : d * (0.5 + 6 * (1 - land))); }
-    s.arms(mix(mix(40, 152, up), 40, e), mix(mix(100, 190, up), 100, e), mix(mix(40, 152, up), 40, e), mix(mix(100, 190, up), 100, e)); s.p[5] = s.p[11] = 0.8 * (1 - up) + 0.8 * e; s.p[HAND] = s.p[FAR] = up * (1 - e);
-    if (u < 0.74) { s.face('happy'); s.p[HIGH] = 0.24 * up; if (s.once('yes')) s.toy('yip'); if (u > 0.4) { if (s.once('clonk')) { s.snd('bonk', 0.7); s.knock(0.5); s.toy('creak'); } if (u > 0.58 && s.once('pull')) s.toy('creak', { semi: 5 }); s.p[TILT] = 0.1 * Math.sin(u * 40); s.run(6); } return; }
-    if (u < 1.38) { s.p[HIGH] = 0.24; s.foot(0, 0.2, -0.06, 0.08, 0.5); s.foot(1, -0.2, -0.06, 0.08, 0.5); s.face(u < 0.8 ? 'happy' : 'oops'); if (u > 0.8) s.freeze(); if (u > 0.98) { s.look('wow', 1.6); if (s.once('look')) s.toy('boop'); } else if (u > 0.8) { s.eyes(0, 1); if (s.once('wonders')) s.toy('plip'); } return; }
-    if (s.once('fall')) { s.snd('bonk'); s.stars(s.on('prop', 0, 0.8, 0.3), 0.9); s.knock(1); } if (sat > 0) s.sit(0.8 * sat); if (u > 1.48 && s.once('floor')) { s.toy('thump'); s.dust(s.at(), 14); s.jolt(1.8); s.shake(0.4); } s.face(u < 1.64 ? 'oops' : 'happy');
+/** Two legs of cloth, r: how wide at the top and at the hem, h: how long, c: the colour. The middle of the waist is at 0. */
+const cloth = (r, q, h, c) => [[new THREE.CylinderGeometry(r * 1.35, r * 1.5, 0.14, 20).scale(1, 1, 0.78), c, 0, -0.05, 0], ...[-1, 1].map((i) => [new THREE.CylinderGeometry(r, q, h, 18).rotateX(-0.2).rotateZ(0.3 * i), c, i * 0.17, -0.07 - h / 2, 0.05])];
+const heart = () => { const h = new THREE.Shape(); h.moveTo(0, -0.1); h.bezierCurveTo(-0.19, 0.03, -0.08, 0.13, 0, 0.045); h.bezierCurveTo(0.08, 0.13, 0.19, 0.03, 0, -0.1); return new THREE.ExtrudeGeometry(h, { depth: 0.05, bevelEnabled: false, curveSegments: 7 }); };
+/** His shorts, and the belt with the big buckle he should not have bought. */
+const shorts = () => lump([...cloth(0.15, 0.175, 0.3, '#27307f'), [new THREE.CylinderGeometry(0.225, 0.225, 0.07, 22).scale(1, 1, 0.8), '#c98b5a', 0, 0.02, 0], [box(0.19, 0.15, 0.06), '#c9ced8', 0, 0.01, 0.19], [box(0.1, 0.07, 0.07, 0.015), INK, 0, 0.01, 0.195]]);
+/** What he has on underneath. */
+const pants = () => lump([...cloth(0.17, 0.225, 0.33, '#fffaf0'), ...[[-0.23, -0.25, 0.27, 1.55], [0.23, -0.25, 0.27, 1.55], [0, -0.06, 0.2, 0.75]].map(([x, y, z, k]) => [heart().scale(k, k, 1).rotateX(-0.2).rotateZ(x * 0.8), '#ff4f9a', x, y, z])]);
+const glint = () => lump([[new THREE.OctahedronGeometry(0.1).scale(0.4, 1.5, 0.4), '#ffffff'], [new THREE.OctahedronGeometry(0.1).scale(1.5, 0.4, 0.4), '#ffffff']]);
+/** He lifts up his arms, and his belt goes with them. */
+const belt = {
+  id: 'belt', hit: 0.52, len: 1.78, play(s, u) {
+    const pull = ease(seg(u, 0.14, 0.4)), off = seg(u, 0.43, 0.52), back = seg(u, 1.45, 1.62), tuck = 1 - ease(seg(u, 0, 0.1)) + ease(seg(u, 1.64, 1.76)), hip = s.on('body', 0, -0.35 + 0.1 * tuck, 0), top = s.on('prop', 0, 0.2, 0); s.groove = 0;
+    s.party(u); s.face('happy'); if (s.once('yes')) s.toy('yip'); s.p[HIGH] = 0.2 * pull * (1 - off) + 0.08 * off;
+    s.put(s.thing('shorts', shorts), back > 0 ? s.fly(s.fly(top, s.on('body', 0, 0.12, 0.6), seg(back, 0, 0.55)), hip, seg(back, 0.55, 1)) : s.fly(pull > 0 ? s.on('body', 0, -0.35 + 0.4 * pull, 0) : hip, top, off, 0.1), mix(mix(1 + 0.55 * pull, 1.28 * s.big, off), 1, back) - 0.28 * tuck, Math.PI * (off - ease(back))); if (off > 0 && back < 1) s.put(s.thing('pants', pants), s.on('body', 0, -0.35, 0), 1 - 0.3 * seg(back, 0.6, 0.9)); else if (u < 0.1) early(s, 'pants', pants);
+    if (u < 0.36) s.put(s.thing('glint', glint), s.on('body', 0.05, -0.32 + 0.4 * pull, 0.3), 1.6 * hump(seg(u, 0.04, 0.34)), u * 5); if (s.once('gleam')) s.toy('note', { semi: 12 }); if (u > 0.16 && s.once('pull')) s.toy('creak', { semi: 5 }); if (u < 0.52) return;
+    if (s.once('clonk')) { s.snd('bonk'); s.stars(s.on('prop', 0, 0.75, 0.2), 0.5); s.knock(1); s.jolt(0.6); } if (u < 0.84) { s.freeze(); return; } if (u > 1.44) { if (s.once('home')) s.toy('flap'); return; }
+    if (u < 1.02) { s.arms(140, 164, 140, 164); s.eyes(0, 1); s.p[NOD] = -0.9; s.face('smile'); } else { s.arms(102, 168, 102, 168); s.look('oops', 1.45); if (s.once('look')) s.toy('boop'); }
   },
 };
 /** One jaw, d: 1 the upper, -1 the lower one. */
@@ -169,4 +179,4 @@ const blindcup = {
     const up = seg(t, 2.8, 2.96) * (1 - seg(t, 3.74, 3.86)); s.arms(mix(60, 128, up), mix(70, 196, up), mix(60, 128, up), mix(70, 196, up)); s.p[5] = s.p[11] = 0.4 * up; s.face(t < 3.4 ? 'wow' : 'happy'); if (lift > 0) s.watch(s.you(0, 1.4)); if (loud && t > 2.96 && s.once('peep' + n)) s.toy('boop'); if (loud && t > 3.98 && s.once('under' + n)) { s.snd('bonk', 0.7); s.jolt(1.6); }
   },
 };
-export default { trip: [where, heaps, yoga], save: [ballet], cheer: [baron, teeth], enter: [statues], again: [statues2], wait: [stuck], lose: [leftovers], win: [blindcup] };
+export default { trip: [where, heaps, yoga], save: [ballet], cheer: [belt, teeth], enter: [statues], again: [statues2], wait: [stuck], lose: [leftovers], win: [blindcup] };
