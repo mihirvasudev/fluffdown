@@ -137,20 +137,20 @@ const off = {
   id: 'switched', len: 2.5, stay: true, play(s, u) {
     const f = s.cut(fall(u, 1.1, 0.22)); s.groove = 0; s.arms(12, 6, 12, 6); s.foot(0, 0.13, 0.08, 0.04); s.foot(1, -0.13, 0.08, 0.04); s.board(1.5 * f, 1.57); s.go(-0.95 * f);
     if (u < 0.35) { s.face('oops'); return; } if (s.once('dark')) s.toy('pop!'); if (u > 0.55 && s.once('dot')) s.toy('plip', { semi: -5 }); if (u > 1.32 && s.once('floor')) { s.thud(s.at(0.5)); s.knock(1); }
-    const t = u < 2.5 ? -1 : (u - 2.5) % 3.4, w = Math.floor((u - 2.5) / 3.4); if (t < 0 || t > 1.7) s.screen('off', u < 2.5 ? u - 0.35 : 9); else { s.screen('peek', t); if (s.once(`${w}eye`)) s.toy('plip', { semi: 4 }); } if (u > 1.5) s.freeze();
+    const t = u < 2.5 ? -1 : (u - 2.5) % 3.4, w = Math.floor((u - 2.5) / 3.4); if (t < 0 || t > 1.7) s.screen('off', u < 2.5 ? u - 0.35 : 9); else { s.screen('peek', t); if (w < 3 && s.once(`${w}eye`)) s.toy('plip', { semi: 4 }); } if (u > 1.5) s.freeze();
   },
 };
 
 /** He has won, and forgets to cheer: the ball might hit the corner. It might, it might … */
 const edge = {
   id: 'edge', len: 3.5, stay: true, play(s, u) {
-    const P = 4.7, v = u - 0.5, t = v < 0 ? -1 : v % P, w = Math.floor(v / P), yes = t > CORNER, k = Math.max(hump(seg(t, 0.35, 1.3)), ease(seg(t, 1.9, 2.7))), f = seg(u, 0.36, 0.6) ** 2; s.groove = 0;
+    const P = 4.7, v = u - 0.5, t = v < 0 ? -1 : v % P, w = Math.floor(v / P), yes = t > CORNER, loud = w < 2, k = Math.max(hump(seg(t, 0.35, 1.3)), ease(seg(t, 1.9, 2.7))), f = seg(u, 0.36, 0.6) ** 2; s.groove = 0;
     if (f) drop(s, f, 0.6, 2);
     if (t < 0 || yes) {
       const a = s.calm ? 0 : 14 * Math.sin(t * 12); s.arms(122 + a, 158, 122 - a, 158); s.look('happy', yes ? 1.6 : 1.3); if (s.once('won')) s.snd('cheer', 0.4);
-      if (yes && s.once(`${w}yes`)) { s.snd('fanfare'); s.snd('popper'); s.hop(2.6); const c = s.on('head', -0.36 * s.side, -0.22, 0.45); s.stars(c, 1.5); s.W.sparks.emit({ at: s.pos(c), n: 26, colors: ['#ffe14a', '#ff5fa2', '#7dff5a', '#37c8f0'], size: 0.42, speed: 5, up: 3.4, life: 1.1, gravity: 5 }); } return;
+      if (yes && s.once(`${w}yes`)) { if (loud) { s.snd('fanfare'); s.snd('popper'); } s.hop(2.6); const c = s.on('head', -0.36 * s.side, -0.22, 0.45); s.stars(c, 1.5); s.W.sparks.emit({ at: s.pos(c), n: 26, colors: ['#ffe14a', '#ff5fa2', '#7dff5a', '#37c8f0'], size: 0.42, speed: 5, up: 3.4, life: 1.1, gravity: 5 }); } return;
     }
-    s.look('wow', 1.65); s.screen('corner', t); s.arms(mix(24, 40, k), mix(60, 150, k), mix(24, 40, k), mix(60, 150, k)); s.p[5] = s.p[11] = 0.9; s.p[HIGH] = -0.9 * k; if (t > 1 && s.once(`${w}aww`)) s.snd('aww'); if (t > 2.1 && s.once(`${w}hush`)) s.toy('ooh', { semi: 3 });
+    s.look('wow', 1.65); s.screen('corner', t); s.arms(mix(24, 40, k), mix(60, 150, k), mix(24, 40, k), mix(60, 150, k)); s.p[5] = s.p[11] = 0.9; s.p[HIGH] = -0.9 * k; if (loud && t > 1 && s.once(`${w}aww`)) s.snd('aww'); if (loud && t > 2.1 && s.once(`${w}hush`)) s.toy('ooh', { semi: 3 }); // twice with all the noise, after that only for the eyes
   },
 };
 export default { trip: [gap, upside, tank], save: [keeper], cheer: [lap, wrap], enter: [shoes], again: [late], wait: [solo], lose: [off], win: [edge] };

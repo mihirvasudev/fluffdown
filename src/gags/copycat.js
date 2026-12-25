@@ -128,7 +128,7 @@ const sulk = {
     if (u < 1.75) { s.arms(150, 170, 150, 170); s.face('wow'); if (u > 1.02) s.freeze(); if (u > 1.25) { s.look('wow', 1.5); if (s.once('oh')) s.toy('ooh'); } return; }
     const k = s.cut(ease(seg(u, 1.95, 2.2))), r = seg(u, 1.75, 1.93) ** 2, t = u < 2.6 ? -1 : (u - 2.6) % 3.6, w = Math.floor((u - 2.6) / 3.6), peep = t > 1.2 && t < 2.4; // the frame lies on the floor now, and cats sit down in everything that is round
     s.put(frame(s), s.at(0, mix(1.75, 0.09, r), mix(0.62, 0, r)), 1 + 0.35 * r, 0, 0, 1.55 * r); drop(s, r, 1.15, 1.7); s.turn(2.75 * k); s.sit(ease(seg(u, 2.05, 2.25))); s.arms(mix(150, 26, r), mix(170, -60, r), mix(150, 26, r), mix(170, -60, r)); s.p[5] = s.p[11] = 0.9 * r;
-    s.face(peep ? 'oops' : 'sleep'); s.p[NOD] = peep ? 0.1 : -0.3 * k; if (r === 1 && s.once('ring')) s.toy('bell', { semi: -4 }); if (u > 2.2 && s.once('hm')) s.toy('grumble'); if (peep) { s.watch(s.you(0, 1.6, 0)); if (s.once(`${w}peep`)) s.toy('sniff'); }
+    s.face(peep ? 'oops' : 'sleep'); s.p[NOD] = peep ? 0.1 : -0.3 * k; if (r === 1 && s.once('ring')) s.toy('bell', { semi: -4 }); if (u > 2.2 && s.once('hm')) s.toy('grumble'); if (peep) { s.watch(s.you(0, 1.6, 0)); if (w < 3 && s.once(`${w}peep`)) s.toy('sniff'); }
   },
 };
 const REACH = [0, -0.12, 1, 0, 0.08, 1]; // an arm straight out in front of him
