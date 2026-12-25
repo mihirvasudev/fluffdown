@@ -7,6 +7,7 @@ export const REST = 20000;
 /** Is there anything to use the camera for? Town, dressing room and a friends' room before you are ready: no. A search counts only while its window is really there. */
 export function resting(app) {
   if (app.seeking && app.search?.isConnected) return false;
+  if (app.isle) return !app.isle.body; // on an island only while "Use my body" is on
   if (app.mode === 'room') return !(app.room?.m?.go || app.room?.mine?.s === 2);
   return !!app.town || app.mode === 'town' || app.mode === 'home'; // where the town stands we are in it, whatever a lesson that was interrupted left in mode
 }

@@ -1,6 +1,6 @@
 // The planting ring: where the beds are, what grows in them, and that the town stays out of the rules of the matches. No browser, no server.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
-import { ARRIVE, GROWS, HAND, HUSH, ROUND, SEEDS, SIBS, SPACING, SPOTS, TALL, clash, earned, gain, plantAt, robotSeed, seedOf, sibAt, stone, thingAt } from '../shared/ring.js'; import { BEDS, BODY, PLACES, SOLID, bedside, roll, stand, step } from '../shared/town.js'; import { season } from '../shared/catalog.js'; import { GAMES } from '../shared/games.js'; import { TOWN, played, rules } from '../server/wire.js';
+import { ARRIVE, GROWS, HAND, HUSH, ROUND, SEEDS, SIBS, SPACING, SPOTS, TALL, clash, earned, gain, plantAt, robotSeed, seedOf, sibAt, stone, thingAt } from '../shared/ring.js'; import { BEDS, BODY, DOOR, PLACES, SOLID, bedside, roll, solid, stand, step } from '../shared/town.js'; import { season } from '../shared/catalog.js'; import { GAMES } from '../shared/games.js'; import { TOWN, played, rules } from '../server/wire.js';
 const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), KINDS = Object.keys(GROWS), read = (f) => fs.readFileSync(f, 'utf8'), summer = (t, yes = false) => { const was = season.xmas; season.xmas = () => yes; t.after(() => { season.xmas = was; }); };
 test('the beds are far enough apart, out of the way of newcomers, and a phone sees all seven', () => {
   assert.equal(SPOTS.length, 7); for (const [i, a] of SPOTS.entries()) for (const b of SPOTS.slice(i + 1)) assert.ok(d(a, b) >= SPACING); assert.ok(SPOTS.every(([x, z]) => x < ARRIVE.x[0] - 0.5 || x > ARRIVE.x[1] + 0.5 || z < ARRIVE.z[0] - 0.8 || z > ARRIVE.z[1] + 0.8));
@@ -36,7 +36,7 @@ test('with the beds in the way a walk still always ends, nobody walks through on
   SPOTS.forEach((s, i) => { const b = bedside(i), q = stand(...b); assert.ok(d(b, q) < 1e-6 && Math.abs(d(b, s) - 0.78) < 1e-6, `bed ${i}`); }); for (const k in PLACES) assert.deepEqual(stand(...PLACES[k].at), PLACES[k].at, k); for (let i = 0; i < 300; i++) { const x = ARRIVE.x[0] + Math.random() * 5, z = ARRIVE.z[0] + Math.random() * 1.3; assert.deepEqual(stand(x, z), [x, z]); }
   const b = { x: 0, z: 9, vx: 1, vz: -9 }; for (let i = 0; i < 100; i++) { roll(b, 0.05); assert.ok(BEDS.every(([x, z, r]) => Math.hypot(b.x - x, b.z - z) >= r)); }
 });
-test('at Christmas there are no beds in the way', (t) => { summer(t, true); for (const s of SPOTS) assert.deepEqual(stand(...s), s); });
+test('at Christmas there are no beds in the way, and everything else is as solid as ever', (t) => { summer(t, true); for (const s of SPOTS) assert.deepEqual(stand(...s), s); assert.deepEqual(solid(), SOLID); assert.notDeepEqual(stand(...DOOR.at), DOOR.at); season.xmas = () => false; assert.deepEqual(solid(), [...SOLID, ...BEDS]); });
 
 // ---------- the fingerprint of the rules ----------
 /** Every file that `from` loads, directly or not, and which of them loads a town file. */

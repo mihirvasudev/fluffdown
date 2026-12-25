@@ -39,6 +39,8 @@ body.playing:not(.training):has(.ar .ar-cam:not(.on)) #selfie.on{display:block!i
 /* the one question: two huge pictures */
 .modal.way>.panel{width:min(640px,100%)}.ways .huge{--g:#ffc91f}.ways .w-off{--g:#19b5a5}.ways .wpic{display:grid;place-items:center;width:100%;aspect-ratio:1.15}.ways .wpic svg{width:76%;height:auto;overflow:visible}.ways i{margin-top:8px;font:700 1.1rem/1.1 var(--body);font-style:normal}.modal.way p{margin:0 auto;font-weight:700}.modal.way h2:focus{outline:none}
 @media (max-height:560px){.ways .huge{flex-direction:column;padding:4px 8px 10px}.ways .wpic{aspect-ratio:auto}.ways .wpic svg{width:auto;height:25vh}.ways .huge i{margin-top:3px;font-size:1rem}.modal.way>.panel{width:min(560px,100%)}}
+/* a small phone held upright, with the bars of its browser: both cards side by side, never wider than the screen */
+@media (max-height:560px) and (orientation:portrait){.modal.way>.panel{padding:18px 12px}.ways{gap:10px}.ways .huge{padding:4px 2px 10px;border-width:6px}.ways .wpic{aspect-ratio:1.15}.ways .wpic svg{width:76%;height:auto}}
 /* the search window on a phone held sideways */
 @media (max-height:560px){.camsay{margin-top:4px!important}}
 

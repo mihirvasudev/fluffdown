@@ -3,7 +3,7 @@ import { Avatar, mesh, grp, ball, box, tor, shape, lathe } from './avatar.js';
 import { ink, outline, G } from './ink.js';
 import { Lump } from './townworld.js';
 import { restPose } from '../shared/pose.js';
-/** The neighbours: Mr Nibbs, Grimsby Plume, Nan Static and Hush. Real figures that act, and a cheap way to show them in the square (see Cards). Who they are: design/world.md, chapter 4. */
+/** The neighbours: Mr Nibbs, Grimsby Plume, Nan Static and Hush. Real figures that act, and a cheap way to show them in the square (see Cards). */
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (a, b, v) => { const t = cl((v - a) / (b - a)); return t * t * (3 - 2 * t); }, cyl = (a, b, h, n = 16) => new THREE.CylinderGeometry(a, b, h, n), sin = Math.sin, cos = Math.cos, PI2 = Math.PI;
 const DARK = '#241c2b', PAPER = '#fff1d6', GOLD = '#ffc91f', RED = '#f4402c', WOOD = '#c98b5a', PINK = '#f58ab5', TEAL = '#17a2a2', PLUM = '#7b4bd1';
 /** An ink from the paint box, as GLSL. */
@@ -222,7 +222,7 @@ class Hush {
   }
   react() { if (!this.busy()) this.at = this.t; return this; }
   busy() { return this.at !== null && this.t - this.at < this.LONG; }
-  /** Somebody may stand here and look at washing for as long as he likes: hide() before the first episode. */
+  /** Somebody may stand here and look at washing for as long as he likes; hide() takes him away. */
   hide() { this.at = this.t; this.LONG = 1e9; this.limp = 1; return this; }
   update(dt, beat = 0, calm = false) {
     dt = Math.min(dt, 0.12); this.t += dt; const on = this.busy(), T = on ? this.t - this.at : 0, want = on && T > 0.3 && (T < 4.6 || this.LONG > 99) ? 1 : 0, sp = calm ? 5 : want ? 12 : 8; this.lv = (this.lv || 0) + ((want - this.limp) * sp * sp - (this.lv || 0) * sp * (calm ? 2 : 1.2)) * dt; this.limp = cl(this.limp + this.lv * dt, -0.08, 1.1); const L = this.limp, l1 = cl(L), t = calm ? 0 : this.t;
@@ -238,7 +238,7 @@ class Hush {
 
 const WHO = { nibbs: Nibbs, plume: Plume, nan: Nan, hush: Hush };
 export const NEIGHBOURS = Object.keys(WHO);
-/** The living figure itself, for close-ups, episodes and Hush, who is cheap enough to be real everywhere. */
+/** The living figure itself, for close-ups, and for Hush, who is cheap enough to be real everywhere. */
 export const neighbour = (key, small = false) => { light = small; const n = new WHO[key](); light = false; n.seed = { nibbs: 0, plume: 2, nan: 0.5 }[key] || 0; n.home = 0; n.update(0.016); return n; };
 
 /** Things of theirs that stay in the square: Nan's scarf on its way to the edge, and the chair nobody may sit on. */

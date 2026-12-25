@@ -6,7 +6,7 @@ import { Sib, Fur, coat, soft, at, pawShape, earShape, button, black, buttonShap
  *  The pillow is bent in the shader; hi() is the same sum in both places. */
 export const HR = 4.05; const HAT = -1.75, TOP = 1.34, TILT = 0.62, CH = [1.95, 1.4], NZ = [0, 1.55], bump = (x, z) => exp(-(x * x + z * z) / 0.8);
 /** puff: the pillow. l, r: how far each eye is open (1 is calm and round, never more). joy: a shut eye hangs like a sleeper's (-1) or arches like a laugh (1). wide, open: the mouth. ear: -1 flat, 0 floppy, 1 up. paw: 0 away, 1 on the edge. cuddle: both paws on the cheeks. knead: treading.
- *  gx, gz: where the whole face turns, `you` mixes in the player. hat: 0 the fountain is in its place, 1 on the head. scrunch: before and during the sneeze. miss: the puzzled glance to the far upper left, at nobody. A clue: design/world.md. */
+ *  gx, gz: where the whole face turns, `you` mixes in the player. hat: 0 the fountain is in its place, 1 on the head. scrunch: before and during the sneeze. miss: the puzzled glance to the far upper left. */
 export const WAKE = {
   secs: 14, you: 3.75, wink: 4.95, doze: 5.75, again: 6.95, glance: [8, 8.8], aah: 8.95, sneeze: 10.3,
   hat: [[0.5, 0], [1.25, 1], [12, 1], [12.75, 0]],

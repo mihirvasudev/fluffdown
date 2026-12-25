@@ -5,7 +5,7 @@ import * as THREE from 'three';
  *    G.poke(ray, x, z)  a thumb (ray and where it meets the ground), or a key (null and where you stand). True: it was meant for the sibling
  *    G.push(x, z, o)  where somebody at x, z stands meanwhile: fills o.x, o.y, o.z      G.spout(o)  where the fountain's drops come from while it is a hat
  *    G.awake  G.clock  G.puff  G.low (0 to 1: the grown things duck)  G.beats (crowd.js reads them)  G.shadow(on)  G.dispose()
- *    G.onSneeze()  G.onSniff(bed)  G.onBeat(name, at): stir giggle boop pop big you yawn wink doze again aah sneeze home, for the sounds.   G.missing = 0  after episode 6: no more glance.
+ *    G.onSneeze()  G.onSniff(bed)  G.onBeat(name, at): stir giggle boop pop big you yawn wink doze again aah sneeze home, for the sounds.   G.missing = 0  leaves out the glance to the side.
  *  ahead(s, W, { fountain }) builds the next one while the page is idle; the next giant(s) then takes it. */
 const LOAD = [() => import('./peep.js'), () => import('./snug.js'), () => import('./boop.js')], EVENTS = ['onSneeze', 'onSniff', 'onBeat'];
 let spare = null;

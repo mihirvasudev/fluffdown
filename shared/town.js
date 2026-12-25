@@ -2,15 +2,18 @@
 import { season } from './catalog.js';
 import { SPOTS } from './ring.js';
 export const RX = 23, RZ = 11.5, SPEED = 4.6, BODY = 0.45;
+/** The purple door to the floating islands, and its letterbox beside it, all year round. at: the door itself, r: how solid it is, near: from where it can be opened, stand: where you walk to, and where you come out again. */
+export const DOOR = { at: [4.3, -5.4], r: 0.75, near: 1.9, stand: [4.3, -3.9], box: [5.75, -5.1] };
+export const atDoor = (x, z) => Math.hypot(x - DOOR.stand[0], z - DOOR.stand[1]) < DOOR.near;
 /** Things you walk round: x, z, radius. */
-export const SOLID = [[0, 0, 2.3], [-5.9, -7.6, 0.9], [-6.2, 6.6, 1.3], [12.4, 5.6, 0.7], [-12.4, 4.4, 0.7], [-18.4, 2.6, 2.1], [21.3, 0.4, 0.8]];
+export const SOLID = [[0, 0, 2.3], [-5.9, -7.6, 0.9], [-6.2, 6.6, 1.3], [12.4, 5.6, 0.7], [-12.4, 4.4, 0.7], [-18.4, 2.6, 2.1], [21.3, 0.4, 0.8], [...DOOR.at, DOOR.r]];
 /** The seven beds of the planting ring, all year round except at Christmas, when the tree stands there. Small enough to slip through between two of them, or the ring would be a wall in front of everybody who arrives. */
 export const BED = 0.27, BEDS = SPOTS.map(([x, z]) => [x, z, BED]);
 /** Where to stand at bed i: just outside the ring, close enough to touch it. */
 export const bedside = (i) => { const [x, z] = SPOTS[i], k = 1 + 0.78 / Math.hypot(x, z); return [x * k, z * k]; };
-/** What is solid today. Asked for every step of everybody, so the calendar is looked at once a second. `season` decides (on the page that is the page's own switch). */
-const SUMMER = [...SOLID, ...BEDS]; let list = SOLID, seen = 0, by = null;
-const solid = () => { const t = Date.now(); if (by !== season.xmas || !(t - seen < 1000) || t < seen) { seen = t; by = season.xmas; list = by() ? SOLID : SUMMER; } return list; };
+/** What is solid today: only the beds come and go. Asked for every step of everybody, so the calendar is looked at once a second. `season` decides (on the page that is the page's own switch). */
+const RINGED = [...SOLID, ...BEDS]; let list = SOLID, seen = 0, by = null;
+export const solid = () => { const t = Date.now(); if (by !== season.xmas || !(t - seen < 1000) || t < seen) { seen = t; by = season.xmas; list = by() ? SOLID : RINGED; } return list; };
 /** Places that do something when you stand there: centre, radius, and where to walk to when the place is tapped. */
 export const PLACES = {
   dance: { at: [-9.5, -4.6], r: 3.3, say: 'Dance battle!' },

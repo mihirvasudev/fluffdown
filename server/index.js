@@ -10,12 +10,14 @@ import { SONGS, shuffled } from '../shared/songs.js';
 import { validMove } from '../shared/pose.js';
 import { Robot } from '../shared/robot.js';
 import { Square, ROOM } from '../shared/square.js';
-import { earned, gain, seedOf } from '../shared/ring.js';
+import { earned, seedOf } from '../shared/ring.js';
 import { Board } from './board.js';
 import { Store, Blocks } from './store.js';
 import { files } from './files.js';
-import { Rooms } from './rooms.js';
+import { Rooms, tidy } from './rooms.js';
 import { Friends } from './friends.js';
+import { Homes } from './homes.js';
+import { Isles } from './isles.js';
 import { Far } from './far.js';
 import { Stats, hush } from './stats.js';
 import { Queue, Asks } from './queue.js';
@@ -34,8 +36,9 @@ const MAX_ALL = +process.env.MAX_PEOPLE || 3000, MAX_NET = +process.env.MAX_PER_
 // ---------- moderation memory: hashed anonymous ids only ----------
 const store = new Store(DATA), board = new Board(store.d.board); store.onload = (d) => { board.d = d.board; friends.index(); }; board.change = (fn) => store.change((d) => fn(d.board));
 const blocks = new Blocks(store, { most: +process.env.MAX_NEW_BLOCKS || undefined }), blocked = (a, b) => blocks.has(a.id, b.id);
-const block = (a, id) => { friends.part(a.id, id); blocks.add(a.id, id, a.net); };
+const block = (a, id) => { friends.part(a.id, id); blocks.add(a.id, id, a.net); isles.part(a.id, id); };
 const DAY = 864e5;
+const homes = new Homes({ dir: DATA.replace(/(\.json)?$/, '-homes'), most: +process.env.MAX_HOMES || undefined, fresh: +process.env.MAX_NEW_HOMES || undefined }); // the floating islands, each under a scrambled secret
 const stats = new Stats({ file: DATA.replace(/(\.json)?$/, '-stats.json'), dist: process.env.DIST_DIR || path.join(root, 'dist'), key: process.env.STATS_KEY, proxy: PROXY, clients: () => clients }); // daily totals for the owner, never who
 const reporters = (id) => new Set((store.d.reports[id] || []).filter((r) => Date.now() - r.at < 7 * DAY).map((r) => r.net || r.by)).size; // several reports from one connection count once, so nobody can gang up alone
 const timedOut = (id) => reporters(id) >= 5; // five different people in a week = friends-only for now
@@ -50,14 +53,13 @@ function award(m, ps, bot) {
   const s = m.p.map((p) => p.score);
   ps.forEach((p, i) => { if (!p || !played(m, i)) return; const res = m.outcome?.(i) ?? (s[i] === s[1 - i] ? 'tie' : s[i] > s[1 - i] ? 'win' : 'lose'); const pts = timedOut(p.id) ? 0 : board.add(p.id, p.flag, res, bot, Date.now(), p.net); if (m.quit && i === m.gone) return; p.owed = { t: 'ranks', pts, bot, country: p.flag, place: board.place(p.flag) }; tell(p, p.owed); });
 }
-/** What everybody holds in their hand, by their scrambled number, in memory only: so it survives a broken line, and coming back does not bring a new first seed. Forgotten a day after the last visit. */
-const hands = new Map(), HANDS = 50000;
-function hand(c) { let h = hands.get(c.id); hands.delete(c.id); h ||= { seeds: { dance: 1 } }; h.at = Date.now(); hands.set(c.id, h); if (hands.size > HANDS) hands.delete(hands.keys().next().value); return h.seeds; }
-/** Whoever played a match to its end and hit at least once gets a seed of that game, win or lose, wherever it was refereed (earned() is kinder than played(), which guards the ranking). Not whoever walked out. full: they hold three of that kind already. The page is only told; it never says that it has one. */
+/** Whoever played a match to its end and hit at least once gets a seed of that game, win or lose, wherever it was refereed (earned() is kinder than played(), which guards the ranking). Not whoever walked out. full: they cannot hold any more of that kind. grew, ripe: what the match has done to their garden. The page is only told; it never says that it has one. */
 function seed(d, m) {
-  const k = seedOf(d.game); if (!k || season.xmas()) return;
-  d.ps.forEach((p, i) => { if (!p || i === m.gone || !earned(m, i)) return; const s = hand(p), got = gain(s, k); p.gift = { t: 'seed', k, n: s[k], ...(got ? {} : { full: 1 }) }; if (p.news) tell(p, p.gift); });
+  const k = seedOf(d.game); if (!k) return;
+  d.ps.forEach((p, i) => { if (!p || i === m.gone || !earned(m, i)) return; p.gift = isles.won(p, k); gift(p); });
 }
+/** Not to a page from before the ring. And at Christmas, while there is no ring, only to one that knows the garden: the others keep their seed all the same, and find it in January. */
+const gift = (c) => { if (c.gift && c.news && (c.knows || !season.xmas())) tell(c, c.gift); };
 /** Starts a match for one or two people: on a match server if one is clearly closer to everybody, else right here. d: { game, song, wait, ps, bot (what the robot looks like), room }.
     how, when a match comes back from a match server: { quiet, ready } it had not begun, so only the referee changes; { moved } it had, so it starts afresh. */
 function play(d, how = {}) {
@@ -107,7 +109,7 @@ const GONE = { readyState: 3, send() {}, ping() {}, close() {}, terminate() {} }
     They are free at once. A stand-in keeps their seat until the result is known, because on a match server that takes a moment. */
 function walkOut(c) {
   const m = c.match, r = c.rival; if (!r || m.over || !(m.far ? m.began : m.started) || (m.far ? m.out[r.seat] : r.away)) return leave(c);
-  const g = { ...c, ws: GONE, real: c, room: null, square: null, me: null, after: null }; c.play.ps[c.seat] = r.rival = g; c.match = c.rival = c.run = null; c.met = 0; leave(c);
+  const g = { ...c, ws: GONE, real: c, room: null, square: null, me: null, land: null, lander: null, after: null }; c.play.ps[c.seat] = r.rival = g; c.match = c.rival = c.run = null; c.met = 0; leave(c);
   if (m.far) { g.away = true; far.leave(m, g.seat); setTimeout(() => g.match === m && !m.over && leave(g), 20000).unref(); } else { m.gone = g.seat; if (!settle(m, g.seat, GAMES[m.game].team)) { m.gone = undefined; leave(g); } }
   if (c.room) rooms.show(c.room);
 }
@@ -129,31 +131,32 @@ function resume(c, got) {
   if (c.match) { c.play.ps[c.seat] = c; if (!c.match.far) c.lag.ask(3); } if (c.rival) c.rival.rival = c; const was = o.away; away.delete(o); o.away = false; o.match = o.rival = o.room = o.run = o.robot = null; o.ws.terminate(); tell(c, { t: 'still' });
   if (was && c.match && !c.match.far && c.rival && !c.match.over) tell(c.rival, { t: 'hang', on: false });
   if (c.match ? !c.match.far : got !== undefined && c.play) c.play.tapes[c.seat].again(c.ws, got); if (c.room && !c.match) rooms.show(c.room); // friends whose match ended meanwhile are back in their room already, but have yet to hear how it ended
-  if (c.owed) tell(c, c.owed); if (c.gift && c.news) tell(c, c.gift); // it says how many they have now, so hearing it twice does no harm
+  if (c.owed) tell(c, c.owed); gift(c); // it says how many they have now, so hearing it twice does no harm
 }
 // ---------- town squares ----------
 let squares = [];
 /** The last one out goes to play a match: their square waits, standing still, for ten minutes, for everybody who was in it lately. So whoever comes back finds the ring as it was, and meets the next sleeper and not the first one again and again. By scrambled number, in memory only. */
 const naps = new Map(), NAP = 600000, NAPS = 400;
 function exitTown(c) {
-  const s = c.square; if (!s) return; c.spot = [c.me.x, c.me.z]; s.leave(c.me); c.square = c.me = null; s.left = Date.now(); // two friends go off together: whichever of them is back first has to find it
-  if (s.on) { hand(c); hands.get(c.id).eyes = s.eyes + (s.state === 'grow' ? 0 : 1); naps.delete(c.id); naps.set(c.id, s); if (naps.size > NAPS) naps.delete(naps.keys().next().value); } if (!s.people.length) squares = squares.filter((q) => q !== s);
+  isles.exit(c); const s = c.square; if (!s) return; c.spot = [c.me.x, c.me.z]; s.leave(c.me); c.square = c.me = null; s.left = Date.now(); // two friends go off together: whichever of them is back first has to find it
+  if (s.on) { isles.hand(c).eyes = s.eyes + (s.state === 'grow' ? 0 : 1); naps.delete(c.id); naps.set(c.id, s); if (naps.size > NAPS) naps.delete(naps.keys().next().value); } if (!s.people.length) squares = squares.filter((q) => q !== s);
 }
 /** A square holds sixteen people and six robots, then the next one opens. You land with your friends if they are out, else wherever it is busiest. */
 function enterTown(c, away) {
   exitTown(c); const solo = timedOut(c.id), ok = (s) => !solo && !s.solo && s !== away && s.people.length < ROOM - 6 && !s.people.some((p) => p.c.id === c.id || blocked(p.c, c));
   const pals = (s) => s.people.filter((p) => p.c && friends.are(c.id, p.c.id)).length; const nap = naps.get(c.id); naps.delete(c.id); let s = squares.filter(ok).sort((a, b) => pals(b) - pals(a) || (b === nap) - (a === nap) || b.people.length - a.people.length)[0]; if (!s && nap && nap !== away && nap.solo === solo && !squares.includes(nap) && Date.now() - nap.left < NAP) squares.push(s = nap);
-  if (!s) { s = new Square({ solo, note: (k, p) => p.c && stats.add(k === 'wake' ? 'eye' : k, p.c) }); s.eyes = hands.get(c.id)?.eyes || 0; squares.push(s); } // reported players get a town of robots
-  c.square = s; c.me = s.join(c.profile, (m, text) => post(c.ws, m, text), c.spot, { n: c.news ? 1 : 0, seeds: hand(c), key: c.id }); c.me.c = c;
+  if (!s) { s = new Square({ solo, note: (k, p, x) => { if (!p.c) return; if (k === 'plant') { stats.add('plant', p.c); isles.planted(p.c, x.k, x.g); } else if (k === 'wake') { stats.add('eye', p.c); if (x.did) isles.fluffed(p.c); } else if (k === 'tip') isles.tipped(p.c, x.k); } }); s.eyes = isles.hand(c).eyes || 0; squares.push(s); } // reported players get a town of robots
+  c.square = s; c.me = s.join(c.profile, (m, text) => post(c.ws, m, text), c.spot, { n: c.news ? 1 : 0, seeds: isles.home(c).seeds, key: c.id }); c.me.c = c; isles.gate(c);
 }
-const neighbour = (c, id) => (c.square && Number.isInteger(id) ? c.square.who.get(id) : null);
-/** Who a block or report is about: a person in the same square, the match rival, or the friend in the room. */
+const neighbour = (c, id) => (Number.isInteger(id) ? (c.square || c.land)?.who.get(id) : null);
+/** Who a block or report is about: a person in the same square or on the same island, the match rival, or the friend in the room. */
 const target = (c, m) => (m.id === undefined ? c.rival?.id || rooms.other(c)?.id || c.lastRival : neighbour(c, m.id)?.c?.id);
 const rooms = new Rooms({ tell, blocked, begin: (a, b, r) => pair(a, b, r.game, r.song, 25000, r), free: (c) => { walkOut(c); exitTown(c); }, taken: (code) => friends.codes.has(code), friend: (a, b) => friends.are(a, b) });
 const people = new Map(); // who is connected right now
-const friends = new Friends({ most: +process.env.MAX_NEW_FRIENDS || undefined, store, tell, blocked, taken: (code) => rooms.all.has(code), find: (id) => people.get(id), invite: (c, game) => { if (!c.room) { walkOut(c); rooms.create(c, isGame(game) ? game : 'dance', 0); if (c.room) stats.add('room', c); } else if (isGame(game) && game !== c.room.game) rooms.set(c, game); return c.room?.code; }, enter: (c, code) => rooms.join(c, code) });
+const friends = new Friends({ most: +process.env.MAX_NEW_FRIENDS || undefined, store, tell, blocked, taken: (code) => rooms.all.has(code), home: (id) => !!isles.homeOf(id), find: (id) => people.get(id), invite: (c, game) => { if (!c.room) { walkOut(c); rooms.create(c, isGame(game) ? game : 'dance', 0); if (c.room) stats.add('room', c); } else if (isGame(game) && game !== c.room.game) rooms.set(c, game); return c.room?.code; }, enter: (c, code) => rooms.join(c, code) });
 friends.made = (c) => stats.add('friend', c);
 const slow = (c) => { if ((c.joins = (c.joins || 0) + 1) <= 20) return false; tell(c, { t: 'notice', code: 'slow' }); return true; };
+const isles = new Isles({ homes, friends, tell, blocked, clients: () => clients, free: (c) => { walkOut(c); rooms.quit(c); exitTown(c); }, slow, count: (k, c) => stats.add(k, c) });
 /** No guessing codes. Wrong ones are counted: ten a minute for each line, or four once their whole address has had sixty. A right one gets through, however many wrong ones the rest of a school has typed, unless this very line has been guessing. A link to a room that is not there counts too, although it opens one: otherwise links would be a way to guess for ever. */
 const guess = (c, right) => { const t = Date.now(); if (t - (c.missAt || 0) > 60000) { c.missAt = t; c.miss = 0; } if (c.miss >= (c.n.joins >= 60 ? 4 : 10)) { tell(c, { t: 'notice', code: 'slow' }); return true; } if (!right) { c.miss++; c.n.joins++; } return false; };
 
@@ -163,7 +166,7 @@ const on = {
     const id = createHash('sha256').update(m.token).digest('hex').slice(0, 24); if (c.id && c.id !== id) return; // nobody changes who they are half way, for instance to dodge a report
     c.id = id;
     if (m.n === 1) c.news = true; // this page understands bundled news and the ring (c.n is something else: the tally of its address)
-    c.profile = cleanProfile(m.profile); people.set(c.id, c); stats.hello(c, m.s); rooms.profile(c); friends.seen(c);
+    c.profile = cleanProfile(m.profile); people.set(c.id, c); stats.hello(c, m.s); rooms.profile(c); friends.seen(c); isles.hello(c, m);
     tell(c, { t: 'hello', v: send.version, ...(far.list.length ? { relays: far.list } : {}) }); far.time(c); if (store.d.people?.[c.id]?.q.length) friends.push(c, true); if (m.back === true) resume(c, m.got);
   },
   ping(c, m) { tell(c, { t: 'pong', c: m.c, s: Date.now() }); },
@@ -183,7 +186,7 @@ const on = {
     if (timedOut(c.id)) return tell(c, { t: 'friended', state: 'full' }); if (typed) friends.byCode(c, m.code); else friends.ask(c, target(c, m));
   },
   accept(c, m) { friends.accept(c, m.code, m.yes === true); },
-  unfriend(c, m) { friends.remove(c, m.code); },
+  unfriend(c, m) { const id = typeof m.code === 'string' && friends.codes.get(tidy(m.code)); friends.remove(c, m.code); if (id) isles.part(c.id, id); },
   call(c, m) { friends.call(c, m.code, m.game); },
   nope(c, m) { friends.nope(c, m.code); },
   robot(c, m) { if (isGame(m.game)) robotMatch(c, m.game, okSong(m.song)); },
@@ -191,14 +194,23 @@ const on = {
   /** Everybody in the square sees somebody come and go, so nobody does it all the time. Asked again within a second: they stay where they are, and only their own page gets the picture again. */
   town(c) { walkOut(c); rooms.quit(c); const t = Date.now(), s = c.square; if (s && t - (c.townAt || 0) < 1000) return tell(c, s.picture(c.me)); if (slow(c)) return; c.townAt = t; enterTown(c); },
   untown: exitTown,
-  walk(c, m) { if (c.square) c.square.walk(c.me, m.x, m.z); },
-  say(c, m) { if (c.square) c.square.say(c.me, m.i); },
-  act(c, m) { if (c.square) c.square.act(c.me, m.i); },
+  walk(c, m) { if (c.square) c.square.walk(c.me, m.x, m.z); else if (c.land) c.land.walk(c.lander, m.x, m.z); },
+  say(c, m) { if (c.square) c.square.say(c.me, m.i); else if (c.land) c.land.say(c.lander, m.i); },
+  act(c, m) { if (c.square) c.square.act(c.me, m.i); else if (c.land) c.land.act(c.lander, m.i); },
   lolly(c) { if (c.square) c.square.lolly(c.me); },
   plant(c, m) { if (c.square) c.square.plant(c.me, m.i, m.k); },
+  // the floating islands. The page only asks; what grows is decided here
+  isle(c, m) { isles.enter(c, m); },
+  sow(c, m) { isles.deed(c, m.i, (r, p) => r.sow(p, m.i, m.l, m.w)); },
+  water(c) { isles.deed(c, 0, (r, p) => r.water(p)); },
+  pull(c, m) { isles.deed(c, m.i, (r, p) => r.pull(p, m.i)); },
+  coat(c, m) { isles.deed(c, 0, (r, p) => r.coat(p, m.g, m.n)); },
+  touch(c, m) { if (c.land) c.land.touch(c.lander, m.at); },
+  homekey(c, m) { isles.key(c, m.key); },
+  nohome(c, m) { isles.nohome(c, m).catch((e) => console.error('homes: delete', e.message)); },
   /** Challenge someone in the square. One open question for each pair, and a "not now" or no answer at all counts for a minute. */
   ask(c, m) {
-    const p = neighbour(c, m.id), now = Date.now(); if (!p || p === c.me || !isGame(m.game) || now - (c.askedAt || 0) < 1500) return; c.askedAt = now;
+    const p = c.square && neighbour(c, m.id), now = Date.now(); if (!p || p === c.me || !isGame(m.game) || now - (c.askedAt || 0) < 1500) return; c.askedAt = now;
     if (p.bot) { const sq = c.square, me = c.me; p.busy = true; sq.say(p, 4); setTimeout(() => { p.busy = false; if (c.square === sq && c.me === me) robotMatch(c, m.game, okSong(m.song), p.profile); }, 1100); return; }
     const say = asks.ask(c, p.c, { game: m.game, song: okSong(m.song), me: c.me.id, to: p.id }); if (say === 'no' || say === 'later') return tell(c, { t: 'no', id: p.id, code: say === 'no' ? 'later' : undefined }); // `code` makes the page say "They said not now", so only if they did
     if (say === 'new') { p.c.movedAt = now; tell(p.c, { t: 'ask', id: c.me.id, game: m.game }); } tell(c, { t: 'asked', id: p.id });
@@ -225,11 +237,11 @@ const on = {
     if (later(c, () => on.again(c))) return; if (!c.match?.over || !c.rival || c.room || c.again) return; c.again = true; // asking once is enough: play() forgets it for the next match
     if (c.rival.again) { const { game } = c.match; pair(c.rival, c, game, game === 'dance' ? undefined : 0); } else tell(c.rival, { t: 'again' });
   },
-  block(c, m) { const id = target(c, m); if (id && id !== c.id) { block(c, id); leave(c); rooms.quit(c); if (c.square) enterTown(c, c.square); tell(c, { t: 'notice', code: 'blocked' }); } },
+  block(c, m) { const id = target(c, m); if (id && id !== c.id) { block(c, id); leave(c); rooms.quit(c); if (c.square) enterTown(c, c.square); else if (c.land && c.land.owner !== c.id) isles.exit(c, 'gone'); tell(c, { t: 'notice', code: 'blocked' }); } },
   report(c, m) {
     const id = target(c, m); if (!id || id === c.id || !has(REPORTS, m.reason)) return;
     const r = { by: c.id, net: c.net, reason: m.reason, at: Date.now() }; store.change((d) => { const l = (d.reports[id] ||= []); if (!l.some((o) => o.by === r.by && r.at - o.at < DAY)) l.push(r); if (l.length > 100) l.shift(); });
-    block(c, id); leave(c); rooms.quit(c); if (c.square) enterTown(c, c.square); tell(c, { t: 'notice', code: 'reported' });
+    block(c, id); leave(c); rooms.quit(c); if (c.square) enterTown(c, c.square); else if (c.land && c.land.owner !== c.id) isles.exit(c, 'gone'); tell(c, { t: 'notice', code: 'reported' });
   },
 };
 
@@ -237,7 +249,7 @@ const on = {
 let vite, closing = false; const send = files(process.env.DIST_DIR || path.join(root, 'dist'), HOST, far.list.map((r) => r.url)), json = (res, code, o) => res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(JSON.stringify(o));
 const server = http.createServer((req, res) => {
   let p; try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return res.writeHead(400).end(); }
-  if (p === '/healthz') return json(res, closing ? 503 : 200, { ok: !closing });
+  if (p === '/healthz') return json(res, closing ? 503 : 200, { ok: !closing, homes: homes.well }); // a disk in trouble is said, but a restart would not help it, and the matches go on without
   if (stats.http(req, res, p)) return;
   if (p === '/ranks') return json(res, 200, { now: board.list('now').slice(0, 250), all: board.list('all').slice(0, 250), ends: board.ends() });
   if (vite) return /[\u017f\u212a]/.test(p) ? res.writeHead(404).end() : vite.middlewares(req, res); // a Mac's disk takes these two letters for s and k, the list of private folders does not
@@ -246,7 +258,7 @@ const server = http.createServer((req, res) => {
   send(req, res, p);
 });
 /** While developing, vite hands out any file of the project folder, so the private ones are taken out by name (its own list first, because ours replaces it), and nobody but this computer can reach it (see listen, at the end). */
-const secret = () => { const at = (f) => f.split(path.sep).join('/').replace(/[\\()[\]{}!*?+@|]/g, '\\$&'), dirs = ['.recordings', '.trailer', 'data', 'sound-raw', '.azure-pack', '.git', '.claude'].map((d) => `${at(path.join(root, d))}/**`); return ['.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml', '**/.git/**', '.azure-last', ...dirs, `${at(path.resolve(DATA).replace(/\.json$/, ''))}*`]; };
+const secret = () => { const at = (f) => f.split(path.sep).join('/').replace(/[\\()[\]{}!*?+@|]/g, '\\$&'), dirs = ['.recordings', '.trailer', 'data', 'sound-raw', '.azure-pack', '.git', '.claude'].map((d) => `${at(path.join(root, d))}/**`); return ['.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml', '**/.git/**', '.azure-last', ...dirs, `${at(path.resolve(DATA).replace(/\.json$/, ''))}*`, `${at(path.resolve(DATA).replace(/\.json$/, ''))}*/**`]; };
 if (dev) { const { createServer } = await import('vite'); vite = await createServer({ root, server: { middlewareMode: true, hmr: { server }, fs: { deny: secret() } }, appType: 'spa' }); }
 
 // ---------- who is calling ----------
@@ -254,7 +266,7 @@ const nets = new Nets({ proxy: PROXY, open: MAX_NET, fresh: NEW_NET, salt: () =>
 const STILL = +process.env.STILL_MS || 60000; // standing about in town without doing anything for so long
 /** Full? Then the oldest line that does nothing makes room. Never somebody who is playing, waiting, walking about or in a room, and never somebody who has only just arrived.
     still: an address that is full has no such line either. Then it is the oldest one that is only in town and has not done anything for this long. */
-function spare(who, still) { let old = null; const t = Date.now() - 5000; for (const c of clients) if (c.at < t && !c.match && !c.room && (!c.square || (still && Date.now() - c.movedAt >= still)) && !c.shed && !line.waits(c) && who(c) && (!old || c.at < old.at)) old = c; if (!old) return false; old.shed = true; old.ws.terminate(); return true; }
+function spare(who, still) { let old = null; const t = Date.now() - 5000; for (const c of clients) if (c.at < t && !c.match && !c.room && ((!c.square && !c.land) || (still && Date.now() - c.movedAt >= still)) && !c.shed && !line.waits(c) && who(c) && (!old || c.at < old.at)) old = c; if (!old) return false; old.shed = true; old.ws.terminate(); return true; }
 const wss = new WebSocketServer({ noServer: true, maxPayload: PAYLOAD });
 server.on('upgrade', (req, sock, head) => {
   let p = ''; try { p = new URL(req.url, 'http://x').pathname; } catch {} if (p === '/relay') return closing ? refuse(sock, '503 Busy') : far.upgrade(req, sock, head); if (p !== '/play') { if (!dev || !p) refuse(sock, '404 Not Found'); return; }
@@ -275,15 +287,15 @@ server.on('upgrade', (req, sock, head) => {
 });
 setInterval(() => {
   for (const c of clients) { if (!c.alive) { c.ws.terminate(); continue; } c.alive = false; c.ws.ping(); c.joins = 0; }
-  for (const [id, h] of hands) { if (Date.now() - h.at < DAY) break; hands.delete(id); } // the longest unused come first
+  isles.sweep();
   for (const [id, s] of naps) if (Date.now() - s.left >= NAP) naps.delete(id);
   rooms.sweep(); asks.sweep(); friends.rings.sweep(); blocks.sweep((id) => people.has(id));
 }, 20000).unref();
 setInterval(() => { for (const c of clients) if (c.book) friends.push(c); }, 1500).unref(); // an open friends list stays up to date
 setInterval(() => { for (const c of clients) if (c.room || c.match) { if ((c.unheard = (c.unheard || 0) + 1) > 2) c.ws.terminate(); else c.lag.ask(); } }, 4000).unref(); // friends and rivals should know within seconds if the other one has gone
 setInterval(() => { if (clients.size) console.log(JSON.stringify({ people: clients.size, squares: squares.length, playing: [...clients].filter((c) => c.match).length, mb: Math.round(process.memoryUsage().rss / 1048576) })); }, 300000).unref();
-/** A restart must not lose the ranking, and everyone's page is told straight away so it can reconnect. */
-async function goodbye(code) { if (closing) return; closing = true; setTimeout(() => process.exit(code), 4000).unref(); server.close(); for (const c of clients) c.ws.close(1012); await Promise.all([store.close(), stats.close()]); process.exit(code); }
+/** A restart must not lose the ranking or an island, and everyone's page is told so it can reconnect. The islands are written first, while everybody is still here: whoever reconnects finds them on the disk. Then the last changes. A slow disk gets up to 25 seconds for that; tools/azure.mjs asks the machine to wait 30. */
+async function goodbye(code) { if (closing) return; closing = true; setTimeout(() => process.exit(code), 25000).unref(); server.close(); await Promise.race([homes.flush(16), new Promise((r) => setTimeout(r, 8000))]).catch(() => {}); for (const c of clients) c.ws.close(1012); await Promise.all([store.close(), stats.close(), homes.close()]); process.exit(code); }
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => goodbye(0));
 for (const bad of ['uncaughtException', 'unhandledRejection']) process.on(bad, (e) => { console.error(bad, e); goodbye(1); });
 server.listen({ port: PORT, ...(dev ? { host: '127.0.0.1' } : {}) }, () => console.log(`Fluffdown is on http://localhost:${PORT}`));

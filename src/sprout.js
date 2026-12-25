@@ -59,6 +59,8 @@ export function wait(g, kind, t, calm, at, me) {
   g.position.set(at[0] + x, y + up * 0.1, at[1]); const w = 1 / Math.sqrt(s); g.scale.set(w, s, w); return y;
 }
 
+/** The bud of a seed: a pumpkin with a sleepy face in its collar. Its parts, in this order: skin, collar, face. */
+export const bud = (kind) => kit(`bud ${kind}`, () => { const g = new THREE.Group(), c = new Lump(), f = new Lump(), b = B(0.42, 22, 12).scale(1.18, 0.82, 1).translate(0, 0.36, 0), p = b.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getX(i), p.getZ(i)), k = 1 - 0.06 * abs(sin(a * 3)) ** 0.5 + 0.03; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } b.computeVertexNormals(); for (let i = 0; i < 9; i++) { const a = (i + 0.5) / 9 * 6.283; c.add(new THREE.ConeGeometry(0.17, 0.42, 4).scale(1, 1, 0.4).translate(0, 0.14, 0).rotateX(0.9).rotateY(a), i % 2 ? LEAF : LEAF2, sin(a) * 0.27, 0.08, cos(a) * 0.24); } tuft(c, 0.7, 0, 1.5); for (const s of [-1, 1]) f.add(T(0.06, 0.017, 7, PI).rotateZ(PI).rotateY(s * 0.3), DARK, s * 0.14, 0.44, 0.425).add(D(0.045, 8).scale(1.4, 0.8, 1).rotateY(s * 0.5), '#f4566a', s * 0.25, 0.33, 0.39); f.add(D(0.03, 9), '#8f1a3a', 0, 0.31, 0.437); g.add(big(mesh(b, skin(kind))), big(c.done(), 0.02), small(f)); return g; });
 /** The seven empty beds: little stones, soft soil, a dent for the seed. The stone at the front carries a sun, a moon or a drop and glows softly when it is your turn. One drawing for the beds, one for the signs. */
 export function beds(eyes = 0) {
   const k = new Lump(), m = new Lump(), S = SPOTS; S.forEach(([x, z]) => { k.add(B(0.42, 14, 5).scale(1, 0.2, 1), '#a8683f', x, 0, z); for (let i = 0; i < 7; i++) { const a = (i + 1) / 8 * 6.283; k.add(B(0.155, 9, 6).scale(1.12, 0.5, 0.86).rotateY(a), i % 3 ? '#fff1d6' : '#ffd0a8', x + sin(a) * 0.42, 0.03, z + cos(a) * 0.42); } for (const s of [-1, 1]) k.add(B(0.085, 8, 5).scale(1.35, 0.42, 0.75).rotateZ(s * 0.5), s > 0 ? LEAF : LEAF2, x + s * 0.085, 0.17, z - 0.05); k.add(C(0.2, 0.23, 0.09, 9).scale(1, 1, 0.8), '#fff6e6', x, 0.05, z + 0.46); m.add(D(0.13, 8).rotateX(-PI / 2), '#8a4f35', x, 0.086, z); });
@@ -67,7 +69,7 @@ export function beds(eyes = 0) {
   g.userData.turn = (n) => show.forEach((o, i) => { o.geometry = signs[stone(i, n)]; }); g.userData.turn(eyes); g.userData.free = () => { for (const s of signs) s.dispose(); mat.dispose(); g.traverse((o) => { if (o.isMesh && !o.userData.hull) o.geometry.dispose(); }); g.removeFromParent(); }; return g;
 }
 
-/** Beats of one growth, in seconds after the thumb (things.json: firstPlant). `long` is the very first plant of a player, `short` every other one. */
+/** Beats of one growth, in seconds after the thumb. `long` is the very first plant of a player, `short` every other one. */
 export const BEAT = {
   long: { dive: 0.07, hit: 0.26, gone: 0.34, hush: 0.52, gulp: 0.82, gulp2: 1.14, leaves: 1.32, bud: 1.7, hold: 2.18, pop: 2.4, over: 2.5, land: 2.62, eyes: 3.15 },
   short: { dive: 0.05, hit: 0.24, gone: 0.32, hush: 0.4, gulp: 0.52, gulp2: 0.66, leaves: 0.8, bud: 1.02, hold: 1.4, pop: 1.5, over: 1.6, land: 1.72, eyes: 2.1 },
@@ -80,7 +82,7 @@ export class Sprout {
     // the arms: two wide leaves, always broader than the bud is high
     this.leaf = [-1, 1].map((q) => kit(`leaf ${q}`, () => big(new Lump().add(B(0.36, 12, 6).scale(1.25, 0.16, 0.72).translate(0.4, 0, 0).rotateY(q < 0 ? PI : 0), q > 0 ? LEAF : LEAF2).add(B(0.26, 10, 5).scale(1.2, 0.17, 0.6).translate(0.24, 0.02, 0.24).rotateY(q < 0 ? PI + 0.35 : 0), q > 0 ? LEAF2 : LEAF).done())));
     // the bud: a pumpkin with a sleepy face, sitting in its collar from the first moment
-    this.bud = kit(`bud ${kind}`, () => { const g = new THREE.Group(), c = new Lump(), f = new Lump(), b = B(0.42, 22, 12).scale(1.18, 0.82, 1).translate(0, 0.36, 0), p = b.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getX(i), p.getZ(i)), k = 1 - 0.06 * abs(sin(a * 3)) ** 0.5 + 0.03; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } b.computeVertexNormals(); for (let i = 0; i < 9; i++) { const a = (i + 0.5) / 9 * 6.283; c.add(new THREE.ConeGeometry(0.17, 0.42, 4).scale(1, 1, 0.4).translate(0, 0.14, 0).rotateX(0.9).rotateY(a), i % 2 ? LEAF : LEAF2, sin(a) * 0.27, 0.08, cos(a) * 0.24); } tuft(c, 0.7, 0, 1.5); for (const s of [-1, 1]) f.add(T(0.06, 0.017, 7, PI).rotateZ(PI).rotateY(s * 0.3), DARK, s * 0.14, 0.44, 0.425).add(D(0.045, 8).scale(1.4, 0.8, 1).rotateY(s * 0.5), '#f4566a', s * 0.25, 0.33, 0.39); f.add(D(0.03, 9), '#8f1a3a', 0, 0.31, 0.437); g.add(big(mesh(b, skin(kind))), big(c.done(), 0.02), small(f)); return g; });
+    this.bud = bud(kind);
     this.mound = kit('mound', () => big(mesh(B(0.38, 16, 8).scale(1, 0.4, 1), SOIL, 0, 0.03, 0))); this.shade = new THREE.Mesh(new THREE.CircleGeometry(0.62, 24).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: '#4a2354', transparent: true, opacity: 0.36, depthWrite: false })); this.shade.position.y = 0.03;
     this.thing = grp(thing(what)); this.thing.matrixAutoUpdate = false; g.add(this.shade, this.seed, ...this.leaf, this.bud, this.mound, this.thing); this.show('');
   }

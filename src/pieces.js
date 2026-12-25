@@ -1,0 +1,2 @@
+/** A piece of the game that is fetched when it is needed: the purple door, the ring, the island. Returns a function that gives it, or null if it did not come; then whoever asks again starts a new try. The catch has to stand here, outside the import: while a style sheet is missing, one written behind `import()` is never even called, and the piece would stay broken until the page is loaded again. */
+export const piece = (get) => { let p = null; return () => (p ||= get().catch(() => { p = null; return null; })); };

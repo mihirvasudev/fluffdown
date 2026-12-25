@@ -1,6 +1,6 @@
 // npm run azure: builds the game and puts it live on Azure App Service. Safe to run again; it updates the same site.
 // npm run azure -- --pack   only makes the package in .azure-pack/, touches nothing online.
-// npm run azure -- --back   puts the previous package back, if a new version misbehaves.
+// npm run azure -- --back   puts the previous package back, if a new version misbehaves. It is kept in .azure-last/ of the folder that put it live; in another folder the update stops until you copy it there (or say --no-way-back).
 // Match servers near the players (server/relay.js). Home must be live first; every one is a second small server that costs money each month.
 //   npm run azure -- --relay us --region eastus2   makes or updates the match server "us", then tells home about it. The region is only needed the first time.
 //   npm run azure -- --relays                      updates all of them. Do this after every new version of the game: home ignores match servers with other game rules.
@@ -17,7 +17,7 @@ import { relayList, nameOk } from '../server/wire.js';
 const { AZ_NAME: NAME, AZ_GROUP: GROUP = 'rg-fluffdown', AZ_REGION: REGION = 'centralindia', AZ_SIZE: SIZE = 'B1', AZ_HOST: HOST = '' } = process.env, PLAN = 'plan-fluffdown', PACK = '.azure-pack', APP = path.join(PACK, 'app');
 const args = process.argv.slice(2), flag = (n) => args.includes(`--${n}`), value = (n) => { const i = args.indexOf(`--${n}`), v = i < 0 ? undefined : args[i + 1]; return v?.startsWith('--') ? undefined : v; }, DRY = flag('dry-run'), die = (m) => { console.error(m); process.exit(1); };
 // Anything not understood stops here. Otherwise a typing mistake in "--relay us --dry-run" would quietly put the game itself live.
-{ const takes = ['relay', 'region'], knows = ['pack', 'back', 'relays', 'remove', 'dry-run', ...takes]; args.forEach((a, i) => { if (!knows.some((k) => a === `--${k}`) && !(i && takes.some((k) => args[i - 1] === `--${k}`) && /^[a-z0-9-]+$/.test(a) && !a.startsWith('-'))) die(`I do not know "${a}". Nothing was done.`); }); if (flag('region') && !value('region')) die('Say which region, for example --region eastus2'); for (const k of ['region', 'remove']) if (flag(k) && !flag('relay')) die(`--${k} needs --relay <name>. Nothing was done.`); if (flag('back') && (flag('relay') || flag('relays') || flag('pack') || DRY)) die('--back goes alone. Nothing was done.'); if (flag('relay') && flag('relays')) die('Either --relay <name> or --relays, not both.'); }
+{ const takes = ['relay', 'region'], knows = ['pack', 'back', 'no-way-back', 'relays', 'remove', 'dry-run', ...takes]; args.forEach((a, i) => { if (!knows.some((k) => a === `--${k}`) && !(i && takes.some((k) => args[i - 1] === `--${k}`) && /^[a-z0-9-]+$/.test(a) && !a.startsWith('-'))) die(`I do not know "${a}". Nothing was done.`); }); if (flag('region') && !value('region')) die('Say which region, for example --region eastus2'); for (const k of ['region', 'remove']) if (flag(k) && !flag('relay')) die(`--${k} needs --relay <name>. Nothing was done.`); if (flag('back') && (flag('relay') || flag('relays') || flag('pack') || DRY)) die('--back goes alone. Nothing was done.'); if (flag('relay') && flag('relays')) die('Either --relay <name> or --relays, not both.'); }
 const run = (c, a, o = {}) => execFileSync(c, a, { stdio: 'inherit', ...o }), show = (a) => console.log(`  az ${a.map((x) => (/[\s"{}]/.test(x) ? `'${x}'` : x)).join(' ')}`);
 const az = (...a) => { if (DRY) return show(a); run('az', [...a, '-o', 'none', '--only-show-errors']); };
 const has = (...a) => { if (DRY) return false; try { execFileSync('az', [...a, '-o', 'none'], { stdio: 'ignore' }); return true; } catch { return false; } };
@@ -69,6 +69,8 @@ function remove(id) {
 
 const back = process.argv.includes('--back'), ZIP = path.join(PACK, 'app.zip'), LAST = path.join('.azure-last', 'live.zip'), PREV = path.join('.azure-last', 'previous.zip');
 if (back && !fs.existsSync(PREV)) { console.error('There is no previous package on this computer.'); process.exit(1); }
+// The way back is the package that is live now. If this folder does not have it, the update would be a road without return.
+if (!back && !flag('pack')) { goodName(); if (!fs.existsSync(LAST) && !flag('no-way-back') && has('webapp', 'show', '-g', GROUP, '-n', NAME)) die(`${NAME} is live already, but this folder has no copy of that version (${LAST}), so --back could not bring it back. Copy .azure-last here from the folder that put it live, or add --no-way-back. Nothing was changed.`); }
 if (!back) {
 run('npx', ['vite', 'build', '--logLevel', 'warn']);
 fs.rmSync(PACK, { recursive: true, force: true }); fs.mkdirSync(APP, { recursive: true });
@@ -88,7 +90,7 @@ if (!has('webapp', 'show', '-g', GROUP, '-n', NAME)) az('webapp', 'create', '-g'
 az('webapp', 'update', '-g', GROUP, '-n', NAME, '--https-only', 'true', '--client-affinity-enabled', 'false'); // no cookies: there is only one server to go to
 az('webapp', 'config', 'set', '-g', GROUP, '-n', NAME, '--web-sockets-enabled', 'true', '--always-on', 'true', '--startup-file', 'node server/index.js', '--min-tls-version', '1.2', '--ftps-state', 'Disabled', '--http20-enabled', 'true', '--generic-configurations', '{"healthCheckPath":"/healthz"}');
 az('webapp', 'log', 'config', '-g', GROUP, '-n', NAME, '--docker-container-logging', 'filesystem');
-az('webapp', 'config', 'appsettings', 'set', '-g', GROUP, '-n', NAME, '--settings', 'DATA_FILE=/home/data/moderation.json', 'SCM_DO_BUILD_DURING_DEPLOYMENT=false', 'WEBSITES_ENABLE_APP_SERVICE_STORAGE=true', ...(HOST ? [`PUBLIC_HOST=${HOST}`] : []));
+az('webapp', 'config', 'appsettings', 'set', '-g', GROUP, '-n', NAME, '--settings', 'DATA_FILE=/home/data/moderation.json', 'SCM_DO_BUILD_DURING_DEPLOYMENT=false', 'WEBSITES_ENABLE_APP_SERVICE_STORAGE=true', 'WEBSITES_CONTAINER_STOP_TIME_LIMIT=30', 'UV_THREADPOOL_SIZE=16', ...(HOST ? [`PUBLIC_HOST=${HOST}`] : []));
 if (!setting(NAME, 'STATS_KEY')) settings(NAME, { STATS_KEY: randomBytes(36).toString('base64url') }); // opens the numbers page (npm run stats). Made once, never shown, and later deploys leave it alone
 az('webapp', 'deploy', '-g', GROUP, '-n', NAME, '--src-path', back ? PREV : ZIP, '--type', 'zip', '--track-status', 'false');
 const host = HOST || execFileSync('az', ['webapp', 'show', '-g', GROUP, '-n', NAME, '--query', 'defaultHostName', '-o', 'tsv']).toString().trim(), url = `https://${host}`;

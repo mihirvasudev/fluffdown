@@ -38,6 +38,6 @@ export class People {
       if (++q.i === FRAMES.length) { this.queue.shift(); q.m.visible = true; q.m.userData.born = performance.now(); }
     }
   }
-  dispose() { for (const m of [...this.sheets]) this.drop(m); this.av?.dispose(); this.big.dispose(); this.copy.material.dispose(); this.quad.dispose(); }
+  dispose() { for (const m of [...this.sheets]) this.drop(m); this.av?.dispose(); this.big.dispose(); this.copy.material.dispose(); this.copy.geometry.dispose(); this.quad.dispose(); }
 }
 void V;

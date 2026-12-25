@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mesh } from './avatar.js';
 import { ink, outline } from './ink.js';
 import { seed, wait, beds, prepare, clearKit, Sprout } from './sprout.js';
-import { clearThings } from './things.js';
+import { SEAT, VOICE, clearThings } from './things.js';
 import { Crowd } from './crowd.js';
 import { F } from './people.js';
 import { giant, ahead, drop, fetchAll } from './giants/index.js';
@@ -17,10 +17,6 @@ const { sin, cos, PI, abs, max, min, hypot } = Math, cl = (v, a = 0, b = 1) => m
 const CHORD = [0, 4, 7, 12, 16, 19, 24], NEAR = 9;
 /** What is heard at which beat of a growth (BEAT in src/sprout.js). Between `gone` and `gulp` there is nothing, on purpose. */
 const HEAR = [['dive', 'dive'], ['hit', 'puff'], ['gone', 'plip'], ['gulp', 'blub'], ['gulp2', 'blub', 5], ['leaves', 'boing', 5], ['bud', 'creak'], ['pop', 'pop!'], ['land', 'thump'], ['eyes', '']];
-/** The voice of each thing: [sound, half tones] one after the other, 110 ms apart. */
-const VOICE = { 'jelly-armchair': [['boing', -4]], 'disco-lamp': [['note', 12], ['note', 7], ['note', 16], ['note', 19]], 'puddle-piano': [['note', 0], ['note', 4], ['note', 7], ['note', 12], ['blub', 3]], trampomelon: [['boing', 3]], 'yawning-moon': [['yawn', 0, 1.1]], 'fish-window': [['blub', 7], ['blub', 12]], 'beach-ghost': [['boo', 0]], 'tuck-in-bed': [['purr', 0]], 'grumble-rug': [['grumble', 0]], 'hothead-toaster': [['yip', 0], ['steam', 0]], 'cuckoo-chop': [['cuckoo', 0]], 'huffy-kettle': [['steam', 0]] };
-/** How high somebody sits on it, in metres. */
-const SEAT = { 'jelly-armchair': 0.5, 'puddle-piano': 0.75, trampomelon: 0.5, 'yawning-moon': 0.7, 'fish-window': 0.8, 'tuck-in-bed': 0.55, 'grumble-rug': 0.2, 'hothead-toaster': 0.75, 'cuckoo-chop': 0.8, 'huffy-kettle': 0.7 };
 /** What the sleepers sound like, by the beats they report. */
 const SAYS = { stir: ['rustle', 0.7], giggle: ['giggle'], boop: ['boop'], pop: ['plip'], big: ['rumble'], yawn: ['yawn'], you: ['ooh'], wink: ['bell', 1, 12], doze: ['purr'], again: ['ooh', 0.8], aah: ['aah'], sneeze: ['sneeze'], home: ['thump'] }, SNORE = ['snore', 'purr', 'whistle'];
 /** The words over the games: a key, and how to write it. DOTS: how many of the seven are full, for whoever has nothing to plant just now. */
@@ -42,7 +38,7 @@ export class Plot {
   msg(m, late = 0) {
     if (m.t === 'ring' && m.off) { if (this.ring) this.off(); return true; } if (m.t === 'town') this.load(m, late); else if (!this.ring) return m.t === 'plant' || m.t === 'noplant' || m.t === 'wake' || m.t === 'ring' || m.t === 'seed';
     else if (m.t === 'plant') this.plant(m); else if (m.t === 'noplant') this.no(); else if (m.t === 'wake') this.wake(m.s, m.ms + late); else if (m.t === 'ring') this.fresh(m, late);
-    else if (m.t === 'seed') { this.seeds[m.k] = m.n; if (!m.full) this.gain(m.k); } else return false; return true;
+    else if (m.t === 'bag') { this.seeds = { ...m.seeds }; this.pick(); } else if (m.t === 'seed') { this.seeds[m.k] = m.n; if (!m.full) this.gain(m.k); } else return false; return true;
   }
   /** Christmas begins while the page is open: beds, seeds and sleeper go. */
   off() { this.wipe(); this.ring = this.goal = this.ask = null; this.state = 'grow'; this.full = 0; this.g.visible = false; this.rides.clear(); this.setSib(null); this.peep(null); this.loud(); this.T.badges?.({}); }

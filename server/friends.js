@@ -6,8 +6,8 @@ import { Asks } from './queue.js';
 export const MAX_FRIENDS = 100, MAX_ASKS = 20, NEW_A_DAY = 1500; // new friend codes from one internet connection in a day: enough for a big school, or for everybody who shares an address of a phone company
 const DAY = 864e5, NOBODY = Object.freeze({ code: '', p: null, f: [], q: [] });
 export class Friends {
-  /** find(id) gives that person's open connection, or nothing. taken(code): is it the code of a room? */
-  constructor({ store, tell, find, blocked, invite, enter, taken = () => false, most = NEW_A_DAY }) { Object.assign(this, { store, tell, find, blocked, invite, enter, taken, most, fresh: new Map(), day: 0, rings: new Asks({ crowd: Infinity }) }); this.index(); }
+  /** find(id) gives that person's open connection, or nothing. taken(code): is it the code of a room? home(id): is there an island to visit? */
+  constructor({ store, tell, find, blocked, invite, enter, taken = () => false, home = () => false, most = NEW_A_DAY }) { Object.assign(this, { store, tell, find, blocked, invite, enter, taken, home, most, fresh: new Map(), day: 0, rings: new Asks({ crowd: Infinity }) }); this.index(); }
   get all() { return (this.store.d.people ||= {}); }
   index() { this.codes = new Map(Object.entries(this.all).map(([id, p]) => [p.code, id])); }
   /** Counted in memory, by the scrambled address of the connection, and forgotten with the day. */
@@ -16,8 +16,9 @@ export class Friends {
   me(c) { let p = this.all[c.id]; if (p) return p; if (!this.room(c.net)) return NOBODY; let code; do code = `${NOUN[randomInt(NOUN.length)]}-${NOUN[randomInt(NOUN.length)]}-${randomInt(1000, 10000)}`.toUpperCase(); while (this.codes.has(code) || this.taken(code)); this.codes.set(code, c.id); const profile = c.profile; this.store.change((d) => { (d.people ||= {})[c.id] ||= { code, p: profile, f: [], q: [], at: Date.now() }; }); return this.all[c.id]; }
   seen(c) { const p = this.all[c.id], now = Date.now(); if (!p || (JSON.stringify(p.p) === JSON.stringify(c.profile) && now - p.at < DAY)) return; const profile = c.profile; this.store.change((d) => { const q = d.people?.[c.id]; if (q) { q.p = profile; q.at = now; } }); }
   are(a, b) { return !!this.all[a]?.f.includes(b); }
-  card(id) { const p = this.all[id], c = this.find(id); return p && { code: p.code, ...p.p, on: !c ? '' : c.match && !c.match.over ? 'playing' : 'here' }; }
-  list(c) { const p = this.me(c), rank = { here: 0, playing: 1, '': 2 }, cards = (l) => l.map((id) => this.card(id)).filter(Boolean); return { t: 'friends', code: p.code, list: cards(p.f).sort((a, b) => rank[a.on] - rank[b.on]), asks: cards(p.q) }; }
+  /** pals: they are friends already. Only then it says whether there is an island. */
+  card(id, pals) { const p = this.all[id], c = this.find(id); return p && { code: p.code, ...p.p, on: !c ? '' : c.match && !c.match.over ? 'playing' : 'here', ...(pals && this.home(id) ? { isle: true } : {}) }; }
+  list(c) { const p = this.me(c), rank = { here: 0, playing: 1, '': 2 }, cards = (l, pals) => l.map((id) => this.card(id, pals)).filter(Boolean); return { t: 'friends', code: p.code, list: cards(p.f, true).sort((a, b) => rank[a.on] - rank[b.on]), asks: cards(p.q) }; }
   /** Send the list if it has changed since last time. */
   push(c, force) { if (!c?.id) return; const m = this.list(c), k = JSON.stringify(m); if (k === c.bookWas && !force) return; c.bookWas = k; this.tell(c, m); }
   both(a, b) { for (const id of [a, b]) this.push(this.find(id), true); }

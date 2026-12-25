@@ -19,6 +19,8 @@ const INK = '#241c2b', PAPER = '#fff1d6', RED = '#f4402c', FUR = '#fffaf0', SNOW
 season.xmas = () => XMAS;
 /** What is on the head right now. At Christmas a bare head gets a Santa hat, for looking at only: the saved look, and everything worked out from it, stays as it was. `bare` says no thanks: whoever picks "None" gets it, and so do the wardrobe pictures. */
 export const worn = (look, xmas = XMAS) => (xmas && !look.hat && !look.bare ? FESTIVE : look.hat);
+/** How far each hat stands out over the head: whatever lands on somebody lands on the hat. In the order of LOOK.hat; a new hat counts as a high one. */
+export const hatTop = (look) => [0, 0.08, 0.07, 0.17, 0.09, 0.24, 0, 0.18, 0.28, 0.2, 0.19][worn(look)] ?? 0.24;
 /** Woolly: the same shape with lumps, so its ink line wobbles like fur. */
 const wool = (g, k = 0.02) => { const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), d = k * (Math.sin(Math.atan2(z, x) * 9) + Math.sin(x * 31 + 1) * Math.sin(y * 29 + 2)); p.setXYZ(i, x + n.getX(i) * d, y + n.getY(i) * d, z + n.getZ(i) * d); } return g; };
 /** Several bent sticks as one piece: [thickness, start, elbow, end]. */

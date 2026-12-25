@@ -46,7 +46,10 @@ class Line {
   /** Is it still alive? Find out now, not in ten seconds. */
   poke(ms = 2500) { if (this.over) return; const t = perf(); this.raw({ t: 'ping', c: t }); setTimeout(() => { if (this.heard < t) this.end(0, AWAY); }, ms); }
 }
-const TOLD = ['start', 'ev', 'end'], HOME = ['ready', 'ev', 'pose', 'emote', 'leave'], AFRESH = ['town', 'queue', 'robot', 'create', 'join', 'quit'], AGAIN = 5 * 60000; // the last one: how often we look how far the match servers are
+const TOLD = ['start', 'ev', 'end'], HOME = ['ready', 'ev', 'pose', 'emote', 'leave'], AFRESH = ['town', 'isle', 'queue', 'robot', 'create', 'join', 'quit'], AGAIN = 5 * 60000; // the last one: how often we look how far the match servers are
+/** The secret of your own island: 32 random bytes in an entry of their own, made only when the server says that there is something to keep. Whoever has it has the home, so it goes nowhere but to our own server, and never into an address or a message on the screen. */
+const HOMEKEY = 'fd_home', isKey = (k) => typeof k === 'string' && /^[\w-]{43}$/.test(k), homeKey = () => { try { const k = localStorage[HOMEKEY]; return isKey(k) ? k : null; } catch { return null; } };
+const newKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 /** Connection to the game server. `now()` is the shared clock. */
 export class Net {
   constructor(onMsg) {
@@ -55,15 +58,19 @@ export class Net {
   }
   get rtt() { return this.clock.rtt; } get off() { return this.clock.off; }
   token() { let t = this.tok; try { t ||= localStorage.fd_token; } catch {} if (!t) t = crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''); this.tok = t; try { localStorage.fd_token = t; } catch {} return t; } // private windows may refuse storage: then you are someone new next time
+  /** There is something to keep now. Two windows may be asked at the same moment: both write, wait a moment and then use what is there. A browser that keeps nothing gets no home that is kept; everything can be played all the same. */
+  async keep() { if (!homeKey()) { try { localStorage[HOMEKEY] = newKey(); } catch { return; } await nap(60); } const key = homeKey(); if (key) this.send({ t: 'homekey', key }); }
+  /** Is an island of this browser kept on the server? */
+  get keeps() { return !!homeKey(); }
   connect(profile) {
-    this.profile = profile; const hello = () => ({ t: 'hello', n: 1, token: this.token(), profile: this.profile, ...about(), ...(this.missed ? { back: true, ...(this.seat ? { got: this.seat.got } : {}) } : {}) }); if (this.up) { this.send(hello()); return Promise.resolve(); } if (this.p) return this.p;
+    this.profile = profile; const hello = () => ({ t: 'hello', n: 1, isle: 1, token: this.token(), profile: this.profile, ...(homeKey() ? { h: homeKey() } : {}), ...about(), ...(this.missed ? { back: true, ...(this.seat ? { got: this.seat.got } : {}) } : {}) }); if (this.up) { this.send(hello()); return Promise.resolve(); } if (this.p) return this.p;
     return (this.p = (async () => {
       const early = globalThis.__early; globalThis.__early = null; // the page opened a line before this code had even arrived
       try {
         const ws = await dial(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/play`, { first: early && early.readyState < 2 ? early : null, ...(this.seat ? { ms: 3000, again: 900 } : {}) });
         await new Promise((ok, no) => {
           const to = setTimeout(() => L.end(), 7000); let known = false;
-          const L = this.line = new Line(ws, { clock: this.clock, hear: (m) => { if (m.t === 'hello') { clearTimeout(to); known = true; if (m.relays) this.relays = m.relays; ok(); } if (m.t === 'home') { this.far?.back(); return; } if (m.t === 'still') { this.missed = false; this.seated(true); return; } if (m.t === 'lost') { if (this.seat) this.offline(); return; } this.count(m); if (m.t === 'left') this.far?.stop(); if (m.t === 'room') this.room = true; if (m.t === 'room' || m.t === 'match') this.missed = false; this.onMsg(m); if (m.t === 'hello' && m.relays) this.scout(); }, lost: () => { clearTimeout(to); this.up = false; this.p = null; this.line = null; no(new Error('offline')); if (!known) return; if (this.far?.in) { this.missed = true; this.rejoin(); } else if (this.playing?.on) this.hold(); else this.offline(); } });
+          const L = this.line = new Line(ws, { clock: this.clock, hear: (m) => { if (m.t === 'hello') { clearTimeout(to); known = true; if (m.relays) this.relays = m.relays; ok(); } if (m.t === 'home') { this.far?.back(); return; } if (m.t === 'still') { this.missed = false; this.seated(true); return; } if (m.t === 'lost') { if (this.seat) this.offline(); return; } this.count(m); if (m.t === 'left') this.far?.stop(); if (m.t === 'room') this.room = true; if (m.t === 'room' || m.t === 'match') this.missed = false; if (m.t === 'key') { this.keep(); return; } if (m.t === 'nohome') { this.bye = !!m.later; if (m.ok) try { localStorage.removeItem(HOMEKEY); } catch {} } if (m.t === 'hello' && this.bye) this.send({ t: 'nohome', sure: true }); /* the server was started again before it had deleted our home: ask once more */ this.onMsg(m); if (m.t === 'hello' && m.relays) this.scout(); }, lost: () => { clearTimeout(to); this.up = false; this.p = null; this.line = null; no(new Error('offline')); if (!known) return; if (this.far?.in) { this.missed = true; this.rejoin(); } else if (this.playing?.on) this.hold(); else this.offline(); } });
           this.up = true; L.send(hello());
         });
       } catch (e) { this.p = null; throw e; }

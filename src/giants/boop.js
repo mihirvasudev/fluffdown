@@ -6,7 +6,7 @@ import { Sib, Fur, coat, soft, at, melt, slope, hitFrom, skin, pawShape, earShap
 export const HOLE = 2.95, TIP = [0, 3.3], MID = [0, 0.35], KEEP = 4.3;
 /** When he sniffs the grown thing in bed i. */
 export const sniffAt = (i) => 2.95 + i * 0.23;
-/** tip: the small nose. rise: the big one. hole: opening in the paving, move: where its middle is (0 the tip, 1 the square). gx: along the seven things. you: turns to the player. miss: the puzzled sniff at the far left, at nobody: a clue (design/world.md); missing = 0 leaves it out.
+/** tip: the small nose. rise: the big one. hole: opening in the paving, move: where its middle is (0 the tip, 1 the square). gx: along the seven things. you: turns to the player. miss: a puzzled sniff at the far left; missing = 0 leaves it out.
  *  pitch: nose up is minus. sq: height of the whole head. open, smile: the mouth. hat, hop: the fountain. */
 export const WAKE = {
   secs: 14, big: 1.6, you: 4.7, wink: 5.5, glance: [7.8, 8.8], aah: 9, sneeze: 11,

@@ -194,6 +194,16 @@ export class Audio {
     else if (n === 'sneeze') { const { b } = air(0.55, 0.85, 'bandpass', 2600, 0.6); b.frequency.exponentialRampToValueAtTime(420, t + 0.4); air(0.5, 0.55, 'lowpass', 340); say('triangle', [[0, 760], [0.3, 170]], 0.36, 0.36, 0, S, 0.003); [0, 4, 7, 12, 16].forEach((s, i) => say('sine', [[0, k * 2 ** (s / 12)]], 0.5, 0.07, 0.35 + i * 0.07)); }
     else if (n === 'snore') { const { b, g } = this.nz(t, 1.15, 0.001, 'bandpass', 150, 1.6, S), G = g.gain; G.cancelScheduledValues(t); G.setValueAtTime(0.001, t); G.linearRampToValueAtTime(0.34, t + 0.7); G.linearRampToValueAtTime(0.0001, t + 1.1); b.frequency.linearRampToValueAtTime(330, t + 0.7); wobble(say('sawtooth', [[0, 62], [0.8, 74]], 0.95, 0.11, 0, band('lowpass', 230, 1), 0.3), 26, 7); }
     else if (n === 'purr') wobble(say('sawtooth', [[0, 52], [1, 46]], 1.9, 0.24, 0, band('lowpass', 260, 1), 0.3), 24, 9);
+    // the garden of the islands
+    else if (n === 'burp') { const o = say('sawtooth', [[0, 135 * 2 ** (semi / 24)], [0.09, 92 * 2 ** (semi / 24)], [0.3, 70 * 2 ** (semi / 24)]], 0.42, 0.5, 0, band('lowpass', 640, 3), 0.015); wobble(o, 31, 26); }
+    else if (n === 'pat') { air(0.08, 0.5, 'lowpass', 700); say('sine', [[0, 260 * 2 ** (semi / 12)], [0.07, 150 * 2 ** (semi / 12)]], 0.13, 0.3, 0, S, 0.003); }
+    else if (n === 'squeak') { const f = 760 * 2 ** (semi / 12); wobble(say('triangle', [[0, f], [0.06, f * 1.7], [0.13, f * 1.25]], 0.18, 0.13), 40, 60); }
+    else if (n === 'slip') { say('triangle', [[0, 1500], [0.13, 420]], 0.16, 0.18); air(0.12, 0.2, 'bandpass', 2400, 2); }
+    else if (n === 'bonk') { say('sine', [[0, 520], [0.05, 260]], 0.2, 0.42, 0, S, 0.002); say('triangle', [[0, 1040], [0.05, 610]], 0.09, 0.16, 0, S, 0.002); wobble(say('triangle', [[0, 240], [0.25, 330]], 0.32, 0.12, 0.07), 17, 45); }
+    else if (n === 'knock') { say('sine', [[0, 230], [0.05, 110]], 0.16, 0.5, 0, S, 0.002); air(0.06, 0.5, 'lowpass', 1500); air(0.05, 0.16, 'bandpass', 900, 2, 0.1); }
+    else if (n === 'gasp') { swell(0.2, 0.2, 'bandpass', 800, 2600); say('triangle', [[0, 420], [0.18, 900]], 0.3, 0.16, 0.03, S, 0.05); }
+    else if (n === 'hic') { say('triangle', [[0, 330], [0.05, 820]], 0.08, 0.3, 0, S, 0.003); say('triangle', [[0, 340], [0.05, 880]], 0.08, 0.28, 0.45, S, 0.003); say('triangle', [[0, 320], [0.05, 980]], 0.08, 0.3, 0.9, S, 0.003); }
+    else if (n === 'wring') { const { b } = air(0.5, 0.3, 'bandpass', 500, 1.5); b.frequency.exponentialRampToValueAtTime(1500, t + 0.3); wobble(say('sawtooth', [[0, 160], [0.3, 330]], 0.36, 0.2, 0, band('bandpass', 700, 2), 0.05), 27, 22); }
     else if (n === 'whistle') { say('sine', [[0, 900], [0.5, 1500], [0.9, 820]], 1, 0.07, 0.1, S, 0.3); air(0.5, 0.05, 'bandpass', 1300, 2); }
   }
   /** Hold the music back for a moment, or let it come again: the silence before somebody wakes. */

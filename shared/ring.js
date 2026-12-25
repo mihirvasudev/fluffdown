@@ -20,8 +20,8 @@ export const HAND = 3, EACH = 2, ALONE = 3;
 export const seedOf = (game) => (SEEDS.includes(game) ? game : game === 'blast' ? 'zombies' : null);
 /** Does seat i get a seed for this match? One single hit is enough: a small child who only just managed one has played too. Points for the ranking are stricter, see played() in server/wire.js. Whoever walked out gets none; the caller looks after that. */
 export const earned = (m, i) => m.p[i].best >= 1 || (m.game === 'dance' && m.p[i].score > 0); // a dancer who is always a little late has points but no hit: trying counts
-/** Put a seed in a hand ({ dance: 1, ... }). False: that kind is full already. */
-export function gain(seeds, kind) { if (!SEEDS.includes(kind) || (seeds[kind] || 0) >= HAND) return false; seeds[kind] = (seeds[kind] || 0) + 1; return true; }
+/** Put a seed in a hand ({ dance: 1, ... }). False: that kind is full already. most: a home of your own holds more (shared/garden.js). */
+export function gain(seeds, kind, most = HAND) { if (!SEEDS.includes(kind) || (seeds[kind] || 0) >= most) return false; seeds[kind] = (seeds[kind] || 0) + 1; return true; }
 /** The stone at a spot. Counted from the spot AND the eyes seen so far, so two neighbours never have the same one. */
 export const stone = (spot, eyes = 0) => (((spot + eyes) % 3) + 3) % 3;
 /** Kind of seed, then sun, moon, rain. The twelve things of step 1. */

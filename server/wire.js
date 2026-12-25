@@ -53,8 +53,8 @@ export class Nets {
   let(req) { const k = netKey(req, this.proxy, this.salt()), n = this.m.get(k) || { key: k, open: 0, fresh: 0, joins: 0 }; this.m.set(k, n); return ++n.fresh > this.fresh || (n.open >= this.open && !this.spare(k)) ? null : n; }
 }
 /** Files in shared/ that only the town uses. No match is played by them, so they are not part of the fingerprint, and a change to the town does not put the match servers out of use.
-    Safe, because town and ring rules only ever run at home (and in the page): a match server never opens a square. The one thing it loads from here is isXmas, by way of the list of names and outfits, and there only for the hats of random robots, which home makes up. test/ring.test.js follows every import and fails if a game ever starts to use one of these. */
-export const TOWN = ['ring.js', 'square.js', 'town.js'];
+    Safe, because the rules of town, ring and island only ever run at home (and in the page): a match server never opens a square. The one thing it loads from here is isXmas, by way of the list of names and outfits, and there only for the hats of random robots, which home makes up. test/ring.test.js follows every import and fails if a game ever starts to use one of these. */
+export const TOWN = ['garden.js', 'isle.js', 'ring.js', 'square.js', 'town.js'];
 /** A fingerprint of the rules of every game. Home only uses match servers that play by exactly the same ones. */
 export function rules() { const h = createHash('sha256'), d = new URL('../shared/', import.meta.url); for (const f of fs.readdirSync(d).filter((x) => x.endsWith('.js') && !TOWN.includes(x)).sort()) h.update(f).update(fs.readFileSync(new URL(f, d), 'utf8').replaceAll('\r\n', '\n')); for (const f of ['ticket.js', 'wire.js', 'relay.js']) h.update(fs.readFileSync(new URL(f, import.meta.url))); return h.digest('base64url').slice(0, 16); }
 export const nameOk = (s) => typeof s === 'string' && /^[a-z0-9-]{1,12}$/.test(s);

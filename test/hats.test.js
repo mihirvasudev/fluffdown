@@ -2,7 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import fs
 import { FESTIVE, LOOK, cleanLook, randomLook, season } from '../shared/catalog.js'; import { styleOf } from '../shared/bout.js'; import { isXmas } from '../shared/town.js'; import { XMAS } from '../src/xmas.js'; import { festive } from '../src/audio.js'; import { plan } from '../vite.config.js';
 // a pretend drawing board: faces are drawn with a 2D canvas, and node has none
 const pen = new Proxy({}, { get: (o, k) => o[k] ?? (() => {}), set: (o, k, v) => { o[k] = v; return true; } }); globalThis.document = { createElement: () => ({ getContext: () => pen }), createElementNS: () => ({ getContext: () => pen }) };
-const { Avatar, worn } = await import('../src/avatar.js');
+const { Avatar, hatTop, worn } = await import('../src/avatar.js'), { Box3 } = await import('three');
 const bare = { species: 0, build: 0, c1: 1, c2: 10, pattern: 0, eyes: 0, hat: 0, face: 0, top: 0, c3: 6, legs: 0, c4: 13, back: 0 };
 test('old hat numbers mean what they always meant, and the Christmas hats come after them', () => {
   assert.deepEqual(LOOK.hat, ['None', 'Beanie', 'Backwards cap', 'Bucket hat', 'Headphones', 'Crown', 'Bandana', 'Mohawk', 'Santa hat', 'Reindeer antlers', 'Snowman head']); assert.equal(FESTIVE, 8); for (let h = 0; h < 11; h++) assert.equal(cleanLook({ ...bare, hat: h }).hat, h); assert.equal(cleanLook({ ...bare, hat: 11 }).hat, 0);
@@ -23,6 +23,9 @@ test('every Christmas hat fits every character and build, and its loose parts re
     const a = new Avatar({ ...bare, species, build, hat, top: species % 6, back: species % 6 }), plain = new Avatar({ ...bare, species, build, hat: 1 }), extra = a.springs.length - plain.springs.length, name = `${LOOK.species[species]} ${build} ${LOOK.hat[hat]}`; assert.ok(extra >= 1, name); let swing = 0; a.update(0.016, 0); a.hop(4);
     for (let i = 0; i < 40; i++) { a.update(0.016, i / 30); for (const s of a.springs.slice(-extra)) swing = Math.max(swing, Math.abs(s.a) + Math.abs(s.b)); } assert.ok(swing > 0.05 && swing <= 1.4, `${name} ${swing}`); a.root.traverse((o) => { if (o.isMesh && !o.userData.hull) { const p = o.geometry.attributes.position.array; for (let i = 0; i < p.length; i++) if (!Number.isFinite(p[i])) assert.fail(`${name} has a hole in it`); } }); a.dispose(); plain.dispose();
   }
+});
+test('whatever lands on somebody lands on the hat: not in their face, and not in the air above', () => {
+  const top = (hat) => { const a = new Avatar({ ...bare, species: 3, hat, bare: true }, { mode: 'mirror' }); a.update(0.05, 0); a.root.updateMatrixWorld(true); const y = new Box3().setFromObject(a.head, true).max.y; a.dispose(); return y; }, low = top(0); for (let hat = 0; hat < LOOK.hat.length; hat++) { const up = top(hat) - low, put = hatTop({ ...bare, hat, bare: true }); assert.ok(put <= up + 0.02 && put >= up - 0.12, `${LOOK.hat[hat]}: ${put.toFixed(2)}, it is ${up.toFixed(2)} high`); }
 });
 test('Christmas sounds are listed, there, small, and in nobody’s pack', () => {
   const man = JSON.parse(fs.readFileSync('public/audio/manifest.json')), l = festive(man), kb = (k) => fs.statSync(`public/audio/${k}.mp3`).size / 1024; assert.deepEqual([...l].sort(), ['sleigh', 'snowsplat', 'snowthrow', 'tinsel']); assert.equal(l.at(-1), 'tinsel', 'the big one comes last'); assert.ok(man.songs.tinsel.loop && man.songs.tinsel.secs >= 45 && man.songs.tinsel.secs <= 60);

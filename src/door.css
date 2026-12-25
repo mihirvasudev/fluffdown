@@ -1,0 +1,11 @@
+/* the purple door: on buttons, beside friends, after a match */
+.doorp{display:block;flex:none;width:1.1em;height:1.375em;overflow:visible}
+.tdo .doorb{display:inline-flex;align-items:center;gap:.35em;padding-left:.7em}.tdo .doorb .doorp{width:1.35em;height:1.7em;margin:-.5em 0}
+.dsay .doorp{display:inline-block;vertical-align:-.35em;margin-left:.15em}
+/* straight from the garden: which one shall it be? */
+.play.eager .big{animation:eager .55s .55s both steps(11,end)}.play.eager .big:nth-child(2){animation-delay:.67s}.play.eager .big:nth-child(3){animation-delay:.79s}.play.eager .big:nth-child(4){animation-delay:.91s}@keyframes eager{30%{transform:translateY(-16px) scale(.96,1.07) rotate(-1.5deg)}60%{transform:scale(1.06,.88)}80%{transform:translateY(-5px)}100%{transform:none}}@media (prefers-reduced-motion:reduce){.play.eager .big{animation:none}}
+/* out of the picture: a small door at the edge shows the way */
+.doorat{position:absolute;left:-29px;top:-29px;width:58px;height:58px;display:grid;place-items:center;pointer-events:auto;background:var(--paper);border:3px solid var(--ink);border-radius:50% 46% 52% 48%}.doorat[hidden]{display:none}.doorat .doorp{width:30px;height:37px}.doorat i{position:absolute;inset:-3px}.doorat i:after{content:'';position:absolute;right:-13px;top:50%;margin-top:-9px;border:9px solid transparent;border-right:0;border-left:12px solid var(--ink)}.doorat.wakes{background:var(--sun)}.doorat:active .doorp{scale:1.2 .8}
+
+.play .big.wanted{animation:eager .6s .55s 2 both steps(12,end)}@media (prefers-reduced-motion:reduce){.play .big.wanted{animation:none;outline:4px solid var(--sun);outline-offset:-2px;border-radius:26px}}
+.tdo .doorb .dface{width:1.75em;height:1.75em;margin:-.5em 0;object-fit:cover;border-radius:50%;border:3px solid var(--ink);background:var(--sun)}

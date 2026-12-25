@@ -5,25 +5,25 @@ import { mesh, ball, shape } from './avatar.js';
 import { Lump } from './townworld.js';
 import { PLACES } from '../shared/town.js';
 /** The town in its Christmas clothes. Everything here is only built between 1 December and 6 January (see xmas.js), and moves inside the shaders, so a phone hardly notices it. */
-const SNOW = '#f3f6ff', INK = '#1a1220', PAPER = '#fff1d6', PI = Math.PI, rnd = (s) => { const x = Math.sin(s * 127.1) * 43758.5453; return x - Math.floor(x); }, cyl = (a, b, h, n = 14) => new THREE.CylinderGeometry(a, b, h, n), box = (x, y, z) => new THREE.BoxGeometry(x, y, z), tor = (r, t, a = 14, arc) => new THREE.TorusGeometry(r, t, 7, a, arc), // plain shapes: the outline makes them look soft
+export const SNOW = '#f3f6ff'; const INK = '#1a1220', PAPER = '#fff1d6', PI = Math.PI, rnd = (s) => { const x = Math.sin(s * 127.1) * 43758.5453; return x - Math.floor(x); }, cyl = (a, b, h, n = 14) => new THREE.CylinderGeometry(a, b, h, n), box = (x, y, z) => new THREE.BoxGeometry(x, y, z), tor = (r, t, a = 14, arc) => new THREE.TorusGeometry(r, t, 7, a, arc), // plain shapes: the outline makes them look soft
   V3 = (x, y, z) => new THREE.Vector3(x, y, z);
-const WARM = ['#ffd23a', '#ff5a4a', '#35d6b8', '#ff8fd0', '#ffa53a', '#7fb4ff'], still = { value: 0 }, joy = { value: 0 }, phase = { value: 0 };
+const WARM = ['#ffd23a', '#ff5a4a', '#35d6b8', '#ff8fd0', '#ffa53a', '#7fb4ff'], still = { value: 0 }, joy = { value: 0 }, phase = { value: 0 }, tickle = { value: 0 };
 
-/** Snow settles on anything that points at the sky. It is painted by the material itself, so it costs no extra shapes. */
+/** Snow settles on anything that points at the sky. It is painted by the material itself, so it costs no extra shapes. own: the pattern belongs to the thing and not to the place, for whatever turns or bobs. but: where none may lie, as GLSL (vSn.yz: x and z). */
 const DRY = /^ink\|(tonetownfl|tramp|ringmat|water|bulb|fsun|gong|maw|umb|wood)\|/;
-function frost(T) {
+export function frost(T, own, but) {
   const made = new Map(); T.traverse((m) => {
     if (!m.isMesh || m.isInstancedMesh || m.userData.hull || !m.material.isMeshLambertMaterial || DRY.test(m.material.customProgramCacheKey())) return; let f = made.get(m.material);
-    if (!f) { const o = m.material, was = o.onBeforeCompile, key = o.customProgramCacheKey; f = o.clone(); f.onBeforeCompile = (s) => { was(s); s.vertexShader = 'varying vec3 vSn;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSn=vec3(normalize(mat3(modelMatrix)*normal).y,(modelMatrix*vec4(position,1.)).xz);'); s.fragmentShader = 'varying vec3 vSn;\n' + s.fragmentShader.replace('diffuseColor.rgb=base;', '{float s=vSn.x+(nn(vSn.yz*2.4)-.5)*.42;if(s>.6){base=vec3(.9,.925,1.);flatten_=0.;}else if(s>.52)base*=.62;}diffuseColor.rgb=base;'); }; f.customProgramCacheKey = () => `${key()}|frost`; made.set(o, f); }
+    if (!f) { const o = m.material, was = o.onBeforeCompile, key = o.customProgramCacheKey; f = o.clone(); f.onBeforeCompile = (s) => { was(s); s.vertexShader = 'varying vec3 vSn;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nvSn=vec3(normalize(mat3(modelMatrix)*normal).y,${own ? 'position' : '(modelMatrix*vec4(position,1.))'}.xz);`); s.fragmentShader = 'varying vec3 vSn;\n' + s.fragmentShader.replace('diffuseColor.rgb=base;', `{float s=vSn.x+(nn(vSn.yz*2.4)-.5)*.42;${but ? `if(${but})s=0.;` : ''}if(s>.6){base=vec3(.9,.925,1.);flatten_=0.;}else if(s>.52)base*=.62;}diffuseColor.rgb=base;`); }; f.customProgramCacheKey = () => `${key()}|frost${own ? '|own' : ''}|${but || ''}`; made.set(o, f); }
     m.material = f;
   });
 }
-/** A thick helping of snow along an edge, with drips: a flat drawing given some depth. The middle of its underside is at 0. */
-function cap(w, d, seed = 1, h = 0.26, drip = 0.3) {
+/** A thick helping of snow along an edge, with drips: a flat drawing given some depth. The middle of its underside is at 0. fine: how round its curves are. */
+export function cap(w, d, seed = 1, h = 0.26, drip = 0.3, fine = 3) {
   const s = new THREE.Shape(), n = Math.max(3, Math.round(w / 0.5)), u = w / n; s.moveTo(-w / 2, 0.02); s.quadraticCurveTo(-w / 2, h * 0.9, -w / 2 + u * 0.6, h);
   const k = Math.max(2, Math.round(w / 1.3)); for (let i = 1; i <= k; i++) { const x0 = -w / 2 + u * 0.6 + (w - u * 1.2) * (i - 0.5) / k, x1 = -w / 2 + u * 0.6 + (w - u * 1.2) * i / k; s.quadraticCurveTo(x0, h * (1.15 + rnd(seed + i) * 0.4), x1, h); } s.quadraticCurveTo(w / 2, h * 0.9, w / 2, 0.02);
   for (let i = n; i > 0; i--) { const x = -w / 2 + u * i, y = -drip * (0.35 + rnd(seed * 3 + i) * 0.85); s.bezierCurveTo(x, y * 1.3, x - u * 0.72, y * 1.3, x - u * 0.74, -0.01); if (i > 1) s.quadraticCurveTo(x - u * 0.87, 0.05, x - u, -0.01); } s.closePath();
-  return new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.07, bevelSegments: 1, curveSegments: 3 }).translate(0, 0, -d / 2);
+  return new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.07, bevelSegments: 1, curveSegments: fine }).translate(0, 0, -d / 2);
 }
 /** A round one, for lamps, umbrellas and hats. */
 const dome = (r, h, seed = 1) => { const g = new THREE.SphereGeometry(1, 22, 8, 0, PI * 2, 0, PI * 0.5), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), low = 1 - y; p.setXYZ(i, x * r * (1 + 0.05 * Math.sin(a * 5 + seed) * low), y * h - low ** 3 * h * 0.35 * (0.6 + 0.5 * Math.sin(a * 5 + seed) + 0.3 * Math.sin(a * 3)), z * r * (1 + 0.05 * Math.sin(a * 5 + seed) * low)); } g.computeVertexNormals(); return g; };
@@ -53,7 +53,7 @@ function tree(T, star, small, moves) {
   const tiers = [[0.7, 2.35, 1.75, 1.28, 11], [0.5, 1.95, 1.65, 2.45, 10], [0.32, 1.5, 1.5, 3.6, 9], [0.06, 1.02, 1.5, 4.62, 8]], at = [];
   tiers.forEach(([r0, r1, h, y, n], j) => {
     k.add(skirt(r0, r1, h, n, j * 0.7), j % 2 ? A : B, 0, y); k.add(skirt(r0 * 1.02, r0 + (r1 - r0) * 0.5, h * 0.5, n - 2, j * 1.9 + 1, 0.24), SNOW, 0, y + h * 0.56);
-    for (let i = 0; i < n; i++) { const a = (i * PI * 2 - j * 1.4) / n, r = r1 * 1.1; if (i % 2 === j % 2) k.add(ball(0.2 + rnd(i + j * 7) * 0.08, 12, 9), ['#ffc91f', '#f4402c', '#ff8fd0', '#fff1d6', '#7b4bd1'][(i + j) % 5], Math.sin(a) * r, y - 0.62, Math.cos(a) * r); }
+    for (let i = 0; i < n; i++) { const a = (i * PI * 2 - j * 1.4) / n, r = r1 * 1.1; if (i % 2 === j % 2) k.add(ball(0.2 + rnd(i + j * 7) * 0.08, small ? 9 : 12, small ? 6 : 9), ['#ffc91f', '#f4402c', '#ff8fd0', '#fff1d6', '#7b4bd1'][(i + j) % 5], Math.sin(a) * r, y - 0.62, Math.cos(a) * r); }
     const m = small ? [15, 12, 10, 7][j] : [22, 18, 14, 9][j]; for (let i = 0; i < m; i++) { const t = 0.72 + 0.16 * Math.sin(i / m * PI * 2 * 3 + j), a = i / m * PI * 2 + j, r = (r0 + (r1 - r0) * t ** 0.78) * 1.06; at.push(V3(Math.sin(a) * r, y + h * (1 - t) - 0.42 * t ** 4 * 0.6 + 0.05, Math.cos(a) * r)); }
   });
   // the face, on the second skirt
@@ -63,9 +63,9 @@ function tree(T, star, small, moves) {
   const body = k.done(); g.add(body); const pk = new Lump(); for (const s of [-1, 1]) pk.add(ball(0.23, 14, 10).scale(1, 1.2, 0.45), INK, s * 0.36, y + 0.16, F + 0.21).add(ball(0.075, 8, 6), '#fffaf0', s * 0.36 + 0.08, y + 0.29, F + 0.33); const pupils = pk.done(); pupils.castShadow = false; g.add(pupils);
   star.scale.setScalar(1.12); star.position.set(0, 6.95, 0); star.removeFromParent(); g.add(star); g.scale.setScalar(H); outline(body, 0.03); outline(pupils, 0.012); g.add(...bulbs(at, 0.1, small, true));
   let duck = 0, pop = 0; moves.push((t, calm, near, me) => {
-    const to = me && me.z < 0.4 && Math.abs(me.x) < 4.6 ? 1 : 0; duck += (to - duck) * (calm ? 1 : 0.12); if (Math.abs(to - duck) < 1e-3) duck = to; pop += (joy.value - pop) * 0.1; const f = calm ? 0 : t, b = calm ? 0 : G.uKick.value * 0.035 + Math.abs(Math.sin(G.uBeat.value * PI)) * 0.012 * (1 + pop * 2); // it bows politely while you are behind it
-    g.scale.set(H * (1 - b * 0.6 + duck * 0.1), H * (1 + b) * (1 - duck * 0.66), H * (1 - b * 0.6 + duck * 0.1)); g.rotation.z = Math.sin(f * 1.3) * (0.012 + pop * 0.022); star.rotation.z = Math.sin(f * 2.1) * 0.08;
-    const dx = me ? me.x : 0, dz = me ? Math.max(2, me.z) : 8, q = Math.max(-1, Math.min(1, dx / dz)); pupils.position.x += (q * 0.13 - pupils.position.x) * 0.1; pupils.position.y += (-0.13 + Math.min(0.1, dz * 0.012) - pupils.position.y) * 0.1;
+    const to = me && me.z < 0.4 && Math.abs(me.x) < 4.6 ? 1 : 0; duck += (to - duck) * (calm ? 1 : 0.12); if (Math.abs(to - duck) < 1e-3) duck = to; pop += (joy.value - pop) * 0.1; tickle.value *= 0.955; const f = calm ? 0 : t, b = calm ? 0 : tickle.value * Math.sin(t * 24) * 0.07 + G.uKick.value * 0.035 + Math.abs(Math.sin(G.uBeat.value * PI)) * 0.012 * (1 + pop * 2); // it bows politely while you are behind it
+    g.scale.set(H * (1 - b * 0.6 + duck * 0.1), H * (1 + b) * (1 - duck * 0.66), H * (1 - b * 0.6 + duck * 0.1)); g.rotation.z = Math.sin(f * 1.3) * (0.012 + pop * 0.022) + (calm ? 0 : tickle.value * Math.cos(t * 17) * 0.05); star.rotation.z = Math.sin(f * 2.1) * 0.08;
+    const dx = me ? me.x : 0, dz = me ? Math.max(2, me.z) : 8, q = Math.max(-1, Math.min(1, dx / dz)); const r = calm ? 0 : tickle.value * 0.17, s = 0.1 + r * 2; /* laughing, its eyes go round and round */ pupils.position.x += (q * 0.13 + Math.cos(t * 13) * r - pupils.position.x) * s; pupils.position.y += (-0.13 + Math.min(0.1, dz * 0.012) + Math.sin(t * 13) * r - pupils.position.y) * s;
   });
 }
 /** Three snowmen, three moods. They stand right behind a lamp or at the edge, so nobody walks into them, and they duck for anybody they would hide. */
@@ -82,7 +82,7 @@ function snowmen(T, moves) {
   }
   { // the star of the show: shades, headphones, no idea he is made of water
     const k = new Lump(); k.add(ball(0.9, 18, 12).scale(1.05, 0.84, 1), SNOW, 0, 0.66).add(ball(0.68, 16, 11).scale(1.04, 0.86, 1), SNOW, 0, 1.72).add(ball(0.55, 16, 11).scale(1.05, 1, 1), SNOW, 0, 2.62); for (const s of [-1, 1]) k.add(box(0.44, 0.28, 0.12).rotateZ(-s * 0.14), INK, s * 0.25, 2.76, 0.5).add(box(0.12, 0.04, 0.04).rotateZ(0.7), '#7fe3ff', s * 0.25 - 0.06, 2.79, 0.57).add(cyl(0.22, 0.22, 0.18, 18).rotateZ(PI / 2), '#f4402c', s * 0.6, 2.66).add(cyl(0.05, 0.06, 1.1, 6).rotateZ(-s * (s > 0 ? 0.62 : 1.9)), '#5a3a35', s * 1, s > 0 ? 2.2 : 1.62, 0.1).add(ball(0.17, 10, 8), '#ffc91f', s * (s > 0 ? 1.34 : 1.5), s > 0 ? 2.7 : 1.42, 0.12); k.add(tor(0.62, 0.05, 26, PI), INK, 0, 2.68); carrot(k, 0, 2.56, 0.5, 0.62, 0.08, -0.35); k.add(smile(0.2, 0.035, PI * 0.6).rotateZ(0.3), INK, 0.04, 2.44, 0.54);
-    k.add(shape([[-0.32, 0.18], [-0.32, -0.18], [0, -0.05], [0.32, -0.18], [0.32, 0.18], [0, 0.05]], 0.1), '#f4402c', 0, 2.12, 0.56).add(ball(0.09, 9, 7), '#ffc91f', 0, 2.12, 0.64); for (const y of [1.84, 1.56]) k.add(ball(0.07, 8, 6), INK, 0, y, 0.66); put(k, 4.1, -11.9, -0.12, 1.05);
+    k.add(shape([[-0.32, 0.18], [-0.32, -0.18], [0, -0.05], [0.32, -0.18], [0.32, 0.18], [0, 0.05]], 0.1), '#f4402c', 0, 2.12, 0.56).add(ball(0.09, 9, 7), '#ffc91f', 0, 2.12, 0.64); for (const y of [1.84, 1.56]) k.add(ball(0.07, 8, 6), INK, 0, y, 0.66); put(k, 3.2, -11.9, -0.12, 1.05);
   }
   const low = [0, 0, 0]; moves.push((t, calm, near, me) => {
     const f = calm ? 0 : Math.floor(t * 12) / 12, b = calm ? 0 : G.uBeat.value * PI; men.forEach((m, i) => { const to = me && me.z < m.position.z + 0.35 && me.z > m.position.z - 3.2 && Math.abs(me.x - m.position.x) < 1.35 ? 1 : 0; low[i] += (to - low[i]) * (calm ? 1 : 0.14); if (Math.abs(to - low[i]) < 1e-3) low[i] = to; m.scale.y = (i ? i > 1 ? 1.05 : 0.94 : 1) * (1 - low[i] * 0.72); });
@@ -104,11 +104,11 @@ function strings(T, small, houses) {
   for (const [x, z, w, h, t] of houses) { const c = Math.cos(t), s = Math.sin(t), e = w / 2 + 0.2, f = 1.86, q = (u) => V3(x + c * u + s * f, h - 0.16, z - s * u + c * f); run(q(-e), q(e), 0, 0.5); }
   const wires = k.done(); wires.castShadow = false; T.add(wires, ...bulbs(at, 0.12, small));
 }
-/** Falling snow in a box that follows the camera. Every flake works out its own place, near ones big and quick, far ones small and slow. */
-function flakes(T, small) {
-  const n = small ? 520 : 1200, p = new Float32Array(n * 3), k = new Float32Array(n); for (let i = 0; i < n; i++) { p.set([Math.random() * 46, Math.random() * 15, Math.random() * 34], i * 3); k[i] = Math.random(); }
+/** Falling snow in a box that follows the camera. Every flake works out its own place, near ones big and quick, far ones small and slow. much: how thick it falls, high: how high the box is. */
+export function flakes(T, small, much = 1, high = 15) {
+  const n = Math.round((small ? 520 : 1200) * much), p = new Float32Array(n * 3), k = new Float32Array(n); for (let i = 0; i < n; i++) { p.set([Math.random() * 46, Math.random() * high, Math.random() * 34], i * 3); k[i] = Math.random(); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('k', new THREE.BufferAttribute(k, 1)); const u = { uT: { value: 0 }, at: { value: V3(0, 0, 0) }, wide: { value: 46 }, H: { value: 800 } };
-  const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: u, vertexShader: 'attribute float k;uniform float uT,H,wide;uniform vec3 at;varying float vK,vF;void main(){vK=k;float s=.7+k*.9;vec3 q=position+vec3(sin(uT*.6*s+k*40.)*.7+uT*.45,-uT*1.15*s,cos(uT*.5+k*70.)*.5),B=vec3(wide,15.,34.);vec3 o=at-vec3(wide*.5,.6,24.);q=mod(q-o,B)+o;vec4 mv=viewMatrix*vec4(q,1.);gl_Position=projectionMatrix*mv;float z=max(.8,-mv.z);gl_PointSize=min(H*.021,H*(.08+.17*k*k*k)*1.35/z);vF=smoothstep(1.2,3.5,z);}', fragmentShader: 'varying float vK,vF;void main(){vec2 v=gl_PointCoord*2.-1.;float r=length(v);if(r>1.)discard;gl_FragColor=vec4(mix(vec3(.78,.84,1.),vec3(1.),step(r+v.y*.35,.62)),(.72+.28*vK)*vF*smoothstep(1.,.84,r));}' })); m.frustumCulled = false; m.renderOrder = 6; m.userData.noInk = true; T.add(m); return { m, u, n };
+  const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: u, vertexShader: `attribute float k;uniform float uT,H,wide;uniform vec3 at;varying float vK,vF;void main(){vK=k;float s=.7+k*.9;vec3 q=position+vec3(sin(uT*.6*s+k*40.)*.7+uT*.45,-uT*1.15*s,cos(uT*.5+k*70.)*.5),B=vec3(wide,${high}.,34.);vec3 o=at-vec3(wide*.5,.6,24.);q=mod(q-o,B)+o;vec4 mv=viewMatrix*vec4(q,1.);gl_Position=projectionMatrix*mv;float z=max(.8,-mv.z);gl_PointSize=min(H*.021,H*(.08+.17*k*k*k)*1.35/z);vF=smoothstep(1.2,3.5,z);}`, fragmentShader: 'varying float vK,vF;void main(){vec2 v=gl_PointCoord*2.-1.;float r=length(v);if(r>1.)discard;gl_FragColor=vec4(mix(vec3(.78,.84,1.),vec3(1.),step(r+v.y*.35,.62)),(.72+.28*vK)*vF*smoothstep(1.,.84,r));}' })); m.frustumCulled = false; m.renderOrder = 6; m.userData.noInk = true; T.add(m); return { m, u, n };
 }
 /** Snowballs, splats, breath and footprints: one pool of flat marks, one draw call. Nothing is created while playing. */
 export const PUFF = 0, CHUNK = 1, SPLAT = 2, PRINT = 3, BALL = 4;
@@ -136,17 +136,22 @@ class Marks {
 /** Dress the finished town. Returns nothing; what the town needs while it runs is in townG.userData.winter. */
 export function dress(W) {
   const T = W.townG, U = T.userData, { spin, moves, at: S } = U, small = W.small, X = new THREE.Group(); still.value = W.calm ? 1 : 0; frost(T); T.add(X);
-  const D = PLACES.dance.at, C = PLACES.tennis.at, R = PLACES.ranks.at, Z = PLACES.zombies.at, K = PLACES.fight.at, L = PLACES.lolly.at, k = new Lump(), top = (w, d, x, y, z, seed, h, drip, turn = 0) => k.add(cap(w, d, seed, h, drip).rotateY(turn), SNOW, x, y, z);
+  const D = PLACES.dance.at, C = PLACES.tennis.at, R = PLACES.ranks.at, Z = PLACES.zombies.at, K = PLACES.fight.at, L = PLACES.lolly.at, k = new Lump(), top = (w, d, x, y, z, seed, h, drip, turn = 0, fine) => k.add(cap(w, d, seed, h, drip, fine).rotateY(turn), SNOW, x, y, z);
   top(5.8, 0.4, D[0], 5.29, D[1] - 3.2, 1, 0.26, 0.14); top(5.4, 0.4, C[0], 4.74, C[1] - 3.6, 2, 0.26, 0.14); top(5.7, 0.7, 0, 5.1, R[1] - 2.9, 3); top(8.6, 1, K[0], 5.52, K[1] - 4, 4, 0.24, 0.2); top(4.6, 0.34, K[0], 5.7, K[1] - 3.4, 5, 0.18, 0.1); top(4.7, 0.34, Z[0], 4.86, Z[1] - 2.5, 6, 0.18, 0.2);
-  for (const [x, z, ry] of [[-5.9, -7.6, -0.35], [-14.4, -6.6, 0.6]]) top(1.5, 1.08, x, 2.6, z, x, 0.3, 0.36, ry); for (const [x, z] of [[12.4, 5.6], [-12.4, 4.4]]) k.add(dome(0.33, 0.34, x), SNOW, x, 4.02, z); k.add(dome(1, 0.42, 3), SNOW, -6.2, 3.46, L[1] - 1.9); for (const [x, z, w, h, t] of S.houses) top(w + 0.6, 3.6, x, h + 0.28, z, x, 0.34, 0.5, t);
+  for (const [x, z, ry] of [[-5.9, -7.6, -0.35], [-14.4, -6.6, 0.6]]) top(1.5, 1.08, x, 2.6, z, x, 0.3, 0.36, ry); for (const [x, z] of [[12.4, 5.6], [-12.4, 4.4]]) k.add(dome(0.33, 0.34, x), SNOW, x, 4.02, z); k.add(dome(1, 0.42, 3), SNOW, -6.2, 3.46, L[1] - 1.9); for (const [x, z, w, h, t] of S.houses) top(w + 0.6, 3.6, x, h + 0.28, z, x, 0.34, 0.5, t, small ? 2 : 3);
   // drifts swept against the edges of town, and round the pads
-  for (const [x, z, r] of [[-22.4, 1.2, 1.3], [-20.4, 6.9, 1.2], [21.6, 5, 1.4], [23.2, -2.6, 1.2], [-9, -11.4, 1.3], [1.9, -11.9, 1], [8.6, -11.3, 1.2], [14.6, -10.2, 1.4], [-3, -12, 1.1]]) k.add(ball(r, 16, 10).scale(1.5, 0.42, 0.9), SNOW, x, 0, z).add(ball(r * 0.6, 14, 9).scale(1.4, 0.5, 0.9), SNOW, x + r * 1.2, 0, z + 0.3);
+  for (const [x, z, r] of [[-22.4, 1.2, 1.3], [-20.4, 6.9, 1.2], [21.6, 5, 1.4], [23.2, -2.6, 1.2], [-9, -11.4, 1.3], [1.9, -11.9, 1], [8.6, -11.3, 1.2], [14.6, -10.2, 1.4], [-3, -12, 1.1]]) k.add(ball(r, small ? 12 : 16, small ? 7 : 10).scale(1.5, 0.42, 0.9), SNOW, x, 0, z).add(ball(r * 0.6, small ? 10 : 14, small ? 6 : 9).scale(1.4, 0.5, 0.9), SNOW, x + r * 1.2, 0, z + 0.3);
   const caps = k.done(), spare = []; if (!small) outline(caps, 0.03); X.add(caps); const s = cap(4.1, 0.4, 7, 0.24, 0.08), a = new Lump(), b = cap(4.7, 1.1, 8, 0.15, 0.34); S.shop.children[3].position.y += 0.26; a.add(s, SNOW, 0, 4.88, 0.9).add(b, SNOW, 0, 3.58, 0.9); // the sign goes up a little, so the snow on the roof does not cover it
   const sm = a.done(); outline(sm, 0.03); S.shop.add(sm); // the shop ducks, so its snow ducks along
   tree(X, S.star, small, moves); spin.length = 0; spin.push(S.star); snowmen(X, moves); presents(X); strings(X, small, S.houses); X.traverse((m) => { if (m.userData.hull) m.castShadow = false; if (m.userData.halo || (m.userData.hull && m.parent === caps)) spare.push(m); });
   const F = flakes(X, small), M = new Marks(X, small), balls = Array.from({ length: 12 }, () => ({ on: false, t: 0 })); let thin = false;
   U.winter = {
     marks: M,
+    /** A finger on the tree: it is ticklish, and a little snow falls off. false: that was beside it. */
+    tap(x, y) {
+      const P = (a, b) => W.project(V3(a, b, 0)), [cx, y0] = P(0, 0.9), [, y1] = P(0, 6.7), [rx] = P(2.1, 1.6), u = (y - y1) / (y0 - y1); if (u < 0 || u > 1 || Math.abs(x - cx) > (rx - cx) * (0.3 + 0.7 * u)) return false;
+      tickle.value = 1; for (let i = 0; i < (small ? 10 : 16); i++) { const h = Math.random(), a = Math.random() * 2.6 - 1.3, r = 2.2 - h * 1.5; M.put(CHUNK, Math.sin(a) * r, 1.9 + h * 3.6, Math.cos(a) * r + 0.2, Math.sin(a) * 1.2, Math.random() * 1.2, 0.5 + Math.random(), 1.1 + Math.random() * 0.5, 0.22 + Math.random() * 0.28); } return true;
+    },
     /** From one person to another (or up and down on your own head). done() is called when it lands. */
     toss(p, q, done) { const b = balls.find((o) => !o.on); if (!b) return done(); const self = p === q, d = Math.hypot(q.x - p.x, q.z - p.z); Object.assign(b, { on: true, t: 0, x: p.x + (p.face || 1) * 0.7, y: 2, z: p.z + 0.5, q, self, done, T: self ? 1.15 : 0.34 + d * 0.052, up: self ? 3.4 : 0.7 + d * 0.13 }); b.i = M.put(BALL, b.x, b.y, b.z, 0, 0, 0, 3, 0.62); },
     /** folk: how many people stand round the tree. */

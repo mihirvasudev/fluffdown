@@ -6,7 +6,7 @@ import { Sib, Fur, coat, soft, at, pawShape, earShape, button, black, buttonShap
 export const LID = 3.6, KEEP = 4.75; // KEEP: nobody stands closer than this while it is up
 const RX = 3.3, RY = 1.72, RZ = 3.1, CY = 0.42, P = 2.35, TOP = CY + RY, FACE = -0.12; // a soft bun, widest near the ground
 /** rise: how far the head is out (0 to 1). tip: the lid leans back, in radians. up: the face slides up the head, so that the eyes come first. gx, gy: where it looks; `you` mixes in the player. open: the eyes (above 1: wide). joy: eyes shut in happy arches (-1: asleep). grin, oh: the two open mouths. pink: the blush.
- *  paw: both paws on the edge. wave: one paw in the air. hop: the lid jumps off the head. fat: squashed flat (+) or stretched (-). lean: the head tilts. miss: the puzzled glance to the far upper left, at nobody. It is a clue: see design/world.md. missing = 0 leaves it out. */
+ *  paw: both paws on the edge. wave: one paw in the air. hop: the lid jumps off the head. fat: squashed flat (+) or stretched (-). lean: the head tilts. miss: the puzzled glance to the far upper left. missing = 0 leaves it out. */
 export const WAKE = {
   secs: 12.2, sneeze: 8.6, wink: 4.8, you: 3.55, glance: [6.1, 6.9], aah: 7.2,
   rise: [[0.5, 0], [0.75, 0.2, 'out'], [1.05, 0.17], [1.35, 0.5, 'back'], [2.2, 0.48], [2.36, 0.12, 'in'], [2.95, 0.12], [3.45, 0.5], [3.7, 0.52], [3.9, 0.52], [4.25, 0.95, 'back'], [7.2, 0.95], [8.45, 1], [8.62, 0.66, 'out'], [8.9, 0.8], [9.25, 0.12, 'in'], [9.7, 0.12], [10.1, 0.46, 'out'], [10.75, 0.46], [11.1, 0, 'in']],

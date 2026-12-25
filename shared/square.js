@@ -6,9 +6,11 @@ export const ROOM = 22, LOCALS = 6, TICK = 100;
 const pick = (a) => a[Math.floor(Math.random() * a.length)], REPLY = { 0: [0], 1: [4], 2: [4], 3: [4], 6: [11, 6], 7: [11], 8: [8], 10: [11], 12: [11], 15: [15], 16: [4], 17: [4], 18: [4] };
 /** Where the robots stand while a sibling is awake: beside the face, never in front of it, and clear of the beds, the ice cart and the bouncy ring. */
 export const SEATS = [[-4.4, 5.6], [4.4, 5.6], [-4.7, 3.4], [4.7, 3.4], [-5.2, 1.6], [5.2, 1.6]];
+/** Where you arrive at Christmas: beside the tree, so that a phone, too, sees the tree and the purple door from the first moment on. */
+export const SNOWY = [[1.3, 3], [5, 8]];
 let ids = 0;
 export class Square {
-  /** note(what, person): something worth counting happened to a person: 'plant', or 'wake' for everybody who is there when a sibling wakes. */
+  /** note(what, person, more): something happened to a person: 'plant' (more: { k: the seed, g: what grew }), 'tip' (a seed found, { k }), or 'wake' for everybody who is there when a sibling wakes ({ did: how many they planted }). */
   constructor({ now = Date.now, solo = false, note = () => {} } = {}) {
     Object.assign(this, { now, solo, note }); this.who = new Map(); this.rest = true; this.news = []; this.eyes = 0; this.on = !season.xmas(); this.ball = { x: this.on ? 4.8 : 3.4, z: this.on ? 1.8 : 4.2, vx: 0, vz: 0 }; this.clear(); // the ball starts beside the beds, not in one
     for (let i = 0; i < LOCALS; i++) this.local();
@@ -31,7 +33,7 @@ export class Square {
   /** n: 1 understands bundled news and the ring, 0 is a page from before both; left out (the page's own square): the ring, but every piece of news by itself.
       seeds: the hand of this person. It is used as it is, so it can outlive the square. key: how to know them again if they walk out and back in. */
   join(profile, send, at, { n, seeds = { dance: 1 }, key } = {}) {
-    const [x, z] = this.on ? [ARRIVE.x, ARRIVE.z] : [[-2.5, 2.5], [5, 8]], p = this.put(profile, at || this.room(x, z), { send, n, seeds, grew: -1e9, noAt: -1e9 }); p.key = key ?? p.id; send(this.picture(p));
+    const [x, z] = this.on ? [ARRIVE.x, ARRIVE.z] : SNOWY, p = this.put(profile, at || this.room(x, z), { send, n, seeds, grew: -1e9, noAt: -1e9 }); p.key = key ?? p.id; send(this.picture(p));
     this.timer ||= setInterval(() => { try { this.tick(); } catch (err) { console.error('square step failed', err); try { this.tell(); } catch { this.news = []; } } }, TICK); this.last = this.now(); return p;
   }
   /** Of eight places in this strip the one with the most room round it, so that nobody lands inside somebody else. */
@@ -67,7 +69,7 @@ export class Square {
   plant(p, want, kind) {
     if (!Number.isInteger(want) || !SPOTS[want] || !SEEDS.includes(kind) || p.n === 0) return; const now = this.now(), [x, z] = SPOTS[want], did = this.did.get(p.key) || 0;
     if (!this.on || this.state !== 'grow' || this.full || !(p.seeds[kind] > 0) || now - p.grew < PAUSE || Math.hypot(p.x - x, p.z - z) > (p.grown ? ARM : LONG) || did >= (this.people.length > 1 ? EACH : ALONE)) { if (now - p.noAt >= 330) { p.noAt = now; p.send?.({ t: 'noplant' }); } return; } // the very first one may come from further away: they may still be walking
-    p.seeds[kind]--; p.grew = now; p.grown = true; this.did.set(p.key, did + 1); this.robotAt ||= now + (this.eyes ? FIRST : SOON[0]); p.tip = this.eyes || did + 1 >= ALONE ? null : { at: now + TIP, k: SEEDS[(SEEDS.indexOf(kind) + 1) % SEEDS.length] }; this.grow(p, want, kind); this.note('plant', p);
+    p.seeds[kind]--; p.grew = now; p.grown = true; this.did.set(p.key, did + 1); this.robotAt ||= now + (this.eyes ? FIRST : SOON[0]); p.tip = this.eyes || did + 1 >= ALONE ? null : { at: now + TIP, k: SEEDS[(SEEDS.indexOf(kind) + 1) % SEEDS.length] }; this.grow(p, want, kind); this.note('plant', p, { k: kind, g: this.ring[this.order.at(-1)] });
   }
   grow(p, want, kind) { const now = this.now(), r = plantAt(this.ring, want, kind, this.eyes); this.ring[r.spot] = r.thing; this.kinds[r.spot] = kind; this.order.push(r.spot); this.until = now + STAND; if (this.order.length === SPOTS.length) { this.full = now + HUSH; for (const q of this.who.values()) q.job = null; this.part(); } this.all({ t: 'plant', id: p.id, i: r.spot, k: kind, g: r.thing }, null, true); }
   /** A robot sets off five seconds early, so that it stands at the bed when it plants. */
@@ -77,7 +79,7 @@ export class Square {
     if (now < this.robotAt) return; const { i } = p.job; if (now < this.robotAt + LATE && Math.hypot(p.x - SPOTS[i][0], p.z - SPOTS[i][1]) > 1.5) return; p.job = null; p.next = now + 2500; this.robotAt = now + (this.eyes ? NEXT : SOON[1]); this.grow(p, i, robotSeed(this.kinds, i));
   }
   /** Whoever is alone in the very first ring finds another seed a while after planting, so that there is something to do until somebody wakes. Never with others there, and never beside one they still hold. */
-  tips(now) { for (const p of this.who.values()) if (p.tip && now >= p.tip.at) { const { k } = p.tip; p.tip = null; if (this.full || this.people.length > 1 || SEEDS.some((s) => p.seeds[s] > 0) || !gain(p.seeds, k)) continue; p.send({ t: 'seed', k, n: p.seeds[k] }); } }
+  tips(now) { for (const p of this.who.values()) if (p.tip && now >= p.tip.at) { const { k } = p.tip; p.tip = null; if (this.full || this.people.length > 1 || SEEDS.some((s) => p.seeds[s] > 0) || !gain(p.seeds, k)) continue; this.note('tip', p, { k }); p.send({ t: 'seed', k, n: p.seeds[k] }); } }
   /** Somebody is about to wake: the robots in front of the face go and stand at its side. */
   part() { const l = [...this.who.values()].filter((p) => p.bot && !p.busy && Math.abs(p.x) < 7 && p.z > -1 && p.z < 10); for (const [x, z] of SEATS) { if (!l.length) return; l.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)); this.walk(l.shift(), x, z); } }
   /** What the clock does to the ring. One change a step, also after a long sleep of the computer. */
@@ -85,7 +87,7 @@ export class Square {
     const on = !season.xmas(); if (on !== this.on) { this.on = on; this.eyes = 0; this.clear(); this.tellRing(); } if (!on) return;
     if (this.state === 'grow') {
       if (!this.full) { if (this.order.length && now >= this.until) { const i = this.order.shift(); this.ring[i] = this.kinds[i] = null; this.until = now + STAND; this.tellRing(); } this.tips(now); return this.help(now); }
-      if (now < this.full) return; const s = sibAt(this.eyes); this.state = 'eye'; this.full = 0; this.until = now + SIBS[s].ms; this.all({ t: 'wake', s, ms: 0 }, null, true); for (const p of this.people) if (p.n !== 0) this.note('wake', p);
+      if (now < this.full) return; const s = sibAt(this.eyes); this.state = 'eye'; this.full = 0; this.until = now + SIBS[s].ms; this.all({ t: 'wake', s, ms: 0 }, null, true); for (const p of this.people) if (p.n !== 0) this.note('wake', p, { did: this.did.get(p.key) || 0 });
     } else if (now >= this.until) { if (this.state === 'eye') { this.state = 'rest'; this.until = now + REST; } else { this.eyes++; this.clear(); this.tellRing(); } }
   }
   tick() {

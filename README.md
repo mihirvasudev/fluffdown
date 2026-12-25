@@ -7,6 +7,7 @@ A cartoon town where you walk about, meet people and robots, and play games with
 - **Zombies**: two of you against wave after wave in a haunted funfair, with toy blasters, punches and magic.
 - **Blaster duel**: the same funfair, the two of you against each other.
 - **Super fight**: punch, block, duck and power up in the ring.
+- **Your own floating island**: go through the purple door in the square. Plant the seeds you win, choose sun, moon or rain, pull up twelve very silly things for your room, and let friends drop in and water.
 
 **Play it now: https://fluffdown.com**
 
@@ -25,6 +26,7 @@ Cameras need `https` (or localhost), so host it behind TLS. The server needs Web
 
 ## How it fits together
 - `shared/` rules used by both sides: `games.js` lists every game with its referee and all the words the screens use for it. Referees: `match.js` (dance, tennis), `arena.js` with its map `fair.js` (zombies, blaster duel), `bout.js` (super fight). Also move charts, poses and the list of moves others can see (`pose.js`), town map, walking and phrases (`town.js`), one town square with its robot locals (`square.js`), name/outfit catalogue.
+- Your own floating island: `shared/garden.js` (rules), `shared/isle.js` (an island with people on it), `server/homes.js` (the disk), `server/isles.js` (whose home is whose). On screen: `src/door.js` the purple door, `src/crossing.js` the way through it (it hides the loading), `src/islandplay.js` and `src/garden.js` the island, `src/things.js` the twelve things, `src/book.js` the book, `src/visit.js` friends' islands. The islands are open all year. Only the planting ring round the fountain rests from 1 December to 6 January, when the Christmas tree stands there: the server goes by its own date, a page by the date on which it was loaded.
 - `server/` matchmaking, friend rooms (`rooms.js`: they stay open through dropped lines and refreshes), friends (`friends.js`: both have to agree, and codes come from the word list), town squares (up to 16 people each, blocked players never share one), moderation.
 - `src/main.js` joins it up: town, match, results. The first page is only the town; each game is its own file, fetched when the town is idle or when somebody taps it. With no server, the same referee runs in the page.
 - `server/relay.js` a match server: the same program with `ROLE=relay`, placed in another part of the world. `server/far.js` sends a match there when that is clearly closer to everybody in it, with a signed ticket (`ticket.js`). If it cannot be reached, the main server referees. Without any, everything runs on the main server.
@@ -43,6 +45,7 @@ Cameras need `https` (or localhost), so host it behind TLS. The server needs Web
 ## Safety by design
 - No text, voice, photos or video can be sent. Names, outfits and messages are indexes into a fixed list.
 - Body movement never leaves the device. In a dance battle the other player is sent a move number (0 for grooving, 1 to 20 for a move from the game's list) and the server drops anything else; in tennis only the shots, in zombies and blaster duels where the character stands, looks and aims and what it uses, and in super fight only the names of moves. Pictures of your hands and body, and their measurements, stay on the device. A rude gesture has no number, so it cannot be shown.
+- Only friends can visit an island. Nothing there can be written or arranged. The home belongs to a random secret in the owner's browser, never shown or logged, and "Delete my home" in the settings deletes it at once.
 - In the town people can say only the listed phrases and do only the listed actions.
 - Block and report during or after a match; you are never paired again. Five different reporters in a week limits a player to friends and a town of robots.
 - Known limits: identity is a random id kept in the browser, so clearing storage makes a new player, and people can still walk about in annoying ways in the town (block moves you to another square).
@@ -52,10 +55,11 @@ Cameras need `https` (or localhost), so host it behind TLS. The server needs Web
 The code is MIT, see `LICENSE`. The music, effects and announcer in `public/audio` were made for Fluffdown with ElevenLabs and saved as files; the game never calls ElevenLabs while it runs. They are here so the game sounds right when you run it. If you want to use them in something else, check the ElevenLabs terms first. `npm run sound` makes a new set with your own account.
 
 ## Running it for real
-- `AZ_NAME=fluffdown AZ_HOST=fluffdown.com npm run azure` builds and puts it live. `npm run azure -- --back` (same settings) puts the previous package back.
+- `AZ_NAME=fluffdown AZ_HOST=fluffdown.com npm run azure` builds and puts it live. `npm run azure -- --back` (same settings) puts the previous package back. That one is kept in `.azure-last/` of the folder you deploy from, so in a new folder the update stops until you have copied `.azure-last/` there.
 - `npm run stats` opens the numbers of the live game (visits, players, games, speed) in your browser. It needs `az login` and reads the key by itself. `npm run stats -- --local` shows what a game on this computer has counted, `npm run stats -- --demo` shows invented numbers. Only daily totals are kept, in `moderation-stats.json` next to `DATA_FILE`, with 5 daily copies that never hold the current day.
 - To see whether a post worked, share `https://fluffdown.com/?from=trailer` (also `?from=x` and `?from=reddit`).
 - `npm run check` plays a few seconds of the live game. GitHub runs it every half hour and emails the owner if it fails.
+- The floating islands are kept in up to 256 small files in `moderation-homes` next to `DATA_FILE`, each with the version before it (`.old`). Only a scrambled form of each secret is in there. A home nobody has come back to for 365 days is deleted. Limits: `MAX_HOMES` 100000 in all, `MAX_NEW_HOMES` 400 a day from one internet connection. Whoever is over a limit can play everything, only it is not kept.
 - The save file is written safely, copied once a day for 7 days (`moderation.json.day0` to `day6`), and restored by itself if damaged.
 - Limits, changeable as settings: `MAX_PEOPLE` 3000, `MAX_PER_NET` 80 open from one internet connection, `MAX_NEW_PER_NET` 240 new a minute. The lobby lives in one server's memory, so run exactly one.
 - Known limit: a dance player's own device judges their timing. The server checks that moves exist and come at the right moment, and caps ranking points per player and per connection, but a determined cheat can still claim perfect timing.
