@@ -14,7 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 import { guard, keep, lineOf, PLAIN, versionOf } from '../server/files.js';
-import { ask, health, lineAt, nap, open, page, real } from './net.mjs';
+import { ask, days, health, lineAt, nap, open, page, real } from './net.mjs';
 
 /** What Cloudflare takes, and how many versions we keep: pages that are still open ask for the pieces of their own version. */
 export const MOST = { rules: 100, line: 2000, bytes: 25 * 2 ** 20, files: 20000, versions: 5 };
@@ -68,7 +68,7 @@ async function main(args) {
   };
   /** Is somebody signed in, and are the Worker and the name ours to change? cf would write over others of the same name without a word. What was free when we looked is ours from then on, and we write that down. */
   const mayI = async () => {
-    const mine = (x) => { note.ours.push(x); save(); }; if (cf('auth', 'whoami').json?.authenticated !== true) die('Nobody is signed in at Cloudflare on this computer. Do this once: npx cf@1.3.0 auth login. Nothing was changed.');
+    const mine = (x) => { note.ours.push(x); save(); }, who = cf('auth', 'whoami'); if (!who.json) die(`The program cf does not answer:\n  ${who.says}\nNothing was changed.`); if (who.json.authenticated !== true) die('Nobody is signed in at Cloudflare on this computer. Do this once: npx cf@1.3.0 auth login. Nothing was changed.');
     if (!note.ours.includes(name)) { // made from another folder? Then one of its versions carries our message
       const said = (what) => { const r = cf('workers', what, 'list', '--worker', name); return { ...r, ours: /"workers\/message":"page /.test(JSON.stringify(r.json)) }; }, r = said('deployments'); if (!r.ok && !r.none) die(`Cloudflare does not say whether there is a Worker called ${name}:\n  ${r.says}\nNothing was changed.`);
       if (r.ok && !r.ours && !said('versions').ours) die(`There is a Worker called ${name} already, and it was not made by this tool. Choose another name with EDGE_NAME. Nothing was changed.`); mine(name);
@@ -99,6 +99,7 @@ async function main(args) {
       catch { console.error(`I could not take the older files out of ${zip}. Whoever has that version open may have to load the page again.`); } finally { fs.rmSync(t, { recursive: true, force: true }); }
     }
   };
+  const others = (...but) => kept().filter((x) => !but.includes(x.v)).map((x) => dirOf(x.v));
   const rulesOf = (dir) => headers(list(dir), { host, relays: live.relays, lines: [...new Set([...(live.line || []), ...lineOf(page0(dir))])], hidden: trying });
   /** Make .edge/site: this version is shown, and the pieces of the others lie beside it. */
   const lay = (dir, others) => {
@@ -121,7 +122,8 @@ async function main(args) {
   /** What is wrong with it? An empty list is what we want. */
   const look = async (v, dir) => {
     const bad = [], no = (x, m) => { if (x) bad.push(m); }, url = (p) => `https://${at}${p}`, p = await page(at), long = /immutable|max-age=[1-9]/, got = [p], get = async (...a) => { const r = await ask(...a); got.push(r); return r; }; if (!p.next) return [`${url('/')} does not come from Cloudflare${p.status === 200 ? '' : ` (${p.why || p.status})`}.`];
-    no(p.v !== v, 'The page is not the one that was sent, to the last letter. If something was put into it on the way: Web Analytics, Rocket Loader and Email Obfuscation have to be off.'); for (const [k, x] of Object.entries(rulesOf(dir).rules.get('/*'))) no(p.headers[k] !== x, `The page says "${k}: ${p.headers[k] || ''}", and it should be "${x}".`); no(!trying && /noindex/.test(p.headers['x-robots-tag']), 'Search engines are told to stay away.');
+    no(p.v !== v, 'The page is not the one that was sent, to the last letter. If something was put into it on the way: Web Analytics, Rocket Loader and Email Obfuscation have to be off.'); for (const [k, x] of Object.entries(rulesOf(dir).rules.get('/*'))) no(p.headers[k] !== x, `The page says "${k}: ${p.headers[k] || ''}", and it should be "${x}".`); no(!trying && /noindex/.test(p.headers['x-robots-tag']), 'Search engines are told to stay away.'); no(p.headers.nel, 'Browsers are told to report failures to Cloudflare. Switch off Network Error Logging.');
+    const early = await get(url('/line.js')); no(fs.existsSync(path.join(dir, 'line.js')) && early.headers['cache-control'] !== keep('/line.js'), `/line.js says "${early.headers['cache-control'] || ''}", and it should be asked for each time. Browser Cache TTL has to be "Respect Existing Headers".`);
     const hole = await get(url(`/assets/nothing-${randomBytes(4).toString('hex')}.js`)); no(hole.status !== 404, `A file that does not exist answers ${hole.status}, not 404.`); no(long.test(hole.headers['cache-control']), 'A browser would remember that a file is missing.');
     const js = /src="(\/assets\/[^"]+\.js)"/.exec(page0(dir))?.[1], code = await get(url(js), { headers: { 'accept-encoding': 'br, gzip' } }), h = code.headers; no(code.status !== 200 || !/immutable/.test(h['cache-control']) || !/javascript/.test(h['content-type']) || h['x-content-type-options'] !== 'nosniff', `${js}: ${code.status}, ${h['content-type']}, ${h['cache-control']}.`); no(!h['content-encoding'], `${js} is not squeezed on its way.`); no(versionOf(open(code)) !== versionOf(fs.readFileSync(path.join(dir, js))), `${js} is not the file that was sent.`);
     const other = list(dir).find((n) => n.endsWith('.html') && n !== '/index.html'); if (other) { const r = await get(url(`${other}?a=1`)), to = r.headers.location && new URL(r.headers.location, url('/')); no(!(r.status > 300 && r.status < 309 && to?.host === at && to.pathname === other.slice(0, -5) && to.search === '?a=1' && (await get(to.href)).status === 200), `${other} does not lead to ${other.slice(0, -5)}.`); }
@@ -139,18 +141,17 @@ async function main(args) {
   // ---------- giving it back ----------
   if (flag('off')) {
     const how = `Fastest, from here:      npm run edge -- --off --now\nOr at dash.cloudflare.com: Workers Routes of the zone, and delete the route ${host}/* (only this one).\nEither way Cloudflare then hands everything on to your own server within seconds, and that has the very same page.\nIf Cloudflare shall go altogether: DNS, and the record ${host} from "Proxied" to "DNS only". Your server needs that, too, to renew its own certificate.\nThe next npm run edge brings the page back next door.`; if (!flag('now')) return console.log(how);
-    if (!fs.existsSync(path.join(SITE, 'index.html'))) { const x = kept()[0]; if (!x) die(`There is nothing here that was sent. ${how}`); lay(dirOf(x.v), []); } await mayI(); console.log(`Giving https://${host}/ back to your own server ...`); const r = send(note.now, `${host}/.nobody-asks-for-this`); if (!r.ok) console.error(`cf says:\n  ${r.says}`); // the Worker stays, and has a route that leads nowhere instead of the one for everything
-    if (await turned('', false)) return console.log(`Done: https://${host}/ comes from your own server again.`); die(`That did not work. By hand, then:\n${how.split('\n').slice(1).join('\n')}`);
+    const x = kept().find((y) => y.v === note.now); if (!x) die(`This folder has not sent anything there. By hand, then:\n${how.split('\n').slice(1).join('\n')}`); lay(dirOf(x.v), others(x.v)); await mayI(); console.log(`Giving https://${host}/ back to your own server ...`); const r = send(x.v, `${host}/.nobody-asks-for-this`); if (!r.ok) console.error(`cf says:\n  ${r.says}`); // the Worker stays, and has a route that leads nowhere instead of the one for everything
+    if (r.ok ? await turned('', false) : (await page(at)).next === false) return console.log(`Done: https://${host}/ comes from your own server again.`); die(`That did not work. By hand, then:\n${how.split('\n').slice(1).join('\n')}`);
   }
   if (flag('check')) { const x = trying ? { v: note.tried } : note.versions.find((y) => y.v === note.now); if (!x?.v) die(`This folder has not sent anything to ${at} yet.`); return finish(x.v, dirOf(x.v)); }
 
   // ---------- going back ----------
   /** This version is the one that is shown now. The five newest stay here, the others go. */
   const shows = (x) => { note.now = x.v; x.sent = true; delete x.left; const gone = note.versions.slice(MOST.versions).filter((y) => y !== x); note.versions = note.versions.filter((y) => !gone.includes(y)); save(); for (const y of gone) fs.rmSync(dirOf(y.v), { recursive: true, force: true }); };
-  const others = (...but) => kept().filter((x) => !but.includes(x.v)).map((x) => dirOf(x.v));
   if (flag('back')) {
     const shown = await page(at); if (!shown.next) die(`https://${at}/ does not come from Cloudflare${shown.status ? '' : ` (${shown.why})`}, so there is nothing to take back here.`); const to = before(kept(), shown.v); if (!to) die(`This folder has no version from before this one.\n${ways()}\nCloudflare keeps its versions, too: dash.cloudflare.com, Workers, ${name}, Deployments.`);
-    const from = note.versions.find((x) => x.v === shown.v); lay(dirOf(to.v), others(to.v)); await mayI(); console.log(`Back to version ${to.v} ...`); const r = send(to.v); if (!r.ok) console.error(`cf says:\n  ${r.says}`); if (!(await turned(to.v))) die(`The page at https://${at}/ has not changed. Try again, or go back altogether:\n${ways()}`); if (from) from.left = true; shows(to);
+    const from = note.versions.find((x) => x.v === shown.v); lay(dirOf(to.v), others(to.v)); await mayI(); console.log(`Back to version ${to.v} ...`); const r = send(to.v); if (!r.ok) console.error(`cf says:\n  ${r.says}`); if (!(r.ok ? await turned(to.v) : (await page(at)).v === to.v)) die(`The page at https://${at}/ has not changed. Try again, or go back altogether:\n${ways()}`); if (from) from.left = true; shows(to);
     await finish(to.v, dirOf(to.v), true); const h = await health(lineAt(page0(dirOf(to.v)), at)); if (h.v !== to.v) console.log('Home still has another version. If that shall go back, too: npm run azure -- --back'); return;
   }
 
@@ -172,12 +173,14 @@ async function main(args) {
       const left = await arrived(news.map((n) => [n, path.join(DIST, n)])); if (left.length) die(`${left.length} files have not arrived everywhere yet, for example ${left[0]}. ${again}`); await nap(20000); // we have only asked the machine that is nearest to us: the others get a moment more
     }
   }
-  console.log(`${was && was.v !== v ? '2 of 2: now the page' : 'Sending the page and its files'} ...`); lay(DIST, others(v)); const r = send(v), now = await page(at); if (!r.ok) { console.error(`cf says:\n  ${r.says}`); if (!(now.next && now.v === v)) die(again); console.error('But the new page is there.'); process.exitCode = 1; } shows(x);
+  console.log(`${was && was.v !== v ? '2 of 2: now the page' : 'Sending the page and its files'} ...`); lay(DIST, others(v)); const r = send(v), now = await page(at); if (!r.ok) { console.error(`cf says:\n  ${r.says}`); if (!(now.next && now.v === v)) die(again); console.error('But the new page is there.'); process.exitCode = 1; } note.versions = [x, ...note.versions.filter((y) => y !== x)]; shows(x);
+  const cert = now.cloud || !note.ours.includes(`try.${host}`) ? 1 : await days(`try.${host}`, host).catch(() => 0);
   if (!now.cloud) return console.log(`The page and its files are at Cloudflare. But https://${at}/ still comes from your own server, because the name does not lead through Cloudflare yet. This is left, once, at dash.cloudflare.com (README, "The page next door"):
   1. Workers Routes: six routes without a Worker, so that these are handed on to your server: ${HOME.map((p) => `${host}${p}*`).join(' ')}
-  2. SSL/TLS: "Full (strict)", and "Always Use HTTPS" on. Off: Web Analytics, Rocket Loader, Email Obfuscation, Bot Fight Mode.
-  3. DNS: the record ${host} from "DNS only" to "Proxied".
-  4. Five minutes later: npm run edge -- --check`);
+  2. SSL/TLS: "Full (strict)", and "Always Use HTTPS" on. Browser Cache TTL: "Respect Existing Headers". Off: Web Analytics, Rocket Loader, Email Obfuscation, Bot Fight Mode, Network Error Logging.
+  3. SSL/TLS, Edge Certificates: there must be an active one for ${host}.${cert ? '' : ' CLOUDFLARE DOES NOT SHOW ONE YET. Wait for it, or nobody can open the page.'}
+  4. DNS: the record ${host} from "DNS only" to "Proxied".
+  5. Five minutes later: npm run edge -- --check`);
   if (!(await turned(v))) { console.error(`It was sent, but https://${at}/ does not show it.\nWhat you can do:\n${ways()}`); process.exitCode = 1; return; } await finish(v, dirOf(v));
 }
 

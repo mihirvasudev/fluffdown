@@ -33,7 +33,7 @@ Once, in this order:
 1. `npx cf@1.3.0 auth login`, then `npm run edge -- --try`: the page at `try.your-site.com`, hidden from search engines. Look at it, play from there.
 2. `npm run edge` sends the page and its files. Nobody sees them yet.
 3. At dash.cloudflare.com, Workers Routes: six routes without a Worker, so that Cloudflare hands these on to home: `your-site.com/play*`, `/ranks*`, `/tally*`, `/healthz*`, `/relay*` and `/stats*`.
-4. SSL/TLS on "Full (strict)", "Always Use HTTPS" on. Web Analytics, Rocket Loader, Email Obfuscation and Bot Fight Mode off: they put something into the page, or stop a visitor with a question.
+4. SSL/TLS on "Full (strict)", "Always Use HTTPS" on, Browser Cache TTL on "Respect Existing Headers". Web Analytics, Rocket Loader, Email Obfuscation, Bot Fight Mode and Network Error Logging off: they put something into the page, stop a visitor with a question, or let browsers report to Cloudflare. Under Edge Certificates there must be an active one for `your-site.com`.
 5. DNS: the record of `your-site.com` from "DNS only" to "Proxied". Five minutes later: `npm run edge -- --check`.
 
 Every new version goes home, match servers, page. Back goes the other way round:
