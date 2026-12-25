@@ -9,7 +9,8 @@ import path from 'node:path';
 import { SourceMap } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), NEED = ['src', 'shared', 'package.json', 'vite.config.js', ':(glob)*.html'], MOST = 60; // all a build needs. Pictures and sounds have no lines
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), HERE = ['src', 'shared', 'package.json', 'vite.config.js', 'server'], PAGES = ':(glob)*.html', MOST = 60; // all a build needs: vite.config.js reads server/files.js. Pictures and sounds have no lines
+const CHANGES = [...HERE.slice(0, 4), PAGES, 'server/files.js', 'server/wire.js']; // the rest of the server does not change what a page is built from
 const git = (...a) => execFileSync('git', a, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1e9 }), commit = (v) => { try { return String(git('rev-parse', '--verify', '--quiet', '--end-of-options', `${v}^{commit}`)).trim(); } catch { return ''; } };
 const CONFIG = `import base from './vite.config.js';
 export default { ...base, publicDir: false, logLevel: 'error', plugins: base.plugins.filter((p) => !['squeeze', 'sound-packs', 'mediapipe-wasm'].includes(p.name)), build: { ...base.build, outDir: 'dist', sourcemap: 'hidden' } };`;
@@ -22,7 +23,7 @@ export function read(text, ok = commit) {
 /** Builds one version (or '.', this folder) and gives its files to f: a Map from name to { text, map }. */
 export function built(v, f) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fd-where-')); try {
-    if (v === '.') for (const x of [...NEED.slice(0, 4), ...fs.readdirSync(root).filter((n) => n.endsWith('.html'))]) fs.cpSync(path.join(root, x), path.join(dir, x), { recursive: true }); else execFileSync('tar', ['-x', '-C', dir], { input: git('archive', v, '--', ...NEED) });
+    if (v === '.') for (const x of [...HERE, ...fs.readdirSync(root).filter((n) => n.endsWith('.html'))]) fs.cpSync(path.join(root, x), path.join(dir, x), { recursive: true }); else execFileSync('tar', ['-x', '-C', dir], { input: git('archive', v, '--', ...HERE, PAGES) });
     fs.symlinkSync(fs.realpathSync(path.join(root, 'node_modules')), path.join(dir, 'node_modules'), 'junction'); fs.writeFileSync(path.join(dir, 'where.config.mjs'), CONFIG);
     execFileSync(process.execPath, [path.join(root, 'node_modules/vite/bin/vite.js'), 'build', '-c', 'where.config.mjs', '--configLoader', 'native'], { cwd: dir, stdio: ['ignore', 'ignore', 'pipe'] });
     const a = path.join(dir, 'dist/assets'), get = (n) => fs.readFileSync(path.join(a, n), 'utf8'), l = new Map(); for (const n of fs.readdirSync(a)) if (n.endsWith('.js') && fs.existsSync(path.join(a, `${n}.map`))) l.set(n, { get text() { return get(n); }, get map() { return new SourceMap(JSON.parse(get(`${n}.map`))); }, src: (s, line) => { try { return fs.readFileSync(path.join(dir, s), 'utf8').split('\n')[line - 1] || ''; } catch { return ''; } } }); return f(l);
@@ -45,5 +46,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const p = place(b, q.line, q.col); if (!p) { console.log(`Nothing of ours is at ${q.line}:${q.col}. Is it another version?`); return true; } const from = Math.max(0, p.col - 91); console.log(`${p.file}:${p.line}:${p.col}\n  ${from ? '…' : ''}${p.text.slice(from, p.col - 1)}  >>> ${p.text.slice(p.col - 1, p.col + 90)}${p.text.length > p.col + 90 ? '…' : ''}`); return true;
   };
   if (q.v) { if (!built(q.v, show)) stop(`${q.v} has no ${q.file}. Without a version I look for it.`); }
-  else { let n = 0; const all = [...new Set(['.', ...['HEAD', '--all'].flatMap((w) => String(git('log', w, '--format=%H', `-${MOST}`, '--', ...NEED)).split('\n').filter(Boolean))])].slice(0, MOST); for (const v of all) { process.stderr.write(`\rLooking for ${q.file}: version ${++n} of ${all.length} `); q.v = v; let ok = false; try { ok = built(v, (l) => { if (l.has(q.file)) process.stderr.write('\n'); return show(l); }); } catch { /* that one cannot be built any more */ } if (ok) process.exit(0); } stop(`\nNone of the last ${all.length} versions has a ${q.file}.`); }
+  else { let n = 0; const all = [...new Set(['.', ...['HEAD', '--all'].flatMap((w) => String(git('log', w, '--format=%H', `-${MOST}`, '--', ...CHANGES)).split('\n').filter(Boolean))])].slice(0, MOST); for (const v of all) { process.stderr.write(`\rLooking for ${q.file}: version ${++n} of ${all.length} `); q.v = v; let ok = false; try { ok = built(v, (l) => { if (l.has(q.file)) process.stderr.write('\n'); return show(l); }); } catch { /* that one cannot be built any more */ } if (ok) process.exit(0); } stop(`\nNone of the last ${all.length} versions has a ${q.file}.`); }
 }
