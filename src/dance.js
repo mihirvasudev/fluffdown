@@ -28,8 +28,8 @@ const ICON = { bighead: `${face(24, 18, 15)}<path d="M24 33v7M24 40l-5 6M24 40l5
 const icon = (fx) => `<svg viewBox="0 0 48 48" fill="none" stroke="#1a1220" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">${ICON[fx] || ICON.bighead}</svg>`;
 /** Beats: the first card comes up this long before it is due, you let go of a robot's strings, the scores are covered. */
 const FIRST = 5.5, PULL = 124.5, COVER = 144;
-/** Seconds after the result: the light has found the winner, the words come (src/main.js), the result card comes. */
-const SHOWN = 1.35, WORDS = 3, CARD = 4.6;
+/** Seconds after the result: the light has found the winner, a tap may skip the rest, the words come (src/main.js), the result card comes. PAUSE: only a tap after so many ms of quiet skips anything, because many are still tapping when the music ends. */
+const SHOWN = 1.35, SKIP = 2.3, WORDS = 3, CARD = 4.6, PAUSE = 600;
 
 /** Where the two stand, on a wide picture and on an upright phone, and how wild the crowd is while cards are being danced. */
 const PLACE = [[[0.35, 1.7], [3, -1.3]], [[-0.6, 1.5], [0.98, -1.5]]], MOOD = { intro: 0.05, groove: 0.1, build: 0.2, drop: 0.35, final: 0.42 };
@@ -44,7 +44,7 @@ export class DanceGame {
     this.spot = [-1, 1].map((s) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 1.35, 9, 40, 1, true).translate(0, 4.5, 0), new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color('#fff4cf') }, a: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.BackSide, vertexShader: 'varying float h;varying vec3 n,w;void main(){h=position.y/9.;n=normalMatrix*normal;vec4 m=modelViewMatrix*vec4(position,1.);w=normalize(-m.xyz);gl_Position=projectionMatrix*m;}', fragmentShader: 'uniform vec3 c;uniform float a;varying float h;varying vec3 n,w;void main(){if(h>.02+a*.98)discard;gl_FragColor=vec4(c,.3*step(.02,a));}' })); this.g.add(m); return m; });
     this.score = [0, 0]; this.shown = [0, 0]; this.wrote = [0, 0]; this.combo = [0, 0]; this.charge = [0, 0]; this.J = new Judge(this.S.chart, 60 / this.S.bpm); this.raise = new Raise(); this.solo = new Solo(app.seat); this.told = [0, 1].map(() => ({ solo: 0, supers: 0, run: 0 })); this.bodyAt = -9e9; this.sec = ''; this.sendT = 0; this.sent = this.cand = this.rivalMove = 0; this.want = ''; this.upT = 0; this.keyPose = null; this.hist = [];
     // the party: the light, the falls, falling asleep, what the supers did to whom, and a few poses to write into
-    this.lights = new Lights(); this.fall = [0, 1].map((i) => new Fall(this.av[i], i ? -1 : 1, SIZE[i], W.calm)); this.slips = [0, 1].map(() => new Slips(W.calm ? KINDS.filter((k) => k !== 'spin') : KINDS)); this.doze = new Doze(); this.life = new Alive(); this.worn = [{}, {}]; this.av.forEach((a) => { a.wear = {}; }); this.hush = [0, 0]; this.guest = [0, 0]; this.turns = [0, 0, 0, 0]; this.wp = restPose(); this.np = restPose(); this.rp = restPose(); this.names = ['You', RIVALS[rivalOf(rival)]?.name || 'Rival']; this.wordT = [0, 0]; this.wide = [0, 0]; this.edge = [0, 0];
+    this.lights = new Lights(); this.fall = [0, 1].map((i) => new Fall(this.av[i], i ? -1 : 1, SIZE[i], W.calm)); this.slips = [0, 1].map(() => new Slips(W.calm ? KINDS.filter((k) => k !== 'spin') : KINDS)); this.doze = new Doze(); this.life = new Alive(); this.worn = [{}, {}]; this.av.forEach((a) => { a.wear = {}; }); this.hush = [0, 0]; this.guest = [0, 0]; this.turns = [0, 0, 0, 0]; this.wp = restPose(); this.np = restPose(); this.rp = restPose(); this.names = ['You', RIVALS[rivalOf(rival)]?.name || 'Rival']; this.wordT = [0, 0]; this.wide = [0, 0]; this.edge = [0, 0]; this.tail = [];
     if (link.bot) { this.puppet = new Strings(this.g, KEYS.map((k) => HUE[k])); this.neck = new Coil(this.av[1]); }
     this.hud(); link.send({ t: 'ready' }); this.beat = -99; W.aim([0, 2.4, 9.4], [0, 1.7, 0], 2.2);
     this.onKey = (e) => { if (e.repeat) return; if (KEYS.includes(e.key)) { e.preventDefault(); this.press(e.key); } if (e.key === ' ') { e.preventDefault(); this.superMe(); } }; addEventListener('keydown', this.onKey);
@@ -107,7 +107,7 @@ export class DanceGame {
   // ---------- your buttons ----------
   /** No tap is ever lost: it hits, it winds you up, it wakes everybody, or it is simply dancing. Only the wrong button of a card that is due is a splat. */
   press(k) {
-    const now = this.tapAt = performance.now(), J = this.J, t = this.time(), c = this.cards[J.i], right = c?.k === k; this.app.audio.unlock(); if (this.over) { if (now > this.endAt + SHOWN * 1000) this.skip?.(); return; } const slept = this.stir();
+    const was = this.tapAt || -9e9, now = this.tapAt = performance.now(), J = this.J, t = this.time(), c = this.cards[J.i], right = c?.k === k; this.app.audio.unlock(); if (this.over) { if (now > this.endAt + SKIP * 1000 && now - was > PAUSE) this.skip?.(); return; } const slept = this.stir();
     if (!this.t0) return this.free(k); if (this.pulling) return this.pull(KEYS.indexOf(k)); if (this.sec.startsWith('solo') && !(right && J.lit(t))) return this.free(k);
     if (slept && !right) return this.free(k); const g = J.tap(t, right, this.cards[J.i - 1]?.k === k); if (g === 'free') return this.free(k, right && c.m); if (g === 'wind') return this.wind(c, right); if (g === 'echo') return this.strike(this.cards[J.i - 1].m, 0.6);
     this.strike(g.q ? c.m : 'noodle', 1.1); this.grade(g);
@@ -116,15 +116,17 @@ export class DanceGame {
   /** Just dancing. A robot does the same thing a moment later, because it wants to belong. */
   free(k, m) {
     const n = KEYS.indexOf(k), F = FREE[n], a = this.av[0]; m ||= F[1 + (this.turns[n]++ % 4)]; this.strike(m, 1.3); a.hop(this.W.calm ? 0.8 : 1.9); a.setFace('happy', 0.6); this.app.audio.toy('note', { semi: F[0] }); buzz(8); this.W.wave(a.root.position.x, 1.4, 2); for (const h of a.handW) this.W.burst(h, 0.32);
-    if (this.link.bot) this.copy = { m, n, at: performance.now() + 300 };
+    if (this.link.bot) this.follow(m, n);
   }
+  /** It does the same thing 0.3 s later. Whoever taps fast is followed just as fast: every move has its own moment. */
+  follow(m, n) { const T = this.tail; if (T.length > 5) T.shift(); T.push({ m, n, at: performance.now() + 300 }); }
   /** Nobody has touched anything yet, so a robot begins: a move on every second beat, and the button for it hops. The last one is your first card, much too early. No words. */
   invite(beat, now) {
-    const n = beat < 1.9 ? 0 : beat < 9 ? Math.floor((beat + 0.1) / 2) : 5; if (n === this.asked) return; this.asked = n; if (!n || n > 4 || now - (this.tapAt || -9e9) < 2600 || this.copy) return; const c = n < 4 ? null : this.cards[0], b = c ? KEYS.indexOf(c.k) : [3, 0, 1][n - 1];
+    const n = beat < 1.9 ? 0 : beat < 9 ? Math.floor((beat + 0.1) / 2) : 5; if (n === this.asked) return; this.asked = n; if (!n || n > 4 || now - (this.tapAt || -9e9) < 2600 || this.copy || this.tail.length) return; const c = n < 4 ? null : this.cards[0], b = c ? KEYS.indexOf(c.k) : [3, 0, 1][n - 1];
     this.copy = { m: c ? c.m : FREE[b][1 + Math.floor(Math.random() * 4)], n: b, at: now }; this.keys[KEYS[b]].animate([{ translate: '0 0' }, { translate: `0 ${this.W.calm ? -4 : -16}px` }, { translate: '0 0' }], { duration: 420, easing: 'ease-out' });
   }
   /** In front of a camera it copies the moves you make when no card is near: only the nearest one from the list, and only here in your own page. */
-  mimic(p, now) { if (now < (this.seeAt || 0)) return; this.seeAt = now + 90; const m = nearestMove(p, this.seen); if (m === this.seen) return; this.seen = m; const d = this.cards[this.J.i]; if (m && !(d && d.b - this.beat < 1.6)) this.copy = { m: MOVE_KEYS[m - 1], n: m % 4, at: now + 300 }; }
+  mimic(p, now) { if (now < (this.seeAt || 0)) return; this.seeAt = now + 90; const m = nearestMove(p, this.seen); if (m === this.seen) return; this.seen = m; const d = this.cards[this.J.i]; if (m && !(d && d.b - this.beat < 1.6)) this.follow(MOVE_KEYS[m - 1], m % 4); }
   /** Too early is never wrong: down into the knees, and on the beat it goes off by itself (see Judge). */
   wind(c, right = true) {
     if (this.coil?.c === c) return this.app.audio.toy('plip', { semi: right ? 12 : 5, vol: 0.4 }); if (this.fall[0].on) this.fall[0].up(); this.keyPose = null; this.coil = { c, from: this.beat }; this.app.audio.toy('creak', { vol: 0.35 }); this.app.audio.toy('plip', { semi: FREE[KEYS.indexOf(c.k)][0], vol: 0.6 }); buzz(12); this.av[0].setFace('smile', 2); this.held(c.k); this.parade.hold(c.i);
@@ -172,11 +174,11 @@ export class DanceGame {
   /** From here to there a robot hangs on your four buttons. */
   strings(on) {
     if (on === !!this.pulling) return; const { app } = this, now = performance.now(); this.pulling = on ? { fuse: new Fuse(), n: 0, at: now, m: 0 } : null; this.$.pad.classList.toggle('strings', on);
-    if (on) { this.puppet.show(true); this.say('Pull the strings!', 'hot', 1900); app.audio.toy('creak'); } else this.puppet?.show(false);
+    if (on) { this.tail.length = 0; this.copy = null; this.puppet.show(true); this.say('Pull the strings!', 'hot', 1900); app.audio.toy('creak'); } else this.puppet?.show(false);
   }
   /** One pull at one cord, and it does what that cord does. */
   pull(n) {
-    const P = this.pulling, { app, W } = this, a = this.av[1], now = performance.now(); if (P.blown) { this.free(KEYS[n]); this.copy = null; return; } P.n++; P.m = FREE[n][1 + (this.turns[n]++ % 4)]; P.at = now; this.puppet.pull(n); this.link.send({ t: 'ev', e: { k: 'pull', m: n } }); app.audio.toy('note', { semi: FREE[n][0] - 12 }); app.audio.toy('plip', { semi: FREE[n][0] + 12, vol: 0.4 }); buzz(8); a.hop(W.calm ? 0.8 : 1.7); W.wave(a.root.position.x, a.root.position.z, 0); a.setFace(P.fuse.heat(now / 1000) > 0.6 ? 'wow' : 'happy', 0.9);
+    const P = this.pulling, { app, W } = this, a = this.av[1], now = performance.now(); if (P.blown) { this.free(KEYS[n]); this.tail.length = 0; return; } P.n++; P.m = FREE[n][1 + (this.turns[n]++ % 4)]; P.at = now; this.puppet.pull(n); this.link.send({ t: 'ev', e: { k: 'pull', m: n } }); app.audio.toy('note', { semi: FREE[n][0] - 12 }); app.audio.toy('plip', { semi: FREE[n][0] + 12, vol: 0.4 }); buzz(8); a.hop(W.calm ? 0.8 : 1.7); W.wave(a.root.position.x, a.root.position.z, 0); a.setFace(P.fuse.heat(now / 1000) > 0.6 ? 'wow' : 'happy', 0.9);
     if (P.fuse.pull(now / 1000)) this.blow(now);
   }
   /** One pull too many: the head jumps off on its spring, the body dances on for a beat and sits down. That was its solo. */
@@ -243,7 +245,7 @@ export class DanceGame {
   other(beat, dance, sec, now, dt) {
     const a = this.av[1], lead = (off) => { let k = null; for (const x of this.S.chart) if (beat > x[0] - off && beat < x[0] + 1.1) k = x[1]; return k; };
     if (this.over) return this.ending(dance, now); if (!this.link.bot) return a.setPose(this.rivalMove ? movePose(MOVE_KEYS[this.rivalMove - 1]) : groove(dance, this.rp)); if (this.doze.on) return a.setPose(nod(now / 1000 + 1.6, this.rp)); if (this.pulling) return this.dangle(now, dt);
-    const c = this.copy; if (c && now >= c.at) { if (!c.done) { c.done = true; a.hop(this.W.calm ? 0.8 : 1.9); a.setFace('happy', 0.7); this.app.audio.toy('boop', { semi: FREE[c.n][0], vol: 0.6 }); } if (now > c.at + 78000 / this.S.bpm) this.copy = null; } const k = lead(0.35) || (c?.done && this.copy ? c.m : null); if (!k) return a.setPose(groove(dance, this.rp)); into(this.rp, k); for (let i = 0; i < 12; i++) this.rp[i] += Math.sin(beat * 3 + i) * 0.1; a.setPose(this.rp);
+    const T = this.tail; while (T.length && now >= T[0].at) this.copy = T.shift(); const c = this.copy; if (c && now >= c.at) { if (!c.done) { c.done = true; a.hop(this.W.calm ? 0.8 : 1.9); a.setFace('happy', 0.7); this.app.audio.toy('boop', { semi: FREE[c.n][0], vol: 0.6 }); } if (now > c.at + 78000 / this.S.bpm) this.copy = null; } const k = lead(0.35) || (c?.done && this.copy ? c.m : null); if (!k) return a.setPose(groove(dance, this.rp)); into(this.rp, k); for (let i = 0; i < 12; i++) this.rp[i] += Math.sin(beat * 3 + i) * 0.1; a.setPose(this.rp);
   }
   /** What the supers did to a body stays on it, a little smaller, and flares up with the next one, until that dancer's own solo shakes it all off. */
   dress(now) { this.av.forEach((a, i) => { const w = this.worn[i]; let last = 0; for (const k in w) last = Math.max(last, w[k]); for (const k in w) a.wear[k] = now - last < 6000 ? 1 : 0.5; }); }
