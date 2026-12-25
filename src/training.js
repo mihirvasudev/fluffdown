@@ -5,6 +5,7 @@ import { FOLK } from './arenafolk.js';
 import { cakeShape, toy } from './fair.js';
 import { PALETTES } from './world.js';
 import { buzz, isPhone } from './phone.js';
+import { oops } from './oops.js';
 import { FINGER, CHEVRON, keyPic, Mirror } from './trainingpics.js';
 import { Course, Eye, Lab, Spar, seen, isTaught, words, tip, CHEERS, wrap, aside, ahead, spot, stage } from '../shared/training.js';
 import { restPose, setArm } from '../shared/pose.js';
@@ -54,7 +55,7 @@ export class Training {
   /** o.short: only the most important bits, for when somebody is waiting. */
   constructor(app, game, o = {}) { Object.assign(this, { app, W: app.world, game, C: new Course(game, !!o.short), E: new Eye(isPhone), t: 0, stepT: 0, d: 1, live: false, fair: game !== 'fight', x: { tip: 0, roll: 0, near: 0 }, off: [], timers: new Set(), bits: [], away: 0, gone: false }); }
   /** Resolves when it is finished or skipped, with everything cleared away. */
-  run() { return (this.running ||= new Promise((ok) => { this.finish_ = ok; this.start().catch((e) => { console.error('training', e); this.leave(); this.el?.remove(); ok(); }); })); }
+  run() { return (this.running ||= new Promise((ok) => { this.finish_ = ok; this.start().catch((e) => { oops(e); this.leave(); this.el?.remove(); ok(); }); })); }
   later(ms, f) { const id = setTimeout(() => { this.timers.delete(id); if (!this.gone) f(); }, ms); this.timers.add(id); }
   async start() {
     const calm = this.W.calm; this.layer(); this.app.audio.fx('whoosh'); this.iris(true); const [Game] = await Promise.all([this.fair ? import('./arena.js').then((m) => m.ArenaGame) : import('./fight.js').then((m) => m.FightGame), wait(calm ? 160 : 400)]); if (this.gone) return;
@@ -169,7 +170,7 @@ export class Training {
     if (this.gone || !this.G) return; this.t += dt; if (!this.rush && this.live && this.app.room?.pal?.s === 2) { this.rush = true; if (this.C.hurry(this.game)) this.dots(); } // a friend is ready: the short way there
     this.slips(); const { C, E, G } = this, [on, s] = this.sees(), was = E.lost; this.seesNow = s; if (E.see(dt, on, s) || !this.wayC) { this.wayC = `tw-${E.way}`; for (const c of [...document.body.classList]) if (c.startsWith('tw-')) document.body.classList.remove(c); document.body.classList.add(this.wayC); this.picked = ''; if (C.id === 'kick' && C.state === 'try' && !this.kicks()) C.pass().forEach((e) => this.on(e)); }
     if (E.lost && !was && this.live) { this.word('I can’t see you!', 'bad'); this.sayT = 1.3; this.app.audio.fx('gasp'); } if (this.live) for (const e of C.tick(dt)) { this.on(e); if (this.gone || this.closing) break; } if (this.gone) return; this.stepT += dt; this.sayT = Math.max(0, (this.sayT || 0) - dt);
-    try { this.fair ? this.fairFrame(dt) : this.ringFrame(dt); this.show(dt); } catch (e) { console.error('training step', e); return this.skip(); }
+    try { this.fair ? this.fairFrame(dt) : this.ringFrame(dt); this.show(dt); } catch (e) { oops(e); return this.skip(); }
     G.update(dt); if (this.fair && G.av?.[1]) { const r = G.av[1].root; r.scale.setScalar(0.001); r.position.set(0, -20, 0); }
   }
   /** A hand that was there, then a quick movement, and it is gone: it has left the picture. The truth is then "Back a bit!", and not "Punch faster!". */

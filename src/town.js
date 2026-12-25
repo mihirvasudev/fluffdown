@@ -7,7 +7,7 @@ import { PLACES, SAY, ACTS, SNOWBALL, aimAt, hit, placeAt, roll, stand, step } f
 import { nameText } from '../shared/catalog.js';
 import { GAMES, isGame } from '../shared/games.js';
 import { act, picks } from './picks.js';
-import { seedPic } from './seedpics.js';
+import { seedPic } from './seedpics.js'; import { safe } from './oops.js';
 /** The planting ring is its own download, and stays away at Christmas, when the tree stands there. */
 let ring = null; const bring = () => (ring ||= import('./plot.js').then((m) => m.Plot, () => { ring = null; return null; })); if (!XMAS) bring();
 /** The town square on screen. Everyone is a paper cut-out walking the same rules the server walks. */
@@ -45,7 +45,7 @@ export class Town {
     $('#ts', g).onclick = () => this.list(SAY, (i) => { this.send({ t: 'say', i }); this.speak(this.me, i); }); $('#tm', g).onclick = () => this.list(DO, (i) => { if (i === SNOWBALL) return this.snowball(); this.send({ t: 'act', i }); this.act(this.me, i); }); if (XMAS) $('#tb', g).onclick = () => { this.menu?.remove(); this.menu = null; this.snowball(); };
     g.querySelector('.tdo').onclick = (e) => { if (e.target.closest('button')) this.press(); };
   }
-  list(words, fn) { const same = this.menu?.words === words; this.menu?.remove(); this.menu = null; if (same) return; const d = document.createElement('div'); d.className = 'saylist panel'; d.words = words; d.innerHTML = words.map((w, i) => `<button data-i="${i}">${w}</button>`).join(''); d.onclick = (e) => { const i = e.target.dataset.i; if (i === undefined || performance.now() - (this.lastSay || -9e3) < 1250) return; this.lastSay = performance.now(); fn(+i); d.remove(); this.menu = null; }; $('#game-ui').append(d); this.menu = d; }
+  list(words, fn) { const same = this.menu?.words === words; this.menu?.remove(); this.menu = null; if (same) return; const d = document.createElement('div'); d.className = 'saylist panel'; d.words = words; d.innerHTML = words.map((w, i) => `<button data-i="${i}">${w}</button>`).join(''); d.onclick = (e) => { const i = e.target.closest('[data-i]')?.dataset.i; /* closest: a browser that translates the page puts elements of its own inside our buttons */ if (i === undefined || performance.now() - (this.lastSay || -9e3) < 1250) return; this.lastSay = performance.now(); fn(+i); d.remove(); this.menu = null; }; $('#game-ui').append(d); this.menu = d; }
   /** The one button above the games, and the space bar: whatever stands on it. */
   press(key) { const say = this.doing && PLACES[this.place]?.say && !isGame(this.place) && this.doing === this.place; if (say) return this.use(this.place); if (this.plot?.press(key) || !key) return; if (isGame(this.place)) this.ui.go(this.place); }
   use(k) { if (k === 'lolly') { this.send({ t: 'lolly' }); this.app.audio.fx('grade', 2); } else if (k) this.ui.use(k); }
@@ -78,9 +78,9 @@ export class Town {
   give(p, i) { p.lol?.removeFromParent(); const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.17, 4, 10), new THREE.MeshBasicMaterial({ color: LOLLY[i] || LOLLY[1] })); const s = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.3, 0.04), new THREE.MeshBasicMaterial({ color: '#c98b5a' })); s.position.y = -0.28; m.add(s); p.lol = m; this.g.add(m); }
   gone(id) { const p = this.ps.get(id); if (!p) return; this.plot?.gone(p); this.people.drop(p.m); p.s.removeFromParent(); p.lol?.removeFromParent(); p.el.remove(); p.bub?.remove(); this.ps.delete(id); if (this.sel === p) this.closeCard(); }
   msg(m) {
-    if (m.t === 'news') { for (const x of m.l) this.msg(x); return true; }
+    if (m.t === 'news') { for (const x of m.l) safe(() => this.msg(x)); return true; } // one piece of news that this page cannot show does not cost it the others
     const p = this.ps.get(m.id);
-    if (m.t === 'town') { for (const id of [...this.ps.keys()]) this.gone(id); this.meId = m.you; this.me = null; for (const c of m.all) this.add(c, c.id === m.you); this.me = this.ps.get(m.you); this.inv?.drop(); Object.assign(this.ball, m.ball); this.cam(true); this.count(); if (this.plot) this.plot.msg(m); else if (!XMAS) this.early = [[m, performance.now()]]; }
+    if (m.t === 'town') { for (const id of [...this.ps.keys()]) this.gone(id); this.meId = m.you; this.me = null; for (const c of m.all) safe(() => this.add(c, c.id === m.you)); this.me = this.ps.get(m.you); this.inv?.drop(); Object.assign(this.ball, m.ball); this.cam(true); this.count(); if (this.plot) this.plot.msg(m); else if (!XMAS) this.early = [[m, performance.now()]]; }
     else if (m.t === 'in') { this.add(m.p); this.count(); } else if (m.t === 'out') { this.gone(m.id); this.count(); }
     else if (m.t === 'walk') { if (p) { p.ex = m.x - p.x; p.ez = m.z - p.z; if (Math.hypot(p.ex, p.ez) > 4) { p.x = m.x; p.z = m.z; p.ex = p.ez = 0; p.m.userData.born = performance.now(); } p.tx = m.tx; p.tz = m.tz; } }
     else if (m.t === 'say') this.speak(p, m.i); else if (m.t === 'act') this.act(p, m.i); else if (m.t === 'lolly') { if (p) this.give(p, m.i); }
@@ -90,7 +90,7 @@ export class Town {
     else if (['plant', 'noplant', 'wake', 'ring', 'seed'].includes(m.t)) { if (this.plot) this.plot.msg(m); else if (!XMAS) this.early.push([m, performance.now()]); }
     else return false; return true;
   }
-  count() { const n = [...this.ps.values()].filter((p) => !p.bot).length; $('.here').textContent = n > 1 ? `${n} people here` : 'Just you and the robots'; }
+  count() { const n = [...this.ps.values()].filter((p) => !p.bot).length; const h = $('.here'); if (h) h.textContent = n > 1 ? `${n} people here` : 'Just you and the robots'; }
   // ---- moving ----
   send(m) { this.ui.send(m); }
   go(x, z) { if (!this.me) return; if (this.plot) this.plot.goal = null; this.sent = performance.now(); [this.me.tx, this.me.tz] = stand(x, z); this.send({ t: 'walk', x: this.me.tx, z: this.me.tz }); this.mark.position.set(this.me.tx, 0.06, this.me.tz); this.markT = 0.6; }
@@ -110,7 +110,7 @@ export class Town {
     const tw = Math.floor(this.t * 9), M = this.winter?.marks; let folk = 0;
     const away = now - (this.seenAt || now), gone = Math.min(1, away / 1000); this.seenAt = now; // walking goes by the real clock, also when pictures are slow
     let mx = -1e4, my = 0, mh = 0; const debut = this.plot?.debut; if (this.me && !XMAS) { const v = (this.v3 ||= new THREE.Vector3()), a = W.project(v.set(this.me.x, 0, this.me.z + 0.35)); [mx, my] = a; mh = my - W.project(v.set(this.me.x, 2.3, this.me.z))[1]; } // no robot's name lies across yourself, nor over your very first plant
-    for (const p of this.ps.values()) {
+    for (const p of this.ps.values()) safe(() => { // whoever cannot be drawn does not freeze the others
       if (away > 5000) { p.x = p.tx; p.z = p.tz; } const e = Math.hypot(p.ex || 0, p.ez || 0); if (e > 0.01) { const k = Math.min(1, 3 * gone, 2.5 * gone / e); p.x += p.ex * k; p.z += p.ez * k; p.ex *= 1 - k; p.ez *= 1 - k; } // a small correction from the server is walked off, never jumped
       const ox = p.x, oz = p.z, mv = step(p, gone), dx = p.x - ox, dz = p.z - oz, pl = mv ? null : placeAt(p.x, p.z), m = p.m, u = m.material.uniforms; if (Math.abs(dx) > 0.004) p.face = Math.sign(dx); if (mv && Math.hypot(dx, dz) > 0.002) p.back = dz < -Math.abs(dx) * 0.6;
       let f = mv ? (p.back ? F.walkBack : F.walk)[(tw + p.id) % 2] : F.stand, y = mv ? Math.abs(Math.sin(this.t * 14 + p.id)) * 0.1 : 0, r = mv ? Math.sin(this.t * 14 + p.id) * 0.06 : 0, sx = 1, sy = 1; const br = mv ? 0 : Math.sin(beat * Math.PI * 2) * 0.015; sy += br; sx -= br;
@@ -127,10 +127,10 @@ export class Town {
       const born = m.visible ? Math.min(1, (now - m.userData.born) / 260) : 0, pop = born < 1 ? 1 + Math.sin(born * 3.1) * 0.3 : 1; u.f.value = f; u.flip.value = p.face; u.glow.value = this.sel === p ? 0.25 : 0; m.position.set(p.x, y, p === this.me ? p.z + 0.14 : p.z); m.quaternion.copy(W.cam.quaternion); m.rotateZ(-r); m.scale.set(sx * born * (2 - pop), sy * born * pop, 1); p.s.position.set(p.x, 0.05, p.z); p.s.scale.setScalar(Math.max(0.35, 1.1 - y * 0.25) * born);
       if (p.lol) { p.lol.position.set(p.x + p.face * 0.62, y + 1.15 + Math.sin(this.t * 3 + p.id) * 0.04, p.z + 0.5); p.lol.visible = m.visible; }
       const [X, Y] = W.project(new THREE.Vector3(p.x, 0, p.z + 0.35)), on = X > -80 && X < innerWidth + 80 && Y > 0 && Y < innerHeight + 60; const dim = p.bot && !XMAS && this.sel !== p && this.me && (debut || Math.hypot(p.x - this.me.x, p.z - this.me.z) > 6 || (Math.abs(X - mx) < 95 && Y > my - mh && Y < my + 34)); p.el.style.display = on && m.visible && !dim && !(this.winter && p !== this.me && this.sel !== p && this.behind(p)) ? '' : 'none'; if (on) p.el.style.transform = `translate(${X.toFixed(1)}px,${Y.toFixed(1)}px) translate(-50%,4px)`; if (p.bub) { const [bx, by] = W.project(new THREE.Vector3(p.x, y + 2.35, p.z)); p.bub.style.display = on ? '' : 'none'; p.bub.style.left = `${Math.max(80, Math.min(innerWidth - 80, bx))}px`; p.bub.style.top = `${Math.max(120, by)}px`; }
-    }
+    });
     const lost = this.plot?.update(dt); if (lost) for (const p of this.ps.values()) { p.el.style.display = 'none'; if (p.bub) p.bub.style.display = 'none'; } // the big face is not covered by names or words
     const b = this.ball; if (b.nx !== undefined) { const k = 1 - Math.exp(-dt * 12), ax = b.x, az = b.z; b.x += (b.nx - b.x) * k; b.z += (b.nz - b.z) * k; b.m.rotation.x += (b.z - az) / 0.55; b.m.rotation.z -= (b.x - ax) / 0.55; } else if (this.local) roll(b, 0); b.vh -= 11 * dt; b.h += b.vh * dt; if (b.h < 0) { b.h = 0; b.vh = b.vh < -1.5 ? -b.vh * 0.55 : 0; } b.m.position.set(b.x, 0.55 + b.h, b.z); this.shade.position.set(b.x, 0.05, b.z);
-    if (this.me) { const k = placeAt(this.me.x, this.me.z); if (k !== this.place) { this.place = k; document.querySelectorAll('.play .big').forEach((b) => b.classList.toggle('here_', b.dataset.g === k)); } const say = isGame(k) ? null : PLACES[k]?.say, own = this.plot?.say(), live = own && (own[0] === 'flap' || own[0] === 'boop') ? own : say ? [k, () => `<button class="btn go">${say}</button>`] : own, now_ = live ? live[0] : null; if (now_ !== this.doing) { this.doing = now_; $('.tdo').innerHTML = live ? live[1]() : ''; if (live && !/^(rest|dots)/.test(now_)) A.fx('pop'); } this.ring.visible = !!this.sel; if (this.sel) this.ring.position.set(this.sel.x, 0.07, this.sel.z); } this.markT = (this.markT || 0) - dt; this.mark.visible = this.markT > 0; this.mark.scale.setScalar(1 + Math.max(0, this.markT) * 1.2);
+    if (this.me) { const k = placeAt(this.me.x, this.me.z); if (k !== this.place) { this.place = k; document.querySelectorAll('.play .big').forEach((b) => b.classList.toggle('here_', b.dataset.g === k)); } const say = isGame(k) ? null : PLACES[k]?.say, own = this.plot?.say(), live = own && (own[0] === 'flap' || own[0] === 'boop') ? own : say ? [k, () => `<button class="btn go">${say}</button>`] : own, now_ = live ? live[0] : null; if (now_ !== this.doing) { this.doing = now_; const b = $('.tdo'); if (b) b.innerHTML = live ? live[1]() : ''; if (live && !/^(rest|dots)/.test(now_)) A.fx('pop'); } this.ring.visible = !!this.sel; if (this.sel) this.ring.position.set(this.sel.x, 0.07, this.sel.z); } this.markT = (this.markT || 0) - dt; this.mark.visible = this.markT > 0; this.mark.scale.setScalar(1 + Math.max(0, this.markT) * 1.2);
     { const at = this.me && placeAt(this.me.x, this.me.z), near = at === 'fight'; for (const f of W.townG.userData.moves) f(this.t, W.calm, near, this.me); if (near && !this.rang) A.fx('bell'); this.rang = near; } for (const s of W.townG.userData.spin) s.rotation.y = Math.floor(this.t * 12) / 12 * 1.4; if (this.winter) { this.winter.update(this.t, dt, folk); if (!this.rung && A.on && this.me && Math.hypot(this.me.x, this.me.z) < 4) { this.rung = true; A.fx('sleigh'); } } else if (Math.random() < dt * 5) W.sparks.emit({ at: this.plot?.sib?.spout(this.drip) ? this.drip : SPOUT, n: 2, colors: ['#bfeaf6', '#4fc3e8'], size: 0.22, speed: 1.2, up: 3.2, life: 0.8, shape: 0, gravity: 9, drag: 0.6 });
     this.cam(); W.update(dt, beat, A.playing ? A.kickNow() * 0.3 : 0, A.on ? A.levels() : null);
   }

@@ -5,6 +5,7 @@ import { GAMES, isGame, referee, tale } from '../shared/games.js';
 import { Robot } from '../shared/robot.js';
 import { SAY, PLACES, placeAt, stand } from '../shared/town.js';
 import { SONGS } from '../shared/songs.js';
+import { lucky } from '../src/stats.js';
 
 const here = (p) => new URL(`../${p}`, import.meta.url), plain = (s) => typeof s === 'string' && s.length > 0 && !/[—"<>]|\w'\w/.test(s);
 
@@ -36,6 +37,10 @@ for (const game of Object.keys(GAMES)) test(`${game}: starts, robots play it, an
     assert.ok(['win', 'lose', 'tie', null, undefined].includes(M.m.outcome?.(i))); said(tale(game, e, i));
   }
   assert.ok(M.m.p.every((p) => Number.isFinite(p.score) && Number.isFinite(p.best)), 'the ranking can read it'); assert.ok(Math.max(...M.m.p.map((p) => p.best)) >= 1, 'somebody really played');
+});
+for (const game of Object.keys(GAMES)) test(`${game}: the page notices the first thing that goes right for you`, (t) => { // for the counting: src/stats.js only knows the referee's words, so a new referee must not lose it
+  const go = fast(t), M = robots(game); go(() => M.ended(), 45 * 60000); M.stop(); const end = M.out[0].find((x) => x.t === 'end');
+  for (const me of [0, 1]) { const n = M.out[me].filter((x) => lucky(game, x, me)).length; if (game === 'tennis' || game === 'blast') assert.equal(n, end.scores[me]); else assert.equal(n > 0, end.stats[me].best > 0); } assert.ok(M.out[0].some((x) => lucky(game, x, 0) || lucky(game, x, 1)));
 });
 /** Everything the end screens print is there, short and clean. */
 function said(T) {

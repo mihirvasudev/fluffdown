@@ -7,6 +7,7 @@ import { createSound } from './sound.js';
 import { WAYS, SPOKEN } from './words.js';
 import { stayAwake } from '../phone.js';
 import { REST } from '../camrest.js';
+import { safe } from '../oops.js';
 const $ = (s) => document.querySelector(s), canvas = $('#c'), front = $('#front'), q = new URLSearchParams(location.search), calm = matchMedia('(prefers-reduced-motion:reduce)').matches || q.has('calm');
 /** No graphics, no notebook: one drawn man who is sorry, and the way back to the game. */
 function sorry(e) { console.warn('no graphics', e?.message); document.body.classList.add('pg-sorry'); $('#front').innerHTML = `<h1>YOUR TURN</h1><svg viewBox="0 0 120 150" aria-hidden="true" fill="none" stroke="#2140ad" stroke-width="4" stroke-linecap="round"><circle cx="60" cy="42" r="26"/><path d="M51 40v3M69 40v3M52 56q8-6 16 0M55 15l-4-9M60 14V4M65 15l5-8M60 68c-16 0-20 20-19 38h38c1-18-3-38-19-38M42 78q-20 10-8 24M78 78q20 10 8 24M52 106v30h-9M68 106v30h9"/></svg><a href="/" aria-label="${SPOKEN.back}">&larr; Fluffdown</a>`; }
@@ -31,10 +32,10 @@ $('#go').onclick = begin; addEventListener('keydown', (e) => { if (!run && !e.re
 /** One picture of the game: dt may be long after a hiccup, the rules get it in small bites. */
 function advance(dt) {
   const inp = bot && run ? bot(S, dt) : hands.read(dt); if (bot) $('.pg-hand')?.classList.toggle('on', run && !!inp.hand); // in films one sees the button being pressed
-  if (run) for (let left = Math.min(dt, 0.25); left > 1e-6; left -= 0.05) { step(S, inp, Math.min(left, 0.05)); for (const e of S.ev) { look.event(e, S); sound.event(e, S); if (e.k === 'end') setTimeout(finish, 0); } } else if (S.phase === 'done') step(S, IDLE, Math.min(dt, 0.05)); // the last picture settles behind the button
-  if (away !== (S.phase === 'old' || (S.phase === 'land' && S.pt > 1))) { away = !away; $('.pg-hand')?.classList.toggle('away', away); } /* he has landed: nothing to press any more */ hands.sync(S.me.yaw, S.me.pitch); hands.hint(run ? S.hint : ''); hands.progress(run && S.phase === 'empty' ? S.empty.hold / TUNE.stay : null); sound.tick(S, dt); see(V, S, innerWidth / innerHeight, dt);
+  if (run) for (let left = Math.min(dt, 0.25); left > 1e-6; left -= 0.05) { step(S, inp, Math.min(left, 0.05)); for (const e of S.ev) { safe(() => look.event(e, S)); safe(() => sound.event(e, S)); if (e.k === 'end') setTimeout(finish, 0); } } else if (S.phase === 'done') step(S, IDLE, Math.min(dt, 0.05)); // the last picture settles behind the button
+  if (away !== (S.phase === 'old' || (S.phase === 'land' && S.pt > 1))) { away = !away; $('.pg-hand')?.classList.toggle('away', away); } /* he has landed: nothing to press any more */ hands.sync(S.me.yaw, S.me.pitch); hands.hint(run ? S.hint : ''); hands.progress(run && S.phase === 'empty' ? S.empty.hold / TUNE.stay : null); safe(() => sound.tick(S, dt)); see(V, S, innerWidth / innerHeight, dt);
 }
-function frame(t) { requestAnimationFrame(frame); const dt = Math.min((t - last) / 1000, 0.25); last = t; if (paused || hold || dt <= 0) return; advance(dt); look.draw(S, V, dt); }
+function frame(t) { requestAnimationFrame(frame); const dt = Math.min((t - last) / 1000, 0.25); last = t; if (paused || hold || dt <= 0) return; safe(() => advance(dt)); safe(() => look.draw(S, V, dt)); } // one broken part never stops the pictures
 addEventListener('resize', () => look.resize()); document.addEventListener('visibilitychange', () => { paused = document.hidden; sound.pause(paused); last = performance.now(); /* a page nobody looks at sees nobody either */ if (paused) hands.rest(); else if (run) hands.wake(); }); look.resize(); requestAnimationFrame((t) => { last = t; frame(t); });
 if (import.meta.env.DEV || q.has('test')) window.__page = { get S() { return S; }, V, look, hands, begin, set bot(b) { bot = b; }, set hold(h) { hold = h; }, /** for films: so many seconds at once, then one picture */ go(sec, fps = 60, to = null) { hold = true; for (let i = 0; i < sec * fps && !to?.(S); i++) { advance(1 / fps); look.tick?.(S, V, 1 / fps); } look.draw(S, V, 0.0001); return S.t; } };
 // Phones sometimes take the graphics away from a page in the background. If they don't come back, start again.

@@ -46,7 +46,7 @@ class Line {
   /** Is it still alive? Find out now, not in ten seconds. */
   poke(ms = 2500) { if (this.over) return; const t = perf(); this.raw({ t: 'ping', c: t }); setTimeout(() => { if (this.heard < t) this.end(0, AWAY); }, ms); }
 }
-const TOLD = ['start', 'ev', 'end'], HOME = ['ready', 'ev', 'pose', 'emote', 'leave'], AFRESH = ['town', 'queue', 'robot', 'create', 'join', 'quit'], AGAIN = 5 * 60000; // the last one: how often we look how far the match servers are
+const TOLD = ['start', 'ev', 'end'], HOME = ['ready', 'ev', 'pose', 'emote', 'leave'], AFRESH = ['town', 'queue', 'robot', 'create', 'join', 'quit'], AGAIN = 5 * 60000, LOOKS = [4000, 12000]; // the last two: how often we look how far the match servers are, and how soon after the first two looks
 /** Connection to the game server. `now()` is the shared clock. */
 export class Net {
   constructor(onMsg) {
@@ -88,8 +88,12 @@ export class Net {
   }
 
   // ---------- match servers ----------
-  /** How far is each match server? Measured quietly a moment after arriving and again every few minutes (never during a match), and told to home, which picks the best one for both players. */
-  scout(wait = 1200) { clearTimeout(this.S); if (this.relays?.length) this.S = setTimeout(async () => { if (this.far || this.playing) return this.scout(5000); if (!this.near || perf() - this.nearAt > AGAIN * 0.9) { const o = {}, was = this.was; await Promise.all(this.relays.map(async ({ id, url }) => { const v = await howFar(url); if (v !== null) o[id] = v; })); if (was !== this.was) return; this.nearAt = perf(); was.push(o); if (was.length > 3) was.shift(); this.near = {}; for (const id in o) this.near[id] = Math.min(...was.map((x) => x[id] ?? 1e4)); } if (Object.keys(this.near).length) this.send({ t: 'near', ms: this.near }); this.scout(AGAIN); }, wait); this.S?.unref?.(); }
+  /**
+   * How far is each match server? Told to home, which picks the best one for both players. Never measured during a match.
+   * A crowded line answers late, and just after arriving it is at its most crowded, with all the sounds coming in: one look there can turn 80 ms into a second, and then the first match is played on the other side of the world.
+   * So on every new network we look three times in the first half minute and believe the quickest answer. After that every few minutes will do.
+   */
+  scout(wait = 300) { clearTimeout(this.S); if (this.relays?.length) this.S = setTimeout(async () => { if (this.far || this.playing) return this.scout(5000); if (this.looking) return; /* it calls again when it is done */ if (!this.near || this.was.length <= LOOKS.length || perf() - this.nearAt > AGAIN * 0.9) { const o = {}, was = this.was; this.looking = true; await Promise.all(this.relays.map(async ({ id, url }) => { const v = await howFar(url); if (v !== null) o[id] = v; })); this.looking = false; if (was !== this.was) return this.scout(0); /* another network by now */ this.nearAt = perf(); was.push(o); if (was.length > LOOKS.length + 1) was.shift(); this.near = {}; for (const x of was) for (const id in x) this.near[id] = Math.min(this.near[id] ?? 1e4, x[id]); } if (Object.keys(this.near).length) this.send({ t: 'near', ms: this.near }); this.scout(LOOKS[this.was.length - 1] ?? AGAIN); }, wait); this.S?.unref?.(); }
   /**
    * The line for one match. Home may name a match server closer to both players (`at`); then only the match itself goes there.
    * If that server cannot be reached, or is lost, the match simply carries on at home. The game never needs to know.
