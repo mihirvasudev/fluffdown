@@ -3,13 +3,13 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import fs
 import WebSocket from 'ws';
 import { apart, atHome, hosts, lines } from '../src/line.js'; import { Net, dial } from '../src/net.js'; import { Stats as Page } from '../src/stats.js'; import { lineMeta } from '../vite.config.js'; import { files, guard, lineNames, versionOf } from '../server/files.js'; import { below, netKey, ours } from '../server/wire.js';
 const nap = (ms) => new Promise((r) => setTimeout(r, ms)), read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), port = () => new Promise((r) => { const s = net.createServer().listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
-const LINE = 'live.fluffdown.com', APP = 'fluffdown.azurewebsites.net', META = `${LINE} ${APP}`, HTML = '<!doctype html>\n<head>\n<meta charset="utf-8" />\n<script async src="/line.js"></script>\n<script type="module" crossorigin src="/assets/index-abc.js"></script>\n</head>';
+const LINE = 'live.fluffdown.com', APP = 'fluffdown.azurewebsites.net', META = `${LINE} ${APP}`, HTML = '<!doctype html>\n<head>\n<meta charset="utf-8" />\n<script async src="/line.js"></script>\n<script async type="module" crossorigin src="/assets/index-abc.js"></script>\n</head>'; // the scripts to the letter as the build writes them
 /** The page stands at this address and has this in its head. */
 const stand = (t, href, meta) => { const was = ['document', 'location', 'WebSocket', '__early'].map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]); t.after(() => { for (const [k, d] of was) d ? Object.defineProperty(globalThis, k, d) : delete globalThis[k]; }); const u = new URL(href), at = { protocol: u.protocol, host: u.host, hostname: u.hostname }; Object.defineProperty(globalThis, 'location', { value: at, configurable: true, writable: true }); globalThis.document = { querySelector: (q) => (q === 'meta[name=line]' && meta ? { content: meta } : null) }; return at; };
 
 // ---------- the page ----------
 test('only a page of the family uses the other name, and the two places that know the rule agree', (t) => {
-  const two = [LINE, APP], early = (at) => { const all = []; vm.runInNewContext(read('public/line.js'), { window: { document }, document, location: at, setTimeout: () => {}, WebSocket: class { constructor(u) { all.push(u); } } }); assert.equal(all.length, 1); return all[0]; };
+  const two = [LINE, APP], early = (at) => { const all = []; vm.runInNewContext(read('public/line.js'), { window: { document }, document, location: at, setTimeout: () => {}, WebSocket: class { constructor(u) { all.push(u); } close() {} } }); assert.equal(all.length, 1); return all[0]; };
   for (const [meta, href, want] of [
     [META, 'https://fluffdown.com/', two], [META, 'https://www.fluffdown.com/?room=ABCDE', two], [META, 'https://try.fluffdown.com/', two], [META, 'https://fluffdown.com:8443/', two], // the page, and everything under it
     [META, `https://${APP}/`, [APP]], [META, 'http://localhost:5190/', ['localhost:5190']], [META, 'http://192.168.1.20:5190/', ['192.168.1.20:5190']], [META, 'https://some-new-words.trycloudflare.com/', ['some-new-words.trycloudflare.com']], [META, 'https://game.example.org/', ['game.example.org']], // Azure's own name, this computer, a phone at home, a phone through a tunnel, somebody's own copy
@@ -39,6 +39,21 @@ test('the second knock goes to the second name, and whichever opens first wins',
 test('the game takes over the line that public/line.js opened, and knows the second name', async (t) => {
   stand(t, 'https://fluffdown.com/', META); let all = knocks(() => null); const early = (globalThis.__early = new WebSocketNow(lines()[0])), net = new Net(() => {}), p = net.connect({}).catch(() => {}); await nap(2300); assert.deepEqual(all.map((x) => x.url), [`wss://${LINE}/play`, `wss://${APP}/play`]); assert.equal(all[0], early, 'no third line'); assert.equal(globalThis.__early, null);
   all[1].readyState = 1; all[1].onopen(); await nap(5); all[1].onmessage({ data: '{"t":"hello","v":"x"}' }); await p; assert.equal(net.line.ws, all[1]); assert.ok(all[0].shut); clearTimeout(net.S); net.line.end();
+});
+test('on a very slow line public/line.js knocks again before home hangs up, a few times, and not once the game has the line', (t) => {
+  const at = stand(t, 'https://fluffdown.com/', META), begin = () => { const all = [], w = { document }, T = []; vm.runInNewContext(read('public/line.js'), { window: w, document, location: at, setTimeout: (f, ms) => { assert.ok(ms < 10000, 'home hangs up after ten seconds'); T.push(f); }, WebSocket: class { constructor(url) { this.url = url; all.push(this); } close() { this.shut = true; } } }); return { all, w, T }; };
+  const a = begin(); a.T.shift()(); assert.equal(a.all.length, 2); assert.ok(a.all[0].shut); assert.equal(a.w.__early, a.all[1]); assert.equal(a.all[1].url, lines()[0]); a.w.__early = null; a.T.shift()(); assert.equal(a.all.length, 2, 'the game has it now'); assert.ok(!a.all[1].shut); assert.equal(a.T.length, 0);
+  const b = begin(); while (b.T.length) b.T.shift()(); assert.equal(b.all.length, 5, 'not for ever'); assert.ok(b.all.every((x) => x.shut)); assert.equal(b.w.__early, null);
+});
+test('nobody at the names of the line: every other time the page knocks at its own address, too, and a home that went back to an old version lets it in there', async (t) => {
+  stand(t, 'https://fluffdown.com/', META); const own = 'wss://fluffdown.com/play', [a, b] = lines(); assert.deepEqual([lines(1), lines(2)], [[a, own], [a, b]]); let yes = false; const all = knocks((u) => ({ ok: yes && u === own, ms: 1 })), net = new Net(() => {}), urls = () => all.splice(0).map((x) => x.url);
+  await assert.rejects(net.connect({})); assert.deepEqual(urls(), [a, b], 'the first time as always'); await assert.rejects(net.connect({})); assert.deepEqual(urls(), [a, own]); await assert.rejects(net.connect({})); assert.deepEqual(urls(), [a, b]);
+  yes = true; const p = net.connect({}); for (let i = 0; i < 400 && !net.up; i++) await nap(5); assert.equal(net.line.ws.url, own); net.line.ws.onmessage({ data: '{"t":"hello","v":"old"}' }); await p; assert.equal(net.lost, 0, 'and from here on as always'); net.line.end();
+  stand(t, 'https://game.example.org/', META); assert.deepEqual([lines(0), lines(1)].map((l) => new Set(l).size), [1, 1], 'where the page is home there is only one address');
+});
+test('whoever asks for a robot before home has said hello waits for it, so that the town does not take the match away again', async (t) => {
+  stand(t, 'https://fluffdown.com/', ''); knocks(() => ({ ok: true, ms: 1 })); const net = new Net(() => {}), did = [], town = net.connect({}).then(() => did.push('town')); for (let i = 0; i < 400 && !net.up; i++) await nap(5); assert.ok(net.up, 'the line is open'); const robot = net.connect({}).then(() => did.push('robot')); await nap(30); assert.deepEqual(did, [], 'and home has not said a word yet');
+  net.line.ws.onmessage({ data: '{"t":"hello","v":"x"}' }); await Promise.all([town, robot]); assert.deepEqual(did, ['town', 'robot']); await net.connect({}); net.line.end();
 });
 function WebSocketNow(url) { return new globalThis.WebSocket(url); }
 
@@ -86,6 +101,7 @@ test('whoever comes through Cloudflare is counted as himself, and nobody else ca
   for (const edge of ['104.16.5.5', '203.0.113.9, 104.16.5.5', '104.16.5.5:51234', '::ffff:172.64.0.1', '[2606:4700::6810:1]:443', '2a06:98c7:ffff::1', '104.27.255.255', '131.0.75.255']) { assert.equal(via(edge, '198.51.100.7'), at('198.51.100.7'), edge); assert.equal(via(edge, '2001:db8:1:2:3::4'), at('2001:db8:1:2:ffff::1'), edge); assert.equal(via(edge), at(edge), 'it does not say'); assert.equal(via(edge, 'nonsense'), at(edge)); assert.equal(via(edge, ''), at(edge)); }
   for (const liar of ['203.0.113.9', '104.16.5.5, 203.0.113.9', '104.15.255.255', '104.28.0.0', '172.72.0.0', '131.0.76.0', '2606:4701::1', '2a06:98c8::1', 'nonsense', '127.0.0.1']) assert.equal(via(liar, '198.51.100.7'), at(liar), `${liar} is not one of theirs`);
   assert.equal(who({ 'x-forwarded-for': '104.16.5.5', 'cf-connecting-ip': '198.51.100.7' }, false), who({}, false), 'no trusted front door: only the socket counts'); assert.equal(who({ 'cf-connecting-ip': '198.51.100.7' }, false, '104.16.5.5'), who({}, false, '104.16.5.5')); assert.equal(who({ 'cf-connecting-ip': '198.51.100.7' }, true, '104.16.5.5'), at('198.51.100.7'), 'Cloudflare itself at the door'); assert.notEqual(at('198.51.100.7'), at('198.51.100.8'));
+  for (const c of ['198.51.100.7', '2001:db8::1']) assert.equal(who({ 'x-forwarded-for': '172.70.1.2', 'cf-worker': 'stranger.example', 'cf-connecting-ip': c }), at('172.70.1.2'), 'somebody else’s script at Cloudflare may write there what it likes');
 });
 
 // ---------- match servers ----------

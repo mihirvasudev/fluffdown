@@ -55,7 +55,7 @@ const newKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint
 /** Connection to the game server. `now()` is the shared clock. */
 export class Net {
   constructor(onMsg) {
-    this.onMsg = onMsg; this.clock = new Clock(); this.up = false; this.near = null; this.was = []; this.missed = this.room = false;
+    this.onMsg = onMsg; this.clock = new Clock(); this.up = false; this.near = null; this.was = []; this.missed = this.room = false; this.lost = 0;
     if (typeof addEventListener === 'function') { addEventListener('online', () => this.poke()); navigator.connection?.addEventListener?.('change', () => { this.poke(1200); this.near = null; this.was = []; this.scout(4000); }); } // from wifi to mobile: the old line is usually gone
   }
   get rtt() { return this.clock.rtt; } get off() { return this.clock.off; }
@@ -65,17 +65,17 @@ export class Net {
   /** Is an island of this browser kept on the server? */
   get keeps() { return !!homeKey(); }
   connect(profile) {
-    this.profile = profile; const hello = () => ({ t: 'hello', n: 1, isle: 1, token: this.token(), profile: this.profile, ...(homeKey() ? { h: homeKey() } : {}), ...about(), ...(this.missed ? { back: true, ...(this.seat ? { got: this.seat.got } : {}) } : {}) }); if (this.up) { this.send(hello()); return Promise.resolve(); } if (this.p) return this.p;
+    this.profile = profile; const hello = () => ({ t: 'hello', n: 1, isle: 1, token: this.token(), profile: this.profile, ...(homeKey() ? { h: homeKey() } : {}), ...about(), ...(this.missed ? { back: true, ...(this.seat ? { got: this.seat.got } : {}) } : {}) }); if (this.up) this.send(hello()); if (this.p) return this.p; // the line may be open while home has not said hello yet: then everybody waits for it. A robot that is asked for before the town would be sent away again by the town
     return (this.p = (async () => {
       const early = globalThis.__early; globalThis.__early = null; // the page opened a line before this code had even arrived
       try {
-        const [url, other] = lines(), ws = await dial(url, { other, first: early && early.readyState < 2 ? early : null, ...(this.seat ? { ms: 3000, again: 900 } : {}) });
+        const [url, other] = lines(this.lost), ws = await dial(url, { other, first: early && early.readyState < 2 ? early : null, ...(this.seat ? { ms: 3000, again: 900 } : {}) });
         await new Promise((ok, no) => {
           const to = setTimeout(() => L.end(), 7000); let known = false;
-          const L = this.line = new Line(ws, { clock: this.clock, hear: (m) => { if (m.t === 'hello') { clearTimeout(to); known = true; if (m.relays) this.relays = m.relays; ok(); } if (m.t === 'home') { this.far?.back(); return; } if (m.t === 'still') { this.missed = false; this.seated(true); return; } if (m.t === 'lost') { if (this.seat) this.offline(); return; } this.count(m); if (m.t === 'left') this.far?.stop(); if (m.t === 'room') this.room = true; if (m.t === 'room' || m.t === 'match') this.missed = false; if (m.t === 'key') { this.keep(); return; } if (m.t === 'nohome') { this.bye = !!m.later; if (m.ok) try { localStorage.removeItem(HOMEKEY); } catch {} } if (m.t === 'hello' && this.bye) this.send({ t: 'nohome', sure: true }); /* the server was started again before it had deleted our home: ask once more */ this.onMsg(m); if (m.t === 'hello' && m.relays) this.scout(); }, lost: () => { clearTimeout(to); this.up = false; this.p = null; this.line = null; no(new Error('offline')); if (!known) return; if (this.far?.in) { this.missed = true; this.rejoin(); } else if (this.playing?.on) this.hold(); else this.offline(); } });
+          const L = this.line = new Line(ws, { clock: this.clock, hear: (m) => { if (m.t === 'hello') { clearTimeout(to); known = true; this.lost = 0; if (m.relays) this.relays = m.relays; ok(); } if (m.t === 'home') { this.far?.back(); return; } if (m.t === 'still') { this.missed = false; this.seated(true); return; } if (m.t === 'lost') { if (this.seat) this.offline(); return; } this.count(m); if (m.t === 'left') this.far?.stop(); if (m.t === 'room') this.room = true; if (m.t === 'room' || m.t === 'match') this.missed = false; if (m.t === 'key') { this.keep(); return; } if (m.t === 'nohome') { this.bye = !!m.later; if (m.ok) try { localStorage.removeItem(HOMEKEY); } catch {} } if (m.t === 'hello' && this.bye) this.send({ t: 'nohome', sure: true }); /* the server was started again before it had deleted our home: ask once more */ this.onMsg(m); if (m.t === 'hello' && m.relays) this.scout(); }, lost: () => { clearTimeout(to); this.up = false; this.p = null; this.line = null; no(new Error('offline')); if (!known) return; if (this.far?.in) { this.missed = true; this.rejoin(); } else if (this.playing?.on) this.hold(); else this.offline(); } });
           this.up = true; L.send(hello());
         });
-      } catch (e) { this.p = null; throw e; }
+      } catch (e) { this.p = null; this.lost++; throw e; }
     })());
   }
   now() { return this.clock.now(); }

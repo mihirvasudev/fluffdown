@@ -30,11 +30,11 @@ The page and its files can come from Cloudflare instead, near every visitor, whi
 You need your address at Cloudflare, leading to your Azure app, and a second name for home, the line: `live.your-site.com`, "DNS only", added to the app with a certificate of its own. `npm run azure` finds that name by itself and builds a page that calls home there. (`AZ_LINE` says other names, or `none`.)
 
 Once, in this order:
-1. `npx cf@1.3.0 auth login`, then `npm run edge -- --try`: the page at `try.your-site.com`, hidden from search engines. Look at it, play from there.
-2. `npm run edge` sends the page and its files. Nobody sees them yet.
-3. At dash.cloudflare.com, Workers Routes: six routes without a Worker, so that Cloudflare hands these on to home: `your-site.com/play*`, `/ranks*`, `/tally*`, `/healthz*`, `/relay*` and `/stats*`.
-4. SSL/TLS on "Full (strict)", "Always Use HTTPS" on, Browser Cache TTL on "Respect Existing Headers". Web Analytics, Rocket Loader, Email Obfuscation, Bot Fight Mode and Network Error Logging off: they put something into the page, stop a visitor with a question, or let browsers report to Cloudflare. Under Edge Certificates there must be an active one for `your-site.com`.
-5. DNS: the record of `your-site.com` from "DNS only" to "Proxied". Five minutes later: `npm run edge -- --check`.
+1. At dash.cloudflare.com, for the zone of `your-site.com`: SSL/TLS on "Full (strict)", "Always Use HTTPS" on, Browser Cache TTL on "Respect Existing Headers". Web Analytics, Rocket Loader, Email Obfuscation, Bot Fight Mode, Browser Integrity Check, Speed Brain and Network Error Logging off: they put something into the page, stop a visitor with a question, or make browsers do more than we ask. The next step checks these.
+2. `npx cf@1.3.0 auth login`, then `npm run edge -- --try`: the page at `try.your-site.com`, hidden from search engines. Look at it, play from there.
+3. `npm run edge` sends the page and its files. Nobody sees them yet.
+4. Workers Routes: six routes without a Worker, so that Cloudflare hands these on to home: `your-site.com/play*`, `/ranks*`, `/tally*`, `/healthz*`, `/relay*` and `/stats*`.
+5. SSL/TLS, Edge Certificates: there must be an active one for `your-site.com`. Then DNS: its record from "DNS only" to "Proxied". Five minutes later: `npm run edge -- --check`.
 
 Every new version goes home, match servers, page. Back goes the other way round:
 

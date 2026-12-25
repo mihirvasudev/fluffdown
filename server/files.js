@@ -26,6 +26,8 @@ export const PLAIN = { 'x-content-type-options': 'nosniff', 'referrer-policy': '
 export const keep = (url) => (/^\/(assets|mp\/\d[\w.-]*)\//.test(url) ? 'public,max-age=31536000,immutable' : url.endsWith('.html') || url === '/line.js' ? 'no-cache' : 'public,max-age=3600,s-maxage=86400,stale-while-revalidate=604800');
 /** The version of a file: the first 20 letters of its sha1. That of index.html is the version of the whole game, because every other file is named in there. The page works it out in the same way (src/newer.js). */
 export const versionOf = (body) => createHash('sha1').update(body).digest('base64url').slice(0, 20);
+/** The first script of a page. The build writes <script async type="module" crossorigin src="/assets/index-....js">, and what stands between may change. */
+export const entryOf = (html) => /<script\b[^>]*\btype="module"[^>]*\ssrc="([^"]+)"/.exec(html)?.[1];
 export function files(dist, host, relays = [], lines = []) {
   const page = path.join(dist, 'index.html'), html = fs.existsSync(page) ? fs.readFileSync(page, 'utf8') : '';
   const list = new Map(), safe = guard(host, relays, [...new Set([...lines, ...lineOf(html)])]), walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else if (!f.endsWith('.br')) add(f); } };
@@ -38,5 +40,5 @@ export function files(dist, host, relays = [], lines = []) {
     if ((req.headers['if-none-match'] || '').includes(x.tag)) return res.writeHead(304, h).end(); // a CDN may have repacked its copy; same content is same content
     res.writeHead(200, { ...h, 'content-length': br ? x.brSize : x.size, ...(br ? { 'content-encoding': 'br' } : {}) }); if (req.method === 'HEAD') return res.end(); const b = br ? x.sq : x.raw; if (b) return res.end(b); pipeline(fs.createReadStream(br ? `${x.f}.br` : x.f), res, () => {});
   };
-  send.version = list.get('/index.html')?.tag; send.entry = /<script type="module"[^>]* src="([^"]+)"/.exec(html)?.[1]; return send; // the fingerprint of the page, and its first script: every hello says both (src/newer.js)
+  send.version = list.get('/index.html')?.tag; send.entry = entryOf(html); return send; // the fingerprint of the page, and its first script: every hello says both (src/newer.js)
 }

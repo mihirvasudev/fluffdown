@@ -16,7 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { relayList, nameOk } from '../server/wire.js';
-import { lineNames, lineOf, versionOf } from '../server/files.js';
+import { entryOf, lineNames, lineOf, versionOf } from '../server/files.js';
 import { exists, health, nap, page, ranks } from './net.mjs';
 const { AZ_NAME: NAME, AZ_GROUP: GROUP = 'rg-fluffdown', AZ_REGION: REGION = 'centralindia', AZ_SIZE: SIZE = 'B1', AZ_HOST: HOST = '' } = process.env, PLAN = 'plan-fluffdown', PACK = '.azure-pack', APP = path.join(PACK, 'app');
 const args = process.argv.slice(2), flag = (n) => args.includes(`--${n}`), value = (n) => { const i = args.indexOf(`--${n}`), v = i < 0 ? undefined : args[i + 1]; return v?.startsWith('--') ? undefined : v; }, DRY = flag('dry-run'), die = (m) => { console.error(m); process.exit(1); };
@@ -42,7 +42,7 @@ async function line(own) {
   if (say) { const l = lineNames(say); if (l.length !== new Set(say.split(/[\s,]+/)).size) die('AZ_LINE takes names such as live.example.com, or none. Nothing was changed.'); return l; }
   if (!(await exists(at).catch((e) => die(`Is there a line at ${at}? ${e.message}. Nothing was changed.`)))) return last.host === HOST && last.line?.length ? die(`The live version has its line at ${last.line[0]}, but the name ${at} is gone. Bring it back, or say AZ_LINE=none if the game shall do without. Nothing was changed.`) : [];
   let ok = false; for (let i = 0; i < 3 && !ok; i++) { if (i) await nap(3000); ok = (await health(at)).ok === true; }
-  if (!ok) die(`There is a name ${at}, but the game does not answer there: https://${at}/healthz should say ok. A page that calls it would find nobody. Let the name lead to ${NAME || 'the app'}. If the game itself is down and this is to repair it, say the names yourself with AZ_LINE="${at} ${NAME || 'name'}.azurewebsites.net". Nothing was changed.`);
+  if (!ok) die(`There is a name ${at}, but the game does not answer there: https://${at}/healthz should say ok. A page that calls it would find nobody. Let the name lead to ${NAME || 'the app'}. If the game itself is down and this is to repair it, say the names yourself with AZ_LINE="${at} ${NAME || 'name'}.azurewebsites.net". If you want no second name (perhaps a star record in your DNS makes this one up), say AZ_LINE=none. Nothing was changed.`);
   return [...new Set([at, own && NAME && ask('webapp', 'show', '-g', GROUP, '-n', NAME, '--query', 'defaultHostName')])].filter(Boolean);
 }
 const goodName = () => { if (!/^[a-z0-9][a-z0-9-]{1,58}[a-z0-9]$/.test(NAME || '')) die('Set AZ_NAME to the site name, for example: AZ_NAME=fluffdown npm run azure'); };
@@ -98,6 +98,7 @@ run('npx', ['vite', 'build', '--logLevel', 'warn'], { env: { ...process.env, LIN
 fs.rmSync(PACK, { recursive: true, force: true }); fs.mkdirSync(APP, { recursive: true });
 for (const d of ['dist', 'shared', 'server']) fs.cpSync(d, path.join(APP, d), { recursive: true });
 if (lineOf(fs.readFileSync(path.join(APP, 'dist', 'index.html'), 'utf8')).join(' ') !== LINE.join(' ')) die(`The page that was built should call "${LINE.join(' ') || 'its own address'}", and it does not say so. Is vite.config.js older than this tool? Nothing online was changed.`);
+if (LINE.length && !entryOf(fs.readFileSync(path.join(APP, 'dist', 'index.html'), 'utf8'))) die('I cannot find the first script of the page that was built (entryOf in server/files.js). Home could not tell the pages which one is new. Nothing online was changed.');
 const pkg = JSON.parse(fs.readFileSync('package.json')); // the live server only needs ws; everything else is already built into dist
 fs.writeFileSync(path.join(APP, 'package.json'), JSON.stringify({ name: pkg.name, private: true, type: 'module', scripts: { start: 'node server/index.js' }, dependencies: { ws: pkg.dependencies.ws } }));
 run('npm', ['install', '--omit=dev', '--no-audit', '--no-fund', '--silent'], { cwd: APP });
@@ -107,6 +108,8 @@ console.log(`Package ready: ${(fs.statSync(path.join(PACK, 'app.zip')).size / 1e
 if (process.argv.includes('--pack')) process.exit();
 
 goodName();
+// Whoever goes back, or has put this game live from here before, has nothing to create. If the app is not there, then this is the wrong subscription, and a new server would cost money.
+if ((back || (!flag('no-way-back') && (last.v || fs.existsSync(LAST)))) && !has('webapp', 'show', '-g', GROUP, '-n', NAME)) die(`Azure does not show ${NAME} in ${GROUP}, although it is live. Are you signed in, and to the right subscription (az account show)?${back ? '' : ' If it is really gone and shall be made anew, add --no-way-back.'} Nothing online was changed.`);
 if (!has('group', 'show', '-n', GROUP)) az('group', 'create', '-n', GROUP, '-l', REGION);
 if (!has('appservice', 'plan', 'show', '-g', GROUP, '-n', PLAN)) az('appservice', 'plan', 'create', '-g', GROUP, '-n', PLAN, '--is-linux', '--sku', SIZE, '-l', REGION, '--number-of-workers', '1'); // one worker only: the lobby lives in memory
 if (!has('webapp', 'show', '-g', GROUP, '-n', NAME)) az('webapp', 'create', '-g', GROUP, '-p', PLAN, '-n', NAME, '--runtime', 'NODE:24-lts');
@@ -119,9 +122,12 @@ const far = relayList(setting(NAME, 'RELAYS')).map((r) => r.url);
 az('webapp', 'deploy', '-g', GROUP, '-n', NAME, '--src-path', back ? PREV : ZIP, '--type', 'zip', '--track-status', 'false');
 const host = HOST || execFileSync('az', ['webapp', 'show', '-g', GROUP, '-n', NAME, '--query', 'defaultHostName', '-o', 'tsv']).toString().trim(), url = `https://${host}`, at = LINE[0] || host, v = back ? OLD && versionOf(OLD) : versionOf(fs.readFileSync('dist/index.html'));
 // Live means: the server answers and says this very version, and the page at the public address is this very build. If that page lies at Cloudflare, it is its turn only after this.
-let ok = false, now; for (let i = 0; i < 40 && !ok; i++) { now = await page(host); ok = (v ? now.v === v || (LINE.length > 0 && now.next) : now.html.includes('Fluffdown')) && (!LINE.length || (await health(at)).v === v) && !!(await ranks(at)).now; if (!ok) await nap(3000); }
-console.log(ok ? `Live: ${url}${LINE.length ? ` (line: ${at}, version ${v})` : ''}` : `Deployed, but https://${at} is not answering with this version yet. Logs: az webapp log tail -g ${GROUP} -n ${NAME}`); if (!ok) process.exitCode = 1;
+let ok = false, now, no; for (let i = 0; i < 40 && !ok; i++) {
+  now = await page(host); const h = LINE.length ? await health(at) : { v }, seen = v ? now.v === v || (LINE.length > 0 && now.next) : now.html.includes('Fluffdown');
+  no = h.v !== v ? `https://${at} is not answering with this version yet` : !(await ranks(at)).now ? `https://${at}/ranks is not answering yet` : seen ? '' : `${LINE.length ? `home runs this version (https://${at}/healthz says so), and only ` : ''}https://${host}/ does not show it: ${now.status === 200 ? 'another page is there' : now.why || now.status}`; ok = !no; if (!ok) await nap(3000);
+}
+console.log(ok ? `Live: ${url}${LINE.length ? ` (line: ${at}, version ${v})` : ''}` : `Deployed, but ${no}. When that is put right, the same command again finishes the job. Logs: az webapp log tail -g ${GROUP} -n ${NAME}`); if (!ok) process.exitCode = 1;
 else {
-  fs.mkdirSync(path.dirname(LAST), { recursive: true }); if (back) fs.copyFileSync(PREV, LAST); /* so that the next update does not take the broken version for the way back */ else { if (fs.existsSync(LAST)) fs.renameSync(LAST, PREV); fs.copyFileSync(ZIP, LAST); }
+  fs.mkdirSync(path.dirname(LAST), { recursive: true }); if (back) fs.copyFileSync(PREV, LAST); /* so that the next update does not take the broken version for the way back */ else { const was = fs.existsSync(LAST) && inside(LAST); if (was && versionOf(was) !== v) fs.renameSync(LAST, PREV); /* the same version once more: then the way back stays what it was */ fs.copyFileSync(ZIP, LAST); }
   note({ host, line: LINE, relays: far, v, when: new Date().toISOString() }); if (now.next && now.v !== v) console.log(back ? 'The page next door is still another version: npm run edge -- --back' : 'Now the page next door: npm run edge');
 }

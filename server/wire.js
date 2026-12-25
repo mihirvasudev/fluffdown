@@ -54,9 +54,10 @@ const CLOUD = '173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141
 /** An address without its port, its brackets, and the ::ffff: in front of an IPv4 address on an IPv6 line. */
 const bare = (a) => { a = String(a || '').trim().replace(/^\[(.*)\](:\d+)?$/, '$1').replace(/^::ffff:/, ''); return /^[\d.]+:\d+$/.test(a) ? a.split(':')[0] : a; };
 /** Connections are counted by a scrambled form of the address. The address itself is never kept.
-    With a trusted front door it is the last one in x-forwarded-for: the one before it could be anything, because callers may write there what they like. If that is one of Cloudflare's machines, a visitor stands behind it (the page's own address leads through there), and Cloudflare says who in cf-connecting-ip. From anybody else that header is a lie. */
+    With a trusted front door it is the last one in x-forwarded-for: the one before it could be anything, because callers may write there what they like. If that is one of Cloudflare's machines, a visitor stands behind it (the page's own address leads through there), and Cloudflare says who in cf-connecting-ip. From anybody else that header is a lie.
+    Anybody can also have a script of his own run at Cloudflare. It calls from the same machines and may write there what it likes, but Cloudflare marks it with cf-worker. We have no script, so with that mark it counts as the machine it came from. */
 export function netKey(req, proxy, salt) {
-  const h = req.headers; let a = (proxy && bare(String(h['x-forwarded-for'] || '').split(',').pop())) || bare(req.socket.remoteAddress); if (proxy && isIP(a) && CLOUD.check(a, `ipv${isIP(a)}`)) { const b = bare(h['cf-connecting-ip']); if (isIP(b)) a = b; } if (a.includes(':')) a = a.split(':').slice(0, 4).join(':');
+  const h = req.headers; let a = (proxy && bare(String(h['x-forwarded-for'] || '').split(',').pop())) || bare(req.socket.remoteAddress); if (proxy && isIP(a) && CLOUD.check(a, `ipv${isIP(a)}`)) { const b = !h['cf-worker'] && bare(h['cf-connecting-ip']); if (isIP(b || '')) a = b; } if (a.includes(':')) a = a.split(':').slice(0, 4).join(':');
   return createHmac('sha256', salt).update(a).digest('hex').slice(0, 16);
 }
 export class Nets {
