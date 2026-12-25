@@ -79,7 +79,7 @@ export class DanceGame {
   // ---------- news from the referee ----------
   msg(m) {
     const { app, W } = this;
-    if (m.t === 'start') { this.t0 = performance.now() + m.at - this.link.now(); app.audio.play(this.S.id, this.t0); app.closeVersus(this.t0 - performance.now() - (this.show ? 3100 : 2100)); /* an entrance wants to be seen */ this.counts = [3, 2, 1, 0]; this.doze.stir(this.t0 / 1000); this.joke('enter', { hit: this.t0 }); }
+    if (m.t === 'start') { this.t0 = performance.now() + m.at - this.link.now(); app.audio.play(this.S.id, this.t0); app.closeVersus(this.t0 - performance.now() - (this.show ? 3100 : 2100)); /* an entrance wants to be seen */ this.counts = [3, 2, 1, 0]; this.doze.stir(this.t0 / 1000); this.entrance(); }
     if (m.t === 'pose' && validMove(m.m)) { this.rivalMove = m.m; if (m.m && this.sec === `solo${app.seat}`) this.visit(1); }
     if (m.t !== 'ev') return; const who = m.who === app.seat ? 0 : 1, a = this.av[who]; if (m.score !== undefined) this.score[who] = m.score;
     if (m.k === 'gag' && m.yes === 'trip' && this.cards[m.i]) this.idea = this.joke('trip', { hit: this.t0 + this.cards[m.i].b * 60000 / this.S.bpm }) ? m.i + m.n : 0; // a proud one says beforehand which cards an idea of his own will cost him
@@ -97,10 +97,12 @@ export class DanceGame {
   }
   /**
    * A place where a rival with a flaw plays a scene of his own (this.show, a Show from gags.js, if there is one). Every kind has its moment here:
-   * 'enter' from the start of the match, over by the first beat | 'trip' when he misses a card, or when he says beforehand that he will | 'wait' as soon as everybody dozes off | 'lose' (you have won) and 'win' (he has) when the light has found the winner.
+   * 'enter' from the start of the match, over by the first beat, or 'again' for a rematch, when there are only two seconds | 'trip' when he misses a card, or when he says beforehand that he will | 'wait' as soon as everybody dozes off | 'lose' (you have won) and 'win' (he has) when the light has found the winner.
    * As long as show.tick() says true he belongs to the show, and nothing in here moves him.
    */
   joke(kind, how) { const g = this.show?.play(kind, how) || false; if (g) this.fall[1].stop(); return g; } // a scene begins with him on his feet
+  /** He comes on. His jokes may still be on their way; if they come too late there is no entrance. */
+  entrance() { const S = this.show, go = () => { const left = this.t0 - performance.now(); if (!this.gone && left > 700) this.joke(left > 2600 ? 'enter' : 'again', { hit: this.t0 }); }; if (S?.loaded) S.loaded.then(go); else if (S) go(); }
   time() { return (performance.now() - this.t0) / 1000; }
   /** For looking at something late in a song: __app.game.to(111). Only this page jumps there; the referee does not, and counts nothing from then on. */
   to(b) { const i = this.S.chart.findIndex(([x]) => x > b); this.t0 -= (b - this.beat) * 60000 / this.S.bpm; this.J.i = i < 0 ? this.S.chart.length : i; this.J.clear(); this.solo.next = Math.max(this.solo.from, Math.floor(b)); this.stir(); }
