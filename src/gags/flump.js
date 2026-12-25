@@ -1,6 +1,6 @@
 // Flump plays for the audience. He looks at the people, not at the ball.
 import * as THREE from 'three';
-import { seg, ease, mix, hump, fall, spring, lump, ball, box, tor, PAPER, INK, PITCH, NOD, LEAN, TILT, YAW, HIGH, HAND, FAR } from '../gags.js';
+import { seg, ease, mix, hump, fall, spring, lump, ball, box, PAPER, INK, PITCH, NOD, LEAN, TILT, HIGH, HAND, FAR } from '../gags.js';
 import { shape } from '../avatar.js';
 import { cup } from '../rivals.js';
 
@@ -30,7 +30,7 @@ const nail = {
   id: 'nail', hit: 0.8, len: 3, play(s, u) {
     if (u < 1.62) {
       const k = s.cut(ease(seg(u, 0.02, 0.32))), dig = 0.9 * s.cut(fall(u, 0.8, 0.09)), gone = seg(u, 1.5, 1.6) ** 2, top = 2.24 - 1.34 * dig - 1.1 * gone; s.over(Math.PI * k); s.turn(Math.PI * k); s.go(0, -1.95 * k, 0.08 * k); s.dig(dig + 0.9 * gone); s.arms(mix(40, 98, k), mix(100, 86, k), mix(40, 98, k), mix(100, 86, k)); s.p[HIGH] = -0.16 * (1 - k); s.face('happy'); s.groove = 0;
-      const clap = u < 0.8 ? 0.12 + 0.24 * Math.abs(Math.sin(u * 13)) : 0.12, feel = u > 1.3 ? Math.sin((u - 1.3) * 34) : 0; if (k > 0.5) for (const i of [0, 1]) s.foot(i, (i ? -1 : 1) * (clap + 0.03 * Math.abs(feel)), 0.04 + 0.12 * Math.max(0, i ? feel : -feel), 0.02, 0);
+      const clap = u < 0.8 ? 0.12 + 0.24 * Math.abs(Math.sin(u * 13)) : 0.12, feel = u > 1.3 ? Math.sin((u - 1.3) * 34) : 0; if (k > 0.5) for (let i = 0; i < 2; i++) s.foot(i, (i ? -1 : 1) * (clap + 0.03 * Math.abs(feel)), 0.04 + 0.12 * Math.max(0, i ? feel : -feel), 0.02, 0);
       if (u > 0.05 && s.once('people')) s.snd('cheer', 0.5);
       if (u < 0.8) return s.meet(s.at(0, 2.36, 0.1)); if (s.once('ouch')) { s.snd('bonk'); s.stars(s.at(0, 2, 0.2), 1.3); s.thud(s.at()); s.shake(0.9); }
       s.ball(s.at(0, Math.max(0.11, top + 0.11 + 0.5 * hump(seg(u, 0.84, 1.16))), 0.08)); if (u > 0.92 && u < 1.3) s.freeze(); if (u > 1.5 && s.once('in')) s.toy('blub', { semi: -5 }); return;
@@ -46,7 +46,7 @@ const note = () => lump([[ball(0.12, 14, 10).scale(1.25, 0.85, 0.6), INK], [box(
 /** He sings for them, with his mouth wide open. Too wide. */
 const opera = {
   id: 'opera', hit: 0.88, len: 2.95, play(s, u) {
-    const k = ease(seg(u, 0.02, 0.24)), q = Math.sin(u * 8), sing = u < 0.88; for (const i of [0, 1]) s.put(s.racket(i), s.fly(s.mark(i ? 'r1' : 'r0', s.on(i ? 'far' : 'hand', 0, 0, 0)), s.at(i ? -0.75 : 0.75, 0.05, 0.35), seg(u, 0, 0.16), 0.1), 1, 0, 0, -HALF * seg(u, 0, 0.16));
+    const k = ease(seg(u, 0.02, 0.24)), q = Math.sin(u * 8), sing = u < 0.88; for (let i = 0; i < 2; i++) s.put(s.racket(i), s.fly(s.mark(i ? 'r1' : 'r0', s.on(i ? 'far' : 'hand', 0, 0, 0)), s.at(i ? -0.75 : 0.75, 0.05, 0.35), seg(u, 0, 0.16), 0.1), 1, 0, 0, -HALF * seg(u, 0, 0.16));
     if (u < 1.86) {
       s.groove = 0; s.arms(mix(40, 112, k) + (sing ? 7 * q : 0), mix(100, 118, k) + (sing ? 9 * q : 0), mix(40, 58, k), mix(100, -112, k)); s.p[HAND] = 2; s.p[5] = 0.8 * (1 - k); s.p[11] = mix(0.8, 0.7, k); s.p[PITCH] = -0.22 * k; s.p[NOD] = 0.4 * k; s.p[LEAN] = sing ? 0.1 * q : 0; s.p[HIGH] = mix(-0.16, 0.08, k); s.face(sing ? 'happy' : 'wow');
       for (let i = 0; i < 3; i++) { const a = u - 0.12 - i * 0.23, t = Math.max(0, u - 0.88), b = Math.min(a, 0.76 - i * 0.23); if (a > 0 && t < 0.5) s.put(s.thing(NOTES[i], note), s.at(0.3 + 1.7 * b, 1.7 + 0.75 * b + 0.12 * Math.sin(b * 12) - 6 * t * t, 0.7), 1, 0.3 * Math.sin(b * 9) + 3 * t); }
@@ -62,7 +62,7 @@ const blind = {
   id: 'blind', hit: 0.62, len: 1.7, play(s, u) {
     const k = ease(seg(u, 0, 0.2)), w = u < 0.62 ? 22 * Math.sin(u * 17) : 0; if (u > 0.04 && s.once('people')) s.snd('cheer', 0.5);
     if (u < 0.68) { s.turn(2.8 * k); s.arms(mix(40, 100 + w, k), mix(100, 128 + w, k), mix(40, 150 - w, k), mix(100, 172 - w, k)); s.face('happy'); s.p[LEAN] = 0.2 * k * Math.sin(u * 8.5); s.groove = 0.8; s.meet(s.on('hand', 0, 0.6, 0)); if (u >= 0.62 && s.once('clap')) { s.toy('boing'); s.stars(s.on('hand', 0, 0.6, 0)); s.shake(0.4); } return; }
-    const t = seg(u, 0.68, 1.02), z = ease(seg(u, 1.4, 1.62)); s.turn(s.calm ? 0 : 2.8 + (4 * Math.PI - 2.8) * (1 - (1 - t) ** 2)); s.arms(mix(92, 40, z), mix(92, 100, z), mix(92, 40, z), mix(92, 100, z)); s.groove = 0; s.face(u < 1.36 ? 'wow' : 'happy'); if (u > 1.02 && u < 1.38) { s.look('wow'); if (s.once('look')) s.toy('ooh'); }
+    const t = seg(u, 0.68, 1.02), z = ease(seg(u, 1.4, 1.62)); s.turn(s.calm ? 0 : 2.8 + (4 * Math.PI - 2.8) * (1 - (1 - t) ** 2)); s.arms(mix(92, 40, z), mix(92, 100, z), mix(92, 40, z), mix(92, 100, z)); s.groove = 0; s.face(u < 1.36 ? 'wow' : 'happy'); s.p[HIGH] = mix(-0.42, -0.16, z); if (u > 1.02 && u < 1.38) { s.look('wow'); if (s.once('look')) s.toy('ooh'); }
   },
 };
 
@@ -70,7 +70,7 @@ const blind = {
 const collar = {
   id: 'collar', hit: 0.74, len: 1.8, play(s, u) {
     const k = ease(seg(u, 0, 0.16)), f = seg(u, 0.18, 0.74), through = seg(u, 0.74, 0.82), z = ease(seg(u, 1.5, 1.72)); if (s.once('yes')) { s.hop(2.6); s.toy('dive', { semi: 4 }); }
-    s.arms(mix(mix(40, 138, k), 40, z), mix(mix(100, 146, k), 100, z), mix(mix(40, 138, k), 40, z), mix(mix(100, 146, k), 100, z)); s.groove = 0; s.face('happy'); s.p[NOD] = 0.3 * k * (1 - f); s.p[HIGH] = -0.16 * z;
+    s.arms(mix(mix(40, 138, k), 40, z), mix(mix(100, 146, k), 100, z), mix(mix(40, 138, k), 40, z), mix(mix(100, 146, k), 100, z)); s.groove = 0; s.face('happy'); s.p[NOD] = 0.3 * k * (1 - f); s.p[HIGH] = -0.16 * z - 0.42 * seg(u, 0.74, 0.8) * (1 - z);
     if (u < 0.18) return; if (u < 0.74) { s.p[LEAN] = 0.14 * Math.sin(u * 14); s.put(s.racket(0), s.fly(s.mark('from', s.on('hand', 0, 0, 0)), s.on('head', 0, 0.42, -0.55), f, 2.3), 1, 0, 0, HALF + 4 * Math.PI * (1 - f)); return; }
     if (s.once('ouch')) { s.snd('bonk'); s.stars(s.on('head', 0, 0.4, 0.2)); s.jolt(1.6); s.shake(0.5); } if (u < 1.5) s.put(s.racket(0), s.at(0, -4, 0));
     if (through < 1) s.put(s.thing('collar'), s.fly(s.on('head', 0, 0.45, 0), s.next('collar'), through), 1, 0, 0, 1.35); else if (s.once('on')) s.wear('collar');
@@ -87,10 +87,10 @@ const kiss = {
       s.arms(mix(mix(40, 74, a), 112, b), mix(mix(100, 222, a), 118, b), 40, 100); s.p[5] = mix(0.8, 0.5, b); s.p[HAND] = 2; s.p[LEAN] = 0.2 * b; s.p[HIGH] = -0.16 * (1 - b); s.face('happy'); s.groove = 0.1; if (u > 0.14 && s.once('mwah')) s.toy('plip', { semi: 7 });
       if (u > 0.14 && u < 0.54) s.put(s.thing('kiss', heart), s.fly(s.mark('lips', s.on('head', 0, -0.2, 0.5)), s.at(2.4, 3.1, 0), seg(u, 0.14, 0.54), 0.25), 0.36, 0.3 * Math.sin(u * 20)); else if (u > 0.56) s.put(s.thing('kiss', heart), s.at(0, mix(5.6, 0.95, seg(u, 0.56, 0.72) ** 2), 0.2), 1.5, -0.1); return;
     }
-    if (s.once('splat')) { s.snd('splat'); s.thud(s.at()); s.shake(1); } s.arms(90, 92, 90, 92); s.p[HAND] = s.p[FAR] = 2; s.groove = 0; s.flat(1 - up); s.face('wow');
+    if (s.once('splat')) { s.snd('splat'); s.thud(s.at()); s.shake(1); } s.arms(90, 92, 90, 92); s.p[HAND] = s.p[FAR] = 2; s.p[HIGH] = -0.42; s.groove = 0; s.flat(1 - up); s.face('wow');
     if (u < 1.06) { s.put(s.thing('kiss', heart), s.at(0, 1.02 + 0.14 * hump(seg(u, 0.72, 0.84)), 0.2), 1.5, -0.1); if (u > 0.86) s.freeze(); return; }
-    if (s.once('burst')) { s.toy('pop!'); s.W.sparks.emit({ at: s.pos(s.at(0, 1.2, 0.3)), n: 16, colors: [PINK, '#fff'], size: 0.5, speed: 6, up: 2, life: 0.7, shape: 1, gravity: 3 }); }
-    const z = ease(seg(u, 1.48, 1.72)); if (u < 1.5) { s.look(u < 1.32 ? 'wow' : 'happy'); if (s.once('look')) s.toy('ooh'); } else s.face('happy'); s.arms(mix(74, 40, z), mix(128, 100, z), mix(74, 40, z), mix(128, 100, z));
+    if (s.once('burst')) { s.toy('pop!'); s.W.sparks.emit({ at: s.pos(s.at(0, 0.7, 0.4)), n: 16, colors: [PINK, '#fff'], size: 0.5, speed: 6, up: 0.5, life: 0.6, shape: 1, gravity: 4 }); }
+    const z = ease(seg(u, 1.48, 1.72)); if (u < 1.5) { s.look(u < 1.32 ? 'wow' : 'happy'); if (s.once('look')) s.toy('ooh'); } else s.face('happy'); s.arms(mix(74, 40, z), mix(128, 100, z), mix(74, 40, z), mix(128, 100, z)); s.p[HIGH] = mix(-0.42, -0.16, z);
   },
 };
 
@@ -98,7 +98,7 @@ const kiss = {
 const cyl = (r, h) => new THREE.CylinderGeometry(r, r, h, 30).rotateZ(HALF), rug = () => { const g = new THREE.Group(); g.add(lump([[box(1.3, 0.03, 1, 0.01), RED, 0, 0, 0.5], ...[-0.58, 0.58].map((x) => [box(0.08, 0.036, 1, 0.01), GOLD, x, 0, 0.5])]), lump([[cyl(0.5, 1.3), RED], [cyl(0.51, 0.1), GOLD, -0.58], [cyl(0.51, 0.1), GOLD, 0.58]])); return g; };
 const carpet = (s, from, to, at, r) => { const g = s.thing('rug', rug), [strip, roll] = g.children; strip.visible = to - from > 0.02; strip.scale.z = Math.max(0.02, to - from); roll.visible = r > 0.02; roll.position.set(0, r, at - from); roll.scale.set(1, r * 2, r * 2); s.put(g, s.at(0, 0.02, from)); };
 /** Rolled up in it, lying across: a frog in a sausage roll. k: how far down, z: where, a: how far it has rolled. */
-const wrapped = (s, k, z, a) => { s.board(1.5 * k, 1.57); s.go(-0.76 * k, z, 0.2 * k); s.turn(a); s.arms(mix(40, 14, k), mix(100, 245, k), mix(40, 14, k), mix(100, 245, k)); s.p[5] = s.p[11] = mix(0.8, 0.3, k); s.groove = 0; for (const i of [0, 1]) s.put(s.racket(i), s.at(0, -4, 0)); };
+const wrapped = (s, k, z, a) => { s.board(1.5 * k, 1.57); s.go(-0.76 * k, z, 0.2 * k); s.turn(a); s.arms(mix(40, 14, k), mix(100, 245, k), mix(40, 14, k), mix(100, 245, k)); s.p[5] = s.p[11] = mix(0.8, 0.3, k); s.groove = 0; for (let i = 0; i < 2; i++) s.put(s.racket(i), s.at(0, -4, 0)); };
 /** Tadah! Waves to the left, waves to the right. */
 const tadah = (s, u, w) => { const q = Math.sin(u * 6.5), v = 20 * Math.sin(u * 17); s.turn(0.7 * q * w); s.arms(mix(14, 140, w) + v * 0.5, mix(20, 164, w) + v, mix(14, 140, w) - v * 0.5, mix(20, 164, w) - v); s.p[HAND] = s.p[FAR] = 2; s.p[LEAN] = 0.14 * q; s.face('happy'); s.groove = 0.6; };
 /** A star has a red carpet, and it rolls out all by itself. It also rolls up all by itself. */
@@ -107,7 +107,7 @@ const star = {
     if (u < 0.5) { const k = 1 - (1 - seg(u, 0, 0.5)) ** 1.6, z = mix(-1.7, 0.75, k); carpet(s, -1.7, z, z, mix(0.5, 0.36, k)); wrapped(s, 1, z, s.calm ? 0 : -2 * Math.PI * (1 - k)); s.face('happy'); if (s.once('in')) s.toy('rumble'); return; }
     if (u < 1.72) {
       const k = 1 - ease(seg(u, 0.5, 0.62)), b = ease(seg(u, 1.2, 1.72)); wrapped(s, s.cut(k), mix(0.35, 0.75, k), 0); tadah(s, u - 0.6, ease(seg(u, 0.54, 0.68))); carpet(s, mix(-1.7, -0.25, b), 1, mix(-1.7, -0.25, b), 0.5 * Math.sqrt(b));
-      if (s.once('tadah')) { s.toy('pop!'); s.snd('fanfare', 0.5); s.snd('cheer', 0.5); s.hop(2.6); } if (b > 0.02 && s.once('behind')) s.toy('rustle'); return;
+      if (s.once('tadah')) { s.toy('pop!'); s.snd('fanfare', 0.5); s.snd('cheer', 0.5); s.hop(2.6); } if (b > 0.02 && s.once('creep')) s.toy('rustle'); return;
     }
     if (u < 3) { // it has got him
       const k = s.cut(ease(seg(u, 1.72, 1.86))), r = 1 - (1 - seg(u, 1.72, 2.08)) ** 2, z = mix(-0.25, 1, r); wrapped(s, k, z, s.calm ? 0 : -2 * Math.PI * r); carpet(s, z, z, z, 0.5); s.face('wow'); if (s.once('gotcha')) { s.toy('dive', { semi: -5 }); s.snd('bonk', 0.4); s.shake(0.5); } if (u > 2.1 && u < 2.42) s.freeze(); if (u > 2.42) { s.look('wow'); if (s.once('look')) s.toy('boop'); } return;
@@ -153,7 +153,7 @@ const swan = {
 /** The biggest gold cup in the world, for him! It is a little too big, and it comes the wrong way up. */
 const winner = {
   id: 'winner', hit: 0.62, len: 3.4, stay: true, play(s, u) {
-    for (const i of [0, 1]) s.put(s.racket(i), s.at(0, -4, 0)); const g = s.thing('cup', cup), l = u < 1.2 ? 0 : (u - 1.2) % 5; s.groove = 0;
+    for (let i = 0; i < 2; i++) s.put(s.racket(i), s.at(0, -4, 0)); const g = s.thing('cup', cup), l = u < 1.2 ? 0 : (u - 1.2) % 5; s.groove = 0;
     if (u < 0.62) { const k = ease(seg(u, 0, 0.16)), c = Math.sin(u * 20); s.arms(mix(40, 128, k) + 10 * c, mix(100, 156, k) + 24 * c, mix(40, 128, k) + 10 * c, mix(100, 156, k) + 24 * c); s.p[HAND] = s.p[FAR] = 2; s.p[NOD] = 0.4 * k; s.face('happy'); s.put(g, s.at(0, s.calm ? 9 : mix(9, 2.5, seg(u, 0.42, 0.62) ** 2), 0), 2.1, Math.PI); if (s.once('mine')) s.snd('fanfare', 0.6); return; }
     if (s.once('clonk')) { s.snd('bonk'); s.shake(0.9); s.dust(s.at(), 16); s.stars(s.at(0, 2.5, 0.6), 1.2); }
     const lift = ease(seg(l, 0.1, 0.24)) * (1 - seg(l, 1.05, 1.15) ** 2), walk = u < 1.2 ? 0 : seg(l, 1.6, 1.7) * (1 - seg(l, 4.8, 4.9)), w = Math.max(0, l - 1.6), x = 0.72 * Math.sin(w * 1.96) * walk, step = Math.sin(w * 16) * walk; s.go(x, 0.1); s.flat(0.46 * seg(u, 0.62, 0.68)); s.arms(mix(8, 130, lift), mix(8, 172, lift), mix(8, 130, lift), mix(8, 172, lift)); s.p[5] = s.p[11] = 0.1; s.p[HIGH] = 0; s.run(walk > 0 ? 3 : 0);
