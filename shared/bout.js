@@ -96,21 +96,25 @@ export const HP = 150, KI = 100, ROUND_MS = 55000, ROUNDS = 2, EDGE = 4.6, CLOSE
  * Tried with the real referee and invented players:
  */
 export const VAIN = [
-  { lure: 2700, bored: 4000, trip: 13, enjoy: [0.95, 1500], own: 0.6, wait: 7500, nerve: 0, sharp: 1, hurt: 18 },
+  { lure: 2700, bored: 4000, trip: 13, enjoy: [0.95, 1500], own: 0.6, wait: 7700, nerve: 0, sharp: 1, hurt: 18, plain: true },
   { lure: 2200, bored: 4800, trip: 10, enjoy: [0.65, 1200], own: 0.5, wait: 5000, nerve: 0.35, sharp: 0.9, hurt: 15 },
   { lure: 1700, bored: 6500, trip: 8, enjoy: [0.38, 1000], own: 0.35, wait: 3500, nerve: 0.65, sharp: 0.78, hurt: 12 },
   { lure: 1200, bored: 10000, trip: 6, enjoy: [0.16, 800], own: 0.2, wait: 2400, nerve: 0.9, sharp: 0.62, hurt: 9 },
   { lure: 900, bored: 14000, trip: 5, enjoy: [0.08, 650], own: 0.12, wait: 2000, nerve: 1, sharp: 0.5, hurt: 8 },
   { lure: 700, bored: 20000, trip: 5, enjoy: [0.04, 500], own: 0.08, wait: 1800, nerve: 1, sharp: 0.4, hurt: 8 },
 ];
-/** AWAY: nobody has touched anything for this long (ms): he stops fighting and gives a show of his own, one number after the other with PAUSE between them. FLIGHT: a rival who is thrown is out of the fight for this long, so that everybody sees all of it. SPRAWL: how long he lies there after tripping, or under his own giant thing. */
-export const AWAY = 4000, PAUSE = 1300, FLIGHT = 2350, SPRAWL = 1900, AHEAD = 25;
+/** AWAY: nobody has touched anything for this long (ms): he stops fighting and gives a show of his own, one number after the other with PAUSE between them. FLIGHT: a rival who is thrown is out of the fight for this long, so that everybody sees all of it, and STUCK the person he throws. SPRAWL: how long he lies there after tripping, or under his own giant thing. */
+/** plain: these he leaves out and does the other one instead, so that for a beginner one button, a step aside, is the answer to everything. */
+export const PLAIN = { hook: 'knee', high: 'upper' };
+export const AWAY = 4000, PAUSE = 1300, FLIGHT = 2350, STUCK = 1900, SPRAWL = 1900, AHEAD = 25;
 /** WHAT GOES UP COMES DOWN: a giant thing that hits nobody falls out of the sky again so many ms later: on a rival, whoever threw it, and otherwise on whoever threw it. Only a rival is hurt by it: between two people it is a picture and nothing else. */
 export const FALL = { later: 1000, dmg: 22, ms: 1900 };
 /** The same two scenes are dull the fourth time: a clash (the way there, then the pushing) and the angry scene are as long as ever once in a match, and then shorter (ms). A page goes by what the message says. Against a person whose page is older than that they stay as they were. */
 export const SHORTER = { clash: [[900, CLASH_MS], [500, 1200], [500, 700]], power: [2100, 1200, 700] };
 /** Against a rival all moves cost so much of the breath they cost between two people. */
 export const EASY = 0.5;
+/** So many ways there are for a round to end with a K.O. (ENDS in src/fightgags.js). None comes twice before all have been seen. */
+export const ENDINGS = 3;
 /** Everybody's special belongs to one of these. The side effects are small, so no look is stronger than another. */
 export const STYLES = [
   { id: 'toast', name: 'Toast', blast: 'Hot Crumb Cannon', final: 'Breakfast of Doom', col: ['#ff5a1f', '#ffc91f', '#fff3b0'], word: 'Burning!' },
@@ -168,7 +172,7 @@ export class Bout extends Match {
   count() { const [a, b] = this.p; this.won(a.hp === b.hp ? (this.rand() < 0.5 ? 0 : 1) : a.hp > b.hp ? 0 : 1, { time: 1 }); }
   /** Harder and harder towards the bell, for both. */
   get heat() { return this.fight ? 1 + (HOT - 1) * cl((this.now() - this.till + HEAT) / HEAT, 0, 1) : 1; }
-  won(w, how = {}) { this.fight = false; this.clash = null; this.gen++; this.p[w].score++; const done = this.p[w].score >= ROUNDS; this.ev({ k: 'won', who: w, wins: this.p.map((p) => p.score), done: done ? 1 : 0, ...how }); this.after(done ? 4600 : 4000, () => (done ? this.end() : this.bell())); }
+  won(w, how = {}) { this.fight = false; this.clash = null; this.gen++; this.p[w].score++; if (!how.time) how.end = (this.pile = this.pile?.length ? this.pile : Array.from({ length: ENDINGS }, (_, i) => i).sort(() => Math.random() - 0.5)).pop(); /* dealt like cards, so that both see the same */ const done = this.p[w].score >= ROUNDS; this.ev({ k: 'won', who: w, wins: this.p.map((p) => p.score), done: done ? 1 : 0, ...how }); this.after(done ? 4600 : 4000, () => (done ? this.end() : this.bell())); }
   /** Everything stops for something dramatic, and the clock waits too. */
   pause(ms, then) { const g = this.gen; this.fight = false; this.till += ms; for (const p of this.p) Object.assign(p, { act: this.halt(p), next: null, dodge: null, open: null, charging: false, stun: 0, air: 0, juggle: 0, combo: 0, free: 0, early: null }); this.after(ms, () => { if (g !== this.gen) return; this.fight = true; then?.(); this.recall(); }); }
   /** Whatever they had on its way is off, except what had already arrived by then (hit) and only waits for news from a slow line. */
@@ -239,10 +243,10 @@ export class Bout extends Match {
   flow(p, k, now) { return Math.round((k.fin ? k.wind : p.rh.wind) * (now < p.cold ? 1.25 : 1) + (this.gap > k.reach ? 60 : 0)); }
   land(p, o, a) {
     a.done = true;
-    const now = this.now(), { m, k, side, hit } = a, small = a.small || 0, out = (res, x = {}) => this.ev({ k: 'land', who: p.i, m, side, res, dmg: 0, combo: p.combo, ...(small && { small }), ...(a.n && { beat: a.n }), ...(a.fin && { fin: 1 }), ...x }), S = p.style, air = hit < o.air;
-    const bare = o.open; if (hit < o.safe && !bare) { p.combo = 0; if (m === 'final') this.falls(p); return out('miss'); } const D = bare ? {} : this.defence(o, a, now), heat = this.heat, weak = (small === 1 && p.rh.calm ? STEADY : small ? SMALL : 1) * heat * (a.fresh ? FRESH_X : 1) * (1 - SHOOK * (a.shook || 0)) * (a.n > 1 && !a.fin ? 1 + RHYTHM.grow * (a.n - 1) : 1);
+    const now = this.now(), { m, k, side, hit } = a, small = a.small || 0, out = (res, x = {}) => this.ev({ k: 'land', who: p.i, m, side, res, dmg: 0, combo: p.combo, ...(small && { small }), ...(a.n && { beat: a.n }), ...(a.fin && { fin: 1 }), ...x }), S = p.style, air = hit < o.air, up = () => (m === 'final' ? { up: this.falls(p) } : {});
+    const bare = o.open; if (hit < o.safe && !bare) { p.combo = 0; return out('miss', up()); } const D = bare ? {} : this.defence(o, a, now), heat = this.heat, weak = (small === 1 && p.rh.calm ? STEADY : small ? SMALL : 1) * heat * (a.fresh ? FRESH_X : 1) * (1 - SHOOK * (a.shook || 0)) * (a.n > 1 && !a.fin ? 1 + RHYTHM.grow * (a.n - 1) : 1);
     // avoided. At the last moment is best, but any time since the cue is good, and so is a lucky one just before it
-    if (D.full && a.n) p.rh.n = 0; if (D.full && D.full !== 'block') { const ms = D.clean ? 950 : D.read ? 500 : 0; p.combo = 0; p.next = null; if (ms) { p.stun = now + ms + o.net; p.wrig = 3; p.free = Math.max(p.free, now + 520); } if (D.read) { o.sweet = now + 1700; o.sharp = D.clean ? 1.5 : 1.2; } o.free = now; if (D.clean) o.breath = Math.min(BREATH, o.breath + 10); o.ki = Math.min(KI, o.ki + (D.clean ? 12 : D.read ? 6 : 0)); if (D.clean) o.perfect++; if (m === 'final') this.falls(p); return out(D.full, { stun: ms && ms + o.net, clean: D.clean ? 1 : 0, ...(D.as && { as: D.as }) }); }
+    if (D.full && a.n) p.rh.n = 0; if (D.full && D.full !== 'block') { const ms = D.clean ? 950 : D.read ? 500 : 0; p.combo = 0; p.next = null; if (ms) { p.stun = now + ms + o.net; p.wrig = 3; p.free = Math.max(p.free, now + 520); } if (D.read) { o.sweet = now + 1700; o.sharp = D.clean ? 1.5 : 1.2; } o.free = now; if (D.clean) o.breath = Math.min(BREATH, o.breath + 10); o.ki = Math.min(KI, o.ki + (D.clean ? 12 : D.read ? 6 : 0)); if (D.clean) o.perfect++; return out(D.full, { stun: ms && ms + o.net, clean: D.clean ? 1 : 0, ...(D.as && { as: D.as }), ...up() }); }
     if (D.perfect) { p.combo = 0; this.halt(p, hit); p.stun = now + 950; p.wrig = 3; p.charging = false; p.next = null; o.sweet = now + 1700; o.sharp = 1.5; o.ki = Math.min(KI, o.ki + 22); o.perfect++; o.parry = false; const dmg = cl(p.hp - 1, 0, 4.2); p.hp -= dmg; /* they hit something hard */ return out('parry'); }
     if (D.full) {
       if (this.hides(o) && !small) p.breath = Math.min(BREATH, p.breath + SHIELD.air); p.combo = 0; o.g -= (Math.max(SHIELD.crack, k.gd) * (p.power ? 1.2 : 1) + (S === 1 && k.beam ? 20 : 0)) * weak; o.gHit = now; if (o.g > 0) { const dmg = Math.min(o.hp - 1, small ? 0 : k.beam ? k.dmg * 0.3 * heat : k.cue ? k.dmg * 0.2 * weak : heat > 1 ? k.dmg * 0.2 * weak : 0.5); o.hp -= dmg; o.ki = Math.min(KI, o.ki + 4); if (!small && o.guardAt !== o.paid && o.guardAt > o.swung + 300) { o.paid = o.guardAt; o.fury = 3; } /* a good block is saved for your next hit, once every time the fists come up: covering up for ever, or hiding again right after every punch, saves nothing */ p.free = Math.max(p.free, now + 430); p.next = null; o.free = Math.min(o.free, now); this.shove(p, o, k.push * 0.7); if (a.fin) { p.stun = now + 700; p.wrig = 3; o.sweet = now + 1500; o.sharp = 1.3; } else if (a.n) p.rh.n = Math.min(p.rh.n, 1); if (small === 1) { p.stun = now + 700; p.wrig = 3; } /* tired arms bounce off */ return out('block', { dmg: Math.round(dmg * 10) / 10, ...((a.fin || small === 1) && { stun: 700 }) }); }
@@ -263,13 +267,13 @@ export class Bout extends Match {
     if (k.beam) { if (S === 0) o.burn = 6; if (S === 2) o.stun += 260; if (S === 3) p.hp = Math.min(HP, p.hp + 4); if (S === 4) o.cold = now + 3500; if (S === 5) p.ki = Math.min(KI, p.ki + 14); }
     if (p.combo >= 6 && !wall && o.hp > 0) { burst = 1; o.stun = o.air = 0; o.safe = now + 1100; p.combo = 0; p.free = Math.max(p.free, now + 700); o.sweet = now + 1600; o.sharp = 1.5; }
     if (wall) { o.x = p.x + (p.i ? -1 : 1) * 3; this.keep(); }
-    const proud = this.vain(o), thrown = wall && !!proud; o.open = null; o.calm = now; o.row = 0; if (wall || launch) o.safe = 0; if (thrown) { o.calm = o.safe = o.stun = Math.max(o.stun, now + FLIGHT); p.combo = 0; } else this.settle(o, now); out(sweet ? 'counter' : caught ? 'caught' : 'hit', { dmg, launch, wall, burst, chain: chain ? 1 : 0, stun: Math.max(0, Math.round(Math.max(o.stun, o.air) - now)), ...(steady && { steady: 1, ...(b.shook && { shook: b.shook }) }), ...(bare && { open: bare.how }), ...(saved && { saved }), ...(caught && b.big && { broke: 1 }), ...(D.brace ? { soft: 1, by: 'block' } : D.swung && { soft: 1, by: 'sway' }) });
+    const proud = !!this.vain(o), thrown = wall && (proud || !!this.vain(p)); o.open = null; o.calm = now; o.row = 0; if (wall || launch) o.safe = 0; if (thrown) { o.calm = o.safe = o.stun = Math.max(o.stun, now + (proud ? FLIGHT : STUCK)); p.combo = 0; } if (!thrown || !proud) this.settle(o, now); out(sweet ? 'counter' : caught ? 'caught' : 'hit', { dmg, launch, wall, burst, chain: chain ? 1 : 0, stun: Math.max(0, Math.round(Math.max(o.stun, o.air) - now)), ...(steady && { steady: 1, ...(b.shook && { shook: b.shook }) }), ...(bare && { open: bare.how }), ...(saved && { saved }), ...(caught && b.big && { broke: 1 }), ...(D.brace ? { soft: 1, by: 'block' } : D.swung && { soft: 1, by: 'sway' }) });
     this.down(p, o, m, wall ? Math.max(o.stun - now, 1250) : 0); if (this.vain(p)) this.pleased(p, o, k.dmg > 7);
   }
   /** Whoever is behind hits harder. The robot does not: it has its own way of being braver. */
   behind(p, o, small) { return p.bot || small === 1 ? 1 : 1 + cl((o.hp - p.hp) / HP * COMEBACK.reach, 0, COMEBACK.most); }
   /** What a blow has left of them. wait: whoever is on the way through the scenery comes back first (and nobody can touch them meanwhile), then they get angry. */
-  down(p, o, m, wait = 0) { if (!o.hp) return this.won(p.i, { m, top: p.top }); if (o.hp > LOW || o.power) return; if (!wait) return this.rise(o); const g = this.gen, go = () => { if (g !== this.gen || !this.fight || o.power) return; const left = o.stun - this.now(); left > 60 ? this.after(left, go) : this.rise(o); }; o.safe = Math.max(o.safe, this.now() + wait); this.after(wait, go); }
+  down(p, o, m, wait = 0) { if (!o.hp) return this.won(p.i, { m, top: p.top }); if (o.hp > LOW || o.power) return; if (!wait || !this.modern) return this.rise(o); const g = this.gen, go = () => { if (g !== this.gen || !this.fight || o.power) return; const left = o.stun - this.now(); left > 60 ? this.after(left, go) : this.rise(o); }; o.safe = Math.max(o.safe, this.now() + wait); this.after(wait, go); }
   /** Whoever was thrown gets a short moment to stand up in peace. */
   settle(o, now, again = false) { const s = Math.max(o.stun, o.air), g = this.gen; if (again ? !o.up : s - now < 1100) return; const id = o.up = {}; this.after(s - now + 10, () => { if (g !== this.gen || o.up !== id) return; o.up = null; if (this.now() >= Math.max(o.stun, o.air)) { o.safe = this.now() + 550; o.juggle = 0; } }); }
   shove(p, o, d) { const s = o.i ? 1 : -1; o.x += s * d; const over = Math.abs(o.x) - EDGE; if (over > 0) o.x = s * EDGE; this.keep(); }
@@ -277,12 +281,14 @@ export class Bout extends Match {
   /** Nearly beaten: hair up, aura on, everybody else is blown away. Once a round. */
   rise(o) { const p = this.p[1 - o.i], c = (this.p[0].x + this.p[1].x) / 2, ms = this.brief('power'); this.pause(ms); o.power = true; o.ki = Math.max(o.ki, 70); o.g = 100; o.burn = 0; this.p[0].x = c - 1.7; this.p[1].x = c + 1.7; this.keep(); o.safe = this.now() + ms + 400; p.sweet = o.sweet = 0; this.ev({ k: 'power', who: o.i, ms }); }
   /** How long this scene is now: shorter every time, if everybody's page knows about that. */
-  brief(k) { const l = SHORTER[k], n = this.told[k]++; return l[this.p.every((p) => p.bot || p.new) ? Math.min(n, l.length - 1) : 0]; }
+  brief(k) { const l = SHORTER[k], n = this.told[k]++; return l[this.modern ? Math.min(n, l.length - 1) : 0]; }
+  /** Every page here goes by the lengths we say. */
+  get modern() { return this.p.every((p) => p.bot || p.new); }
   // ---- two beams at once ----
   lock(p, o, m) {
     const head = (q, w) => (w === 'final' ? 4 : 0); this.clash = { n: [0, 0], last: [0, 0], left: [1, 1], big: m === 'final' || o.act.m === 'final' }; this.clash.n[p.i] = head(p, m); this.clash.n[o.i] = head(o, o.act.m); const g = this.gen, C = this.clash, now = this.now(), [way, push] = this.brief('clash'); C.way = way; C.end = now + way + push; C.from = now + way - 200; const ms = way + push + Math.max(p.lag, o.lag);
     this.pause(ms + 60); this.ev({ k: 'clash', at: now + way, ms: push, big: C.big ? 1 : 0 }); const say = () => this.after(180, () => { if (this.clash === C && g === this.gen) { this.ev({ k: 'tug', n: C.n.map((v) => Math.round(v * 10) / 10) }); say(); } }); say(); for (const q of this.p) if (q.bot) this.shake(q, C);
-    this.after(ms, () => { if (this.clash !== C || g !== this.gen) return; this.clash = null; const [a, b] = C.n, tie = Math.abs(a - b) < 0.35, w = tie ? -1 : a > b ? 0 : 1, hurt = C.big ? 34 : 24; if (tie) this.p.forEach((q) => { q.hp = Math.max(1, q.hp - 10); }); else { const l = this.p[1 - w]; l.hp = Math.max(0, l.hp - hurt); this.p[w].best++; this.p[w].perfect++; l.x = this.p[w].x + (w ? -1 : 1) * 3.2; this.keep(); l.safe = now + ms + 1500; } this.ev({ k: 'clashed', who: w, n: C.n.map((v) => Math.round(v * 10) / 10), dmg: tie ? 10 : hurt }); if (!tie) { const l = this.p[1 - w]; l.stun = this.now() + (this.vain(l) ? FLIGHT : 900); l.calm = this.now(); if (!l.hp) return this.won(w, { m: 'final', top: this.p[w].top }); this.down(this.p[w], l, 'final', this.vain(l) ? FLIGHT : 1250); if (this.vain(this.p[w])) this.pleased(this.p[w], l, true); } });
+    this.after(ms, () => { if (this.clash !== C || g !== this.gen) return; this.clash = null; const [a, b] = C.n, tie = Math.abs(a - b) < 0.35, w = tie ? -1 : a > b ? 0 : 1, hurt = C.big ? 34 : 24; if (tie) this.p.forEach((q) => { q.hp = Math.max(1, q.hp - 10); }); else { const l = this.p[1 - w]; l.hp = Math.max(0, l.hp - hurt); this.p[w].best++; this.p[w].perfect++; l.x = this.p[w].x + (w ? -1 : 1) * 3.2; this.keep(); l.safe = now + ms + 1500; } const l = tie ? null : this.p[1 - w], rest = l && (this.vain(l) ? FLIGHT : this.vain(this.p[w]) ? STUCK : 900); this.ev({ k: 'clashed', who: w, n: C.n.map((v) => Math.round(v * 10) / 10), dmg: tie ? 10 : hurt, ...(l && { stun: Math.max(1250, rest) }) }); if (!tie) { l.stun = this.now() + rest; l.calm = this.now(); if (!l.hp) return this.won(w, { m: 'final', top: this.p[w].top }); this.down(this.p[w], l, 'final', Math.max(1250, rest)); if (this.vain(this.p[w])) this.pleased(this.p[w], l, true); } });
   }
   /** Every push earns its place from an allowance that refills once per PUMP_GAP and holds three. One arm alone can use all of it, so two arms are no better than one: what wins is starting at once and never stopping. A bumpy line loses nothing, and a script gains nothing. */
   pump(p, now) { const C = this.clash, i = p.i; if (!C || now < C.from || now > C.end + p.lag) return; C.left[i] = Math.min(3, C.left[i] + (now - (C.last[i] || now)) / PUMP_GAP); C.last[i] = now; const n = Math.min(1, C.left[i]); C.left[i] -= n; C.n[i] += n; }
@@ -295,7 +301,7 @@ export class Bout extends Match {
     const o = this.p[1 - p.i], n = this.nerve(p), sharp = this.vain(p)?.sharp ?? 1, busy = this.now() < o.stun || this.now() < o.air || this.now() < p.sweet; this.after(busy ? 110 + (1 - n) * 220 + this.rand() * 200 : (420 + (1 - n) * 720 + this.rand() * 460) * sharp + o.wild * 2400 /* somebody who only waves gets time to see what is coming */, () => { if (g !== this.gen) return; if (this.fight) this.think(p, o); this.spar(p, g); });
   }
   think(p, o) {
-    const now = this.now(), r = this.rand(), side = this.rand() < 0.5 ? 1 : -1, hit = (m) => { if (p.guard) this.event(p.i, { k: 'guard', on: false }); this.event(p.i, { k: 'm', m, side }); }; if (now < p.stun || now < p.air || now < p.free || (p.guard && now < p.hold)) return; const V = this.vain(p); if (V && (p.open || this.away(o, now) || (this.round === 1 && now < this.began + V.wait))) return; const n = this.nerve(p); if (p.breath < 30 && now >= o.stun && r < 0.75) return; // it catches its breath like everybody else
+    const now = this.now(), r = this.rand(), side = this.rand() < 0.5 ? 1 : -1, hit = (m) => { if (p.guard) this.event(p.i, { k: 'guard', on: false }); if (V?.plain) m = PLAIN[m] || m; this.event(p.i, { k: 'm', m, side }); }; if (now < p.stun || now < p.air || now < p.free || (p.guard && now < p.hold)) return; const V = this.vain(p); if (V && (p.open || this.away(o, now) || (this.round === 1 && now < this.began + V.wait))) return; const n = this.nerve(p); if (p.breath < 30 && now >= o.stun && r < 0.75) return; // it catches its breath like everybody else
     if (now < o.air) return void (r < 0.35 + n * 0.5 && hit(o.juggle > 1 ? 'kick' : r < 0.3 ? 'cross' : 'jab')); if (now < o.stun || now < p.sweet) return void (r < (0.3 + n * 0.65) * (1 - 0.8 * o.wild) && p.combo < 1 + n * 5 && hit(['jab', 'cross', 'hook', 'upper', 'knee'][Math.floor(this.rand() * (p.combo > 1 ? 5 : 3))]));
     if (p.charging && p.ki < 95 && r < 0.6) return; if (p.charging) this.event(p.i, { k: 'charge', on: false }); if (p.guard && r < 0.35) return;
     if (V && p.ki >= 40 && r < 0.5 && this.ahead(p, o) && this.rand() < V.own) return this.own(p); if (p.ki >= 100 && r < 0.5) return hit('final'); if (p.ki >= 40 && r < 0.2) return hit('blast'); const far = this.gap > 2.9; if (r > (far ? 0.66 : 0.88) && p.ki < 100) return void (p.guard && this.event(p.i, { k: 'guard', on: false }), this.event(p.i, { k: 'charge', on: true })); if (r > 0.76 && !p.guard) return this.event(p.i, { k: 'guard', on: true });
@@ -320,11 +326,11 @@ export class Bout extends Match {
   /** Nobody there? Holding a button is something, too. */
   away(o, now) { return now - (o.did ?? this.first) > AWAY && !o.guard && !o.charging; }
   ahead(p, o) { return p.hp - o.hp > AHEAD || (p.score > o.score && p.hp >= o.hp); }
-  /** A giant thing has hit nobody. p: who threw it. */
+  /** A giant thing has hit nobody. p: who threw it. Gives the seat it comes down on, so that everybody can look up in time. */
   falls(p) {
     const g = this.gen, v = this.p.find((q) => this.vain(q)), o = v || p, go = () => { if (g !== this.gen || !this.fight || this.clash) return; const now = this.now(), dmg = v ? Math.min(o.hp, FALL.dmg) : 0; if (v) { this.halt(o); Object.assign(o, { next: null, dodge: null, open: null, guard: false, charging: false, stun: now + FALL.ms, safe: now + FALL.ms, air: 0, calm: now + FALL.ms, row: 0 }); o.hp -= dmg; if (o.hp < 0.5) o.hp = 0; }
       this.ev({ k: 'back', who: o.i, by: p.i, dmg, ms: FALL.ms }); if (v) this.down(this.p[1 - o.i], o, 'final', FALL.ms); };
-    this.after(FALL.later, () => (v && this.now() < o.safe ? this.after(o.safe - this.now() + 150, go) : go())); // he is on his way through the scenery just now: it waits for him
+    this.after(FALL.later, () => (v && this.now() < o.safe ? this.after(o.safe - this.now() + 150, go) : go())); return o.i; // he is on his way through the scenery just now: it waits for him
   }
   /** Called for a robot whenever something happens, so it can react like a person would: late, and not always. */
   react(p, m) {
