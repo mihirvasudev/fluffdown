@@ -32,6 +32,8 @@
 //             s.p[NOD] …: single numbers of the pose, + is towards the middle    s.run(n): n steps a second on the spot (when he moves over the floor he walks by himself)    s.foot(0, x, y, z, turn)    s.groove: how much he bobs
 //   points    s.at(x, y, z)    s.on('head' 'body' 'hand' 'far' 'prop', x, y, z): on him, from the middle of the part; 'hand' is the one on the middle's side, 'far' the other    s.next('ball'): where the next souvenir will sit    s.you(x, y, z): at your figure
 //             s.fly(a, b, k, h): on the way from a to b, h high    s.mark('here', p): where p was the first time    s.X(x), s.Z(z): a place in the world in his metres (the net is s.Z(0))
+//             s.edge(1, m): the x at which the picture ends on the middle's side, s.edge(-1, m) on the other, m further out: whatever comes in or goes out starts and ends there, on a phone as in a wide window
+//             s.crowd(x): how high something has to be at x to pass over the people beside the tennis court; 0 over the court
 //   ball      s.meet(p): there it arrives at `hit`, say it in every picture before    s.ball(p): it is there now    s.toss(x, y, z): once, from then on it flies by itself    s.gone()
 //   things    s.thing('slab', () => lump([…])): made once, only there in pictures in which you ask for it; without a function it is a souvenir of that name (THINGS in rivals.js)    s.racket(0 or 1): taken out of his hand for as long as you ask for it, null if he has none    s.put(thing, p, size, roll, turn, tip)    s.wear('sock')
 //   noise     s.snd('bonk')    s.toy('boing', { semi: -4 })    s.stars(p, n)    s.dust(p, n)    s.thud(p): somebody heavy lands    s.shake(k)    s.knock(k): his thing wobbles
@@ -122,6 +124,8 @@ class Stage {
   mark(k, p) { let m = this.marks.get(k); if (!m) this.marks.set(k, (m = { k: 3, v: V(), src: p })); return m; }
   X(x) { return (x - this.o.x) * (this.r.x < 0 ? -1 : 1) * this.side / this.size; }
   Z(z) { return (z - this.o.z) * (this.f.z < 0 ? -1 : 1) / this.size; }
+  edge(k, m = 0) { const { o, r, W: { cam } } = this, e = cam.matrixWorld.elements, w = k * this.side * Math.tan(cam.fov * Math.PI / 360) * cam.aspect, a = e[0] + w * e[8], b = e[1] + w * e[9], c = e[2] + w * e[10]; return k * m - this.side * (a * (o.x - e[12]) + b * (o.y - e[13]) + c * (o.z - e[14])) / (a * r.x + c * r.z) / this.size; }
+  crowd(x) { const a = this.X(6.3), b = this.X(-6.3); return 0.5 * Math.max(0, x - Math.max(a, b), Math.min(a, b) - x); }
   /** Where such a point is in the world, now. */
   pos(p, out = this.v1) {
     const S = this.size;
