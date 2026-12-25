@@ -1,16 +1,17 @@
 // Clonk is a magnet. Everything flies to him, and he is the last one to find out.
 import * as THREE from 'three';
-import { seg, ease, mix, hump, fall, spring, lump, ball, box, tor, PAPER, INK, LEAN, PITCH, TWIST, TILT, YAW, NOD, HIGH, HAND, FAR } from '../gags.js';
+import { seg, ease, mix, hump, spring, lump, ball, box, tor, PAPER, INK, LEAN, PITCH, TWIST, TILT, YAW, NOD, HIGH, HAND, FAR } from '../gags.js';
 
 /** Arms back, for the stroke of his life. k: how far. */
 const wind = (s, k) => { s.arms(mix(40, 118, k), mix(100, 150, k), mix(40, 64, k), mix(100, 120, k)); s.p[2] = -0.7 * k; s.p[5] = mix(0.8, -0.9, k); s.p[11] = mix(0.8, 0.4, k); s.p[TWIST] = -0.6 * k; s.p[HIGH] = -0.16 - 0.3 * k; };
+const BOTH = [0, 1];
 /** Whoever needs both hands puts his rackets away. */
 const away = (s) => { s.put(s.racket(0), s.at(0, -9)); s.put(s.racket(1), s.at(0, -9)); };
 /** The ball sits on his head, where everybody can see it. He cannot. */
 const where = {
   id: 'where', hit: 0.55, len: 3, play(s, u) {
     if (u < 0.55) { const k = ease(seg(u, 0.02, 0.26)); wind(s, k); s.p[LEAN] = -0.2 * k; s.face('happy'); s.meet(s.next('ball')); if (u > 0.05 && s.once('swish')) s.toy('dive', { semi: 2, vol: 0.6 }); if (u > 0.25) s.knock(0.02 * Math.sin(u * 90)); return; }
-    if (s.once('clonk')) { s.snd('bonk'); s.stars(s.next('ball')); s.wear('ball'); s.jolt(2.2); s.shake(0.5); } s.gone();
+    if (s.once('clonk')) { s.snd('bonk'); s.stars(s.next('ball')); if (!s.wear('ball')) s.once('full'); s.jolt(2.2); s.shake(0.5); } s.gone(); if (s.did.has('full')) s.put(s.thing('one', one), s.on('prop', 0, 1.3, 0.12));
     const sw = ease(seg(u, 0.94, 1.04)); if (u < 1.2) { s.arms(mix(118, 6, sw), mix(150, 24, sw), 62, 118); s.p[2] = mix(-0.7, 0.9, sw); s.p[5] = mix(-0.9, 1.2, sw); s.p[11] = 0.4; s.p[TWIST] = mix(-0.6, 0.6, sw); s.face('wow'); if (u > 0.58 && u < 0.94) s.freeze(); if (u > 0.94 && s.once('air')) s.snd('whoosh'); return; }
     const l = u < 1.42 ? 1 : u < 1.66 ? -1 : 0, k = ease(seg(u, 1.2, 1.28)); s.arms(mix(40, 58, k), mix(100, 150, k), mix(40, 58, k), mix(100, 150, k)); s.p[YAW] = 0.7 * l; s.p[TWIST] = 0.35 * l; s.eyes(l, 0.3); s.face('oops'); if (s.once('here')) s.toy('sniff'); if (u > 1.42 && s.once('there')) s.toy('sniff');
     const a = ease(seg(u, 1.72, 1.84)), b = ease(seg(u, 1.9, 2.02)), back = ease(seg(u, 2.62, 2.82)); if (a > 0 && back < 1) { s.put(s.racket(0), s.fly(s.fly(s.on('hand', 0, 0, 0), s.on('prop', 0.36, 0.86, 0.1), a, 0.3), s.on('hand', 0, 0, 0), back), 1, mix(0, 0.7, a) * (1 - back) + 6.283 * (a + back)); if (s.once('one')) s.toy('dive', { semi: 5 }); if (u > 1.84 && s.once('clonk1')) { s.snd('bonk', 0.7); s.knock(1); s.jolt(1.4); } }
@@ -25,7 +26,7 @@ const one = () => lump([[ball(0.21, 14, 10), '#ffe14a'], [tor(0.207, 0.017, 20).
 const heaps = {
   id: 'heap', hit: 0.8, len: 3, play(s, u) {
     const first = ease(seg(u, 0.12, 0.32)), all = seg(u, 0.66, 0.8) ** 2, off = seg(u, 2.3, 2.34), walk = ease(seg(u, 1.72, 2.24)), sway = u > 1.72 && u < 2.3 ? Math.sin((u - 1.72) * 24) : 0, x = 0.7 * walk;
-    if (u < 0.8) { s.put(s.thing('one', one), s.fly(s.at(3.2, 0.4, 0.6), s.next('ball'), first, 0.5), 1, u * 9); s.arms(mix(40, 74, first), mix(100, 128, first), mix(40, 74, first), mix(100, 128, first)); s.meet(s.at(0, 1.3, 0.9)); if (u > 0.32) { s.eyes(0, -1); s.p[NOD] = 0.5; s.face('happy'); if (s.once('plip1')) { s.toy('plip', { semi: 5 }); s.knock(0.7); } if (s.once('coming')) s.toy('rumble'); if (u > 0.5) { s.face('oops'); s.eyes(Math.sin(u * 40), 0); s.p[NOD] = 0; } } else s.watch(s.next('ball')); }
+    if (u < 0.8) { s.put(s.thing('one', one), s.fly(s.at(3.2, 0.4, 0.6), s.next('ball'), first, 0.5), 1, u * 9); s.arms(mix(40, 74, first), mix(100, 128, first), mix(40, 74, first), mix(100, 128, first)); s.meet(s.at(0, 1.3, 0.9)); if (u > 0.32) { s.eyes(0, -1); s.p[NOD] = 0.5; s.face('happy'); if (s.once('plip1')) { s.toy('plip', { semi: 5 }); s.knock(0.7); } if (u > 0.44 && s.once('coming')) s.toy('rumble'); if (u > 0.5) { s.face('oops'); s.eyes(Math.sin(u * 40), 0); s.p[NOD] = 0; } } else s.watch(s.next('ball')); }
     if (u < 0.1) s.thing('left', heap(-1)); else if (u < 0.2) s.thing('right', heap(1)); // made early, one after the other, so that nothing stutters
     if (u > 0.62 && u < 2.32) { const g = 0.3 * ease(seg(u, 1.18, 1.3)) * (1 - ease(seg(u, 1.62, 1.74))), w = 0.07 * sway, d = s.side; s.put(s.thing('left', heap(-1)), s.fly(s.at(-4.4 * d, 1.4, -0.4), s.at(x - g * d, 0, 0), all, 0.2), 1, -1.2 * (1 - all) + w); s.put(s.thing('right', heap(1)), s.fly(s.at(4.4 * d, 1.8, 0.6), s.at(x + g * d, 0, 0), all, 0.2), 1, 1.2 * (1 - all) + w); } // a thing is never mirrored, only its place is
     if (u < 0.8) return; s.gone(); if (s.once('whump')) { s.snd('smash'); s.stars(s.at(0, 0.7, 1.1), 1.2); s.shake(1); s.wear('ball'); s.jolt(1.2); s.dust(s.at(), 20); }
@@ -47,7 +48,7 @@ const yoga = {
     if (u < 2.72) { s.over(mix(0.95, Math.PI, k) + Math.PI * home); s.turn(Math.PI * k * (1 - home)); s.go(0, -1.95 * k * (1 - 0.9 * home)); } const w = (1 - calmly) * (u > 1.72 ? 0.13 * Math.sin((u - 1.72) * 30) : 0);
     s.foot(0, mix(0.16 + w, -0.2, calmly) * (1 - home) + 0.16 * home, mix(0.06 + 0.3 * Math.abs(w), 0.42, calmly * (1 - home)), 0.04 + 0.42 * calmly * (1 - home)); s.foot(1, mix(-0.16 + w, 0.2, calmly) * (1 - home) - 0.16 * home, mix(0.06 + 0.3 * Math.abs(w), 0.42, calmly * (1 - home)), 0.04 + 0.34 * calmly * (1 - home));
     const a = calmly * (1 - home); s.arms(mix(mix(118, 64, a), 40, home), mix(mix(112, 152, a), 100, home), mix(mix(118, 64, a), 40, home), mix(mix(112, 152, a), 100, home)); s.p[5] = s.p[11] = mix(0.5 * a, 0.8, home); if (u > 0.9 && u < 1.26) { s.face('wow'); s.freeze(); } else if (u > 1.26 && u < 1.72) { s.look('wow', 1.6); if (s.once('look')) s.toy('boop'); } else s.face(u < 1.8 ? 'wow' : u < 2.5 ? 'sleep' : 'happy');
-    if (u > 1.95 && s.once('om')) s.toy('bell', { semi: -5, vol: 0.6 }); if (u > 2.5 && s.once('up')) s.toy('dive', { semi: 4 });
+    if (u > 1.95 && s.once('om')) s.toy('ooh', { vol: 0.8 }); if (u > 2.5 && s.once('up')) s.toy('dive', { semi: 4 });
   },
 };
 const dizzy = () => lump(Array.from({ length: 5 }, (_, i) => [new THREE.OctahedronGeometry(0.13), i % 2 ? PAPER : '#ffe14a', 0.62 * Math.cos(i * 1.2566), 0, 0.62 * Math.sin(i * 1.2566)]));
@@ -58,14 +59,14 @@ const ballet = {
     if (s.once('clonk')) { s.snd('bonk'); s.stars(s.on('prop', 0.2, 0.7, 0.3), 0.9); s.toy('whistle', { semi: 3 }); s.jolt(1); } if (u < 0.64) s.ball(s.on('prop', 0.34, 0.7, 0.1));
     const t = seg(u, 0.5, 1.2), up = ease(seg(u, 0.86, 1.14)), ends = ease(seg(u, 1.6, 1.74)), tip = u > 1.6 ? 0.42 * Math.sin((u - 1.6) * 13) * Math.exp((1.6 - u) * 2.6) : 0; s.spin(25.133 * (1 - (1 - t) ** 1.7)); s.p[TWIST] = -0.6 * (1 - t);
     const l = up * (1 - ends); s.arms(mix(92, 98, l), mix(92, 128, l), mix(92, 158, l), mix(92, 172, l)); s.p[HIGH] = 0.3 * l; s.p[TILT] = -0.22 * l; s.foot(0, mix(0.16, 0.8, l), mix(0.08, 0.72, l), 0.05, -0.5 * l); s.foot(1, mix(-0.16, -0.02, l), 0.08 + 0.1 * l, 0.04, 0.7 * l); s.board(tip - 0.1 * l, 1.57);
-    if (u > 1.2 && u < 1.6) { s.face('sleep'); if (u > 1.24) s.freeze(); if (s.once('grace')) s.toy('bell', { semi: 4 }); return; } if (u > 1.6) { s.put(s.thing('dizzy', dizzy), s.on('prop', 0, 0.55, 0), 1, 0, u * (s.calm ? 1 : 7)); s.face('oops'); s.eyes(Math.sin(u * 19), Math.cos(u * 19)); if (s.once('round')) s.toy('cuckoo'); } else s.face('wow');
+    if (u > 1.2 && u < 1.6) { s.face('sleep'); if (u > 1.24) s.freeze(); if (s.once('grace')) s.toy('note', { semi: 9 }); return; } if (u > 1.6) { s.put(s.thing('dizzy', dizzy), s.on('prop', 0, 0.55, 0), 1, 0, u * (s.calm ? 1 : 7)); s.face('oops'); s.eyes(Math.sin(u * 19), Math.cos(u * 19)); if (s.once('round')) s.toy('cuckoo'); } else s.face('wow');
   },
 };
 /** So proud that he lifts himself up, like a cup. Until he wonders who is holding him. */
 const baron = {
   id: 'baron', hit: 0.4, len: 1.78, play(s, u) {
     const up = ease(seg(u, 0.12, 0.3)), pull = 0.2 * ease(seg(u, 0.44, 0.52)) + 0.22 * ease(seg(u, 0.58, 0.66)), down = seg(u, 1.38, 1.48) ** 2, sat = ease(seg(u, 1.44, 1.48)) * (1 - ease(seg(u, 1.62, 1.76))), e = ease(seg(u, 1.6, 1.76)), high = ease(seg(u, 0.04, 0.3)), land = seg(u, 1.26, 1.4) ** 2, back = ease(seg(u, 1.6, 1.74)); s.go(0, 0, pull * (1 - down)); s.groove = 0;
-    for (const i of [0, 1]) { const d = i ? -1 : 1, h = s.on(i ? 'far' : 'hand', 0, 0, 0), top = s.at(d * 1.5, 6.4, 0), seat = s.on('prop', d * 0.32, 0.84, 0.05); if (back < 1) s.put(s.racket(i), u < 1 ? s.fly(h, top, high) : back > 0 ? s.fly(seat, h, back) : s.fly(top, seat, land), 1, u < 1 ? d * 9 * high : back > 0 ? d * mix(0.5, 1.6, back) : d * (0.5 + 6 * (1 - land))); }
+    for (const i of BOTH) { const d = i ? -1 : 1, h = s.on(i ? 'far' : 'hand', 0, 0, 0), top = s.at(d * 1.5, 6.4, 0), seat = s.on('prop', d * 0.32, 0.84, 0.05); if (back < 1) s.put(s.racket(i), u < 1 ? s.fly(h, top, high) : back > 0 ? s.fly(seat, h, back) : s.fly(top, seat, land), 1, u < 1 ? d * 9 * high : back > 0 ? d * mix(0.5, 1.6, back) : d * (0.5 + 6 * (1 - land))); }
     s.arms(mix(mix(40, 152, up), 40, e), mix(mix(100, 190, up), 100, e), mix(mix(40, 152, up), 40, e), mix(mix(100, 190, up), 100, e)); s.p[5] = s.p[11] = 0.8 * (1 - up) + 0.8 * e; s.p[HAND] = s.p[FAR] = up * (1 - e);
     if (u < 0.74) { s.face('happy'); s.p[HIGH] = 0.24 * up; if (s.once('yes')) s.toy('yip'); if (u > 0.4) { if (s.once('clonk')) { s.snd('bonk', 0.7); s.knock(0.5); s.toy('creak'); } if (u > 0.58 && s.once('pull')) s.toy('creak', { semi: 5 }); s.p[TILT] = 0.1 * Math.sin(u * 40); s.run(6); } return; }
     if (u < 1.38) { s.p[HIGH] = 0.24; s.foot(0, 0.2, -0.06, 0.08, 0.5); s.foot(1, -0.2, -0.06, 0.08, 0.5); s.face(u < 0.8 ? 'happy' : 'oops'); if (u > 0.8) s.freeze(); if (u > 0.98) { s.look('wow', 1.6); if (s.once('look')) s.toy('boop'); } else if (u > 0.8) { s.eyes(0, 1); if (s.once('who')) s.toy('plip'); } return; }
@@ -105,17 +106,17 @@ const statues = {
   },
 };
 /** No time for games before a rematch: he looks to the wrong side. */
-const bucket = {
+const statues2 = {
   id: 'statues2', len: 1.38, cut: true, play(s, u) {
     const look = seg(u, 0.26, 0.34) * (1 - seg(u, 0.52, 0.6)), hit = u - 0.66, shoo = seg(u, 1.08, 1.36), still = u > 0.3 && u < 0.56; if (shoo < 1) kitchen(s, u, 0, 0.5 * ease(seg(u, 0, 0.24)) + 0.4 * ease(seg(u, 0.56, 0.64)), hit, shoo, still); s.p[YAW] = -0.8 * look; s.eyes(-look, 0); s.flat(u > 0.66 && u < 1.08 ? 0.24 * Math.min(1, spring(u, 0.7, 0.16, 0.2)) : 0);
     if (u < 0.66) { s.face(look > 0.4 ? 'oops' : 'happy'); if (still && u > 0.36) s.freeze(); if (s.once('tiptoe')) s.toy('plip'); } else if (u < 1.08) { s.look('oops', 1.4); if (u > 0.94) s.freeze(); } else { s.face('oops'); if (s.once('shoo')) s.toy('flap'); }
   },
 };
 /** A spoon that will not come off: hand, other hand, shoe, nose, and then hand again. The rackets have given up long ago. */
-const spoon = {
+const stuck = {
   id: 'stuck', len: 5.2, stay: true, play(s, u) {
     const t = u % 5.2, n = Math.floor(u / 5.2), loud = n < 2, first = n ? 1 : ease(seg(u, 0, 0.25)), m = s.calm ? 0.35 : 1, w = Math.sin(u * 34) * m; s.groove = 0; s.p[HIGH] = -0.06;
-    for (const i of [0, 1]) { const d = i ? -1 : 1; s.put(s.racket(i), s.fly(s.on(i ? 'far' : 'hand', 0, 0, 0), s.on('prop', d * 0.32, 0.84, 0.02), first, 0.2), 1, d * mix(1.6, 0.62, first)); }
+    for (const i of BOTH) { const d = i ? -1 : 1; s.put(s.racket(i), s.fly(s.on(i ? 'far' : 'hand', 0, 0, 0), s.on('prop', d * 0.32, 0.84, 0.02), first, 0.2), 1, d * mix(1.6, 0.62, first)); }
     if (t < 1.1) { const k = t > 0.35 && t < 0.95 ? 1 : 0, g = ease(seg(t, 0.95, 1.1)); s.arms(mix(74, 52, g) + 16 * w * k, mix(118, 226, g) + 34 * w * k, mix(24, 52, g), mix(40, 226, g)); s.p[5] = s.p[11] = 0.5 * g; s.put(s.thing('spoon'), s.on('hand', 0, 0.12, 0.06), 1.45, 0.3 + 0.5 * w * k); s.p[YAW] = 0.45; s.p[TILT] = 0.15 * w * k; s.eyes(1, 0.3); s.face(k ? 'oops' : 'wow'); if (loud && k && s.once('shake1' + n)) s.toy('flap'); return; }
     if (t < 2.2) { const k = t > 1.5 && t < 2.05 ? 1 : 0, g = 1 - ease(seg(t, 1.1, 1.24)); s.arms(mix(24, 52, g), mix(40, 226, g), mix(74, 52, g) + 16 * w * k, mix(118, 226, g) + 34 * w * k); s.p[5] = s.p[11] = 0.5 * g; s.put(s.thing('spoon'), s.on('far', 0, 0.12, 0.06), 1.45, -0.3 + 0.5 * w * k); s.p[YAW] = -0.45; s.p[TILT] = 0.15 * w * k; s.eyes(-1, 0.3); s.face(t < 1.5 ? 'happy' : 'oops'); if (loud && s.once('over1' + n)) s.toy('plip'); if (loud && k && s.once('shake2' + n)) s.toy('flap'); return; }
     if (t < 3.4) { // now the foot
@@ -126,34 +127,36 @@ const spoon = {
   },
 };
 const lid = () => lump([[new THREE.SphereGeometry(0.62, 30, 7, 0, 6.2832, 0, 0.95).translate(0, -0.36, 0), '#c9ced8'], [tor(0.5, 0.045, 34).rotateX(Math.PI / 2), '#eef2f7'], [ball(0.1, 14, 10), INK, 0, 0.33, 0]]), fell = [];
+/** When it rings on the floor: faster and faster. */
+const RINGS = [0.62, 1.02, 1.36, 1.62, 1.82, 1.97, 2.08, 2.16, 2.22].map((u, i) => [u, `ring${i}`]);
 /** Even his things leave him. One of them comes back. */
 const leftovers = {
   id: 'leftovers', len: 3.4, stay: true, play(s, u) {
     if (s.once('empty')) { fell.length = 0; } const sat = ease(seg(u, 0.28, 0.42)), t = u < 3.4 ? -1 : (u - 3.4) % 4.4, n = Math.floor((u - 3.4) / 4.4), loud = n < 2; s.sit(0.8 * sat); s.foot(0, 0.24, 0.08 + 0.7 * sat, 0.04 + 0.56 * sat, -1.25 * sat); s.foot(1, -0.24, 0.08 + 0.7 * sat, 0.04 + 0.56 * sat, -1.25 * sat); s.groove = 0; s.arms(mix(40, 56, sat), mix(100, 52, sat), mix(40, 56, sat), mix(100, 52, sat)); s.p[5] = s.p[11] = 0.8;
-    for (const i of [0, 1]) { const d = i ? -1 : 1, q = ease(seg(u, 0.02, 0.36)); s.put(s.racket(i), s.fly(s.on(i ? 'far' : 'hand', 0, 0, 0), s.at(d * 1.25, 0.07, 0.6 + 0.3 * i), q, 0.15), 1, 0, 0.7 * d, -1.5708 * q); }
-    if (u > 0.42 && s.once('bump')) { s.jolt(2); s.dust(s.at(), 14); s.toy('thump'); s.shake(0.5); for (let k = s.rival.drop(); k; k = s.rival.drop()) fell.push(k); if (fell.length) s.snd('smash', 0.6); }
-    for (let i = 0; i < fell.length; i++) { const a = 0.6 + i * 2.4, q = seg(u, 0.44 + i * 0.025, 0.8 + i * 0.025), r = 1 + 0.16 * (i % 3), x = r * Math.sin(a); s.put(s.thing(FELL[i], () => s.rival.make(fell[i])), s.fly(s.on('prop', 0.3 * Math.sin(a), 0.9, 0), s.at(x, 0.16 + 0.22 * hump(seg(u, 0.8 + i * 0.025, 1.02 + i * 0.025)), 0.2 - 0.55 * Math.cos(a)), q, 0.2), 1, 5 * q * (i % 2 ? 1 : -1) + 1.4); }
+    for (const i of BOTH) { const d = i ? -1 : 1, q = ease(seg(u, 0.02, 0.36)); s.put(s.racket(i), s.fly(s.on(i ? 'far' : 'hand', 0, 0, 0), s.at(d * 1.25, 0.07, 0.6 + 0.3 * i), q, 0.15), 1, 0, 0.7 * d, -1.5708 * q); }
+    if (u > 0.42 && s.once('bump')) { s.jolt(2); s.dust(s.at(), 14); s.toy('thump'); s.shake(0.5); for (let k = s.rival.drop(); k; k = s.rival.drop()) { const w = `${k}${fell.length}`; s.thing(w, () => s.rival.make(k)); fell.push(w); } if (fell.length) s.snd('smash', 0.6); }
+    for (let i = 0; i < fell.length; i++) { const a = 0.6 + i * 2.4, q = seg(u, 0.44 + i * 0.025, 0.8 + i * 0.025), r = 1 + 0.16 * (i % 3), x = r * Math.sin(a); s.put(s.thing(fell[i]), s.fly(s.on('prop', 0.3 * Math.sin(a), 0.9, 0), s.at(x, 0.16 + 0.22 * hump(seg(u, 0.8 + i * 0.025, 1.02 + i * 0.025)), 0.2 - 0.55 * Math.cos(a)), q, 0.2), 1, 5 * q * (i % 2 ? 1 : -1) + 1.4); }
     const spin = seg(u, 0.5, 2.3), lies = u > 2.3, seat = s.on('prop', 0, 0.94, 0.05), spot = s.at(0.34, 0.12, 1.3), tip = 0.95 * (1 - spin) ** 0.8, jump = u < 3.4 ? seg(u, 3.12, 3.26) : seg(t, 2.72, 2.86), take = t < 0 ? 0 : ease(seg(t, 0.5, 0.72)) * (1 - ease(seg(t, 1.4, 1.6))), away = t < 0 ? 0 : ease(seg(t, 0.8, 1.24)); // the last one, like a coin
     if (u < 0.36) s.thing('lid', lid).visible = false; else if (u < 3.4) { const a = (s.calm ? 6 : 34 + 48 * spin * spin) * spin; s.put(s.thing('lid', lid), jump > 0 ? s.fly(spot, seat, jump, 0.4) : u < 0.62 ? s.fly(s.at(0.2, 5.6, 0), spot, seg(u, 0.36, 0.62)) : spot, 1, tip * Math.sin(a) + 6.283 * jump, 0, tip * Math.cos(a)); }
     else { const shiver = t > 1.9 && t < 2.72 ? 0.06 * Math.sin(u * 60) * seg(t, 1.9, 2.72) : 0; s.put(s.thing('lid', lid), jump > 0 ? s.fly(s.at(0.95, 0.12, 0.75), seat, jump, 0.4) : s.fly(seat, s.at(0.95, 0.12, 0.75), away, 0.15), 1, shiver + 6.283 * jump); }
-    if (u < 0.42) { s.face('oops'); return; } if (u < 2.3) { s.watch(spot); s.face(u < 0.9 ? 'wow' : 'smile'); if (u > 0.62 && s.once('lid')) { s.toy('note', { semi: -7 }); s.snd('bonk', 0.6); s.stars(spot, 0.4); } if (u > 1.15 && s.once('lid2')) s.toy('note', { semi: -5 }); if (u > 1.6 && s.once('lid3')) s.toy('note', { semi: -3 }); if (u > 1.9 && s.once('lid4')) s.toy('note', { semi: -1 }); return; }
+    if (u < 0.42) { s.face('oops'); return; } if (u < 2.3) { s.watch(spot); s.face(u < 0.9 ? 'wow' : 'smile'); for (let i = 0; i < RINGS.length; i++) if (u > RINGS[i][0] && s.once(RINGS[i][1])) { s.toy('note', { semi: i - 8, vol: 0.9 - i * 0.08 }); if (!i) { s.snd('bonk', 0.6); s.stars(spot, 0.4); } } return; }
     if (u < 3.4) { if (u < 2.62) { s.watch(spot); s.freeze(); } else if (u < 3.12) { s.look('oops', 1.5); if (s.once('look')) s.toy('boop'); } else { s.face(jump < 1 ? 'oops' : 'wow'); if (jump === 1 && s.once('back')) { s.snd('bonk'); s.jolt(2); s.stars(seat, 0.8); } } return; }
     if (take > 0) { s.arms(mix(mix(20, 140, take), 70, away * take), mix(mix(34, 190, take), 60, away * take), mix(20, 60, take), mix(34, 80, take)); } s.face(t < 0.5 ? 'oops' : t < 1.9 ? 'happy' : 'oops'); if (t > 0.6 && t < 1.4) s.watch(s.at(0.95, 0.3, 0.75)); if (t > 1.9 && t < 2.72) { s.eyes(1, 1); if (loud && s.once('shiver' + n)) s.toy('creak'); } if (jump === 1) { if (loud && s.once('back' + n)) { s.snd('bonk'); s.jolt(2); s.stars(seat, 0.7); } if (t < 3.2) { s.face('wow'); if (t > 2.92) s.freeze(); } else if (t < 3.8) s.look('oops', 1.5); }
   },
 };
-const FELL = Array.from({ length: 8 }, (_, i) => `f${i}`);
 /** The golden cup, as big as he is. */
 const cup = () => lump([[new THREE.LatheGeometry(new THREE.SplineCurve([[0.001, 0.24], [0.42, 0.26], [0.6, 0.52], [0.7, 0.95], [0.8, 1.5]].map((q) => new THREE.Vector2(...q))).getPoints(18), 40), '#ffc91f'], [tor(0.8, 0.055, 40).rotateX(Math.PI / 2), '#ffe14a', 0, 1.5], [new THREE.CylinderGeometry(0.22, 0.32, 0.2, 26), '#e0a512', 0, 0.2], [new THREE.CylinderGeometry(0.5, 0.56, 0.12, 30), '#43364f', 0, 0.06], ...[-1, 1].map((i) => [tor(0.3, 0.065, 26).scale(0.8, 1.1, 1), '#ffc91f', i * 0.86, 1])], 0.03);
+const hops = (t, a, b) => (t > a && t < b ? Math.abs(Math.sin((t - a) * 9.5)) : 0);
 /** The cup is his! Or he is the cup's. Where is everybody? */
-const lamplight = {
+const blindcup = {
   id: 'blindcup', len: 3.3, stay: true, play(s, u) {
-    const t = u < 3.3 ? u : 0.7 + (u - 3.3) % 4.6, n = u < 3.3 ? 0 : 1 + Math.floor((u - 3.3) / 4.6), loud = n < 2, k = seg(u, 0.12, 0.5), q = Math.PI, y1 = t < 1.02 ? 0 : t < 1.86 ? q * ease(seg(t, 1.02, 1.2)) : mix(q, q * 1.5, ease(seg(t, 1.86, 2.02))), back = ease(seg(t, 2.6, 2.8)), yaw = n && t < 1.02 ? 0 : mix(y1, 2 * q, back), hop = (a, b) => t > a && t < b ? Math.abs(Math.sin((t - a) * 9.5)) : 0, h = Math.max(hop(1.2, 1.86), hop(2.02, 2.6)), lift = 0.8 * ease(seg(t, 2.84, 3)) * (1 - seg(t, 3.9, 3.98) ** 2);
+    const t = u < 3.3 ? u : 0.7 + (u - 3.3) % 4.6, n = u < 3.3 ? 0 : 1 + Math.floor((u - 3.3) / 4.6), loud = n < 2, k = seg(u, 0.12, 0.5), q = Math.PI, y1 = t < 1.02 ? 0 : t < 1.86 ? q * ease(seg(t, 1.02, 1.2)) : mix(q, q * 1.5, ease(seg(t, 1.86, 2.02))), back = ease(seg(t, 2.6, 2.8)), yaw = n && t < 1.02 ? 0 : mix(y1, 2 * q, back), h = Math.max(hops(t, 1.2, 1.86), hops(t, 2.02, 2.6)), lift = 0.8 * ease(seg(t, 2.84, 3)) * (1 - seg(t, 3.9, 3.98) ** 2);
     away(s); s.groove = 0; s.turn(yaw); s.go(0, 0, s.calm ? 0 : h * 0.16); if (u < 0.5) { const up = ease(seg(u, 0, 0.16)); s.arms(mix(40, 130, up), mix(100, 160, up), mix(40, 130, up), mix(100, 160, up)); s.watch(s.at(-1.8 * (1 - k), 3, 2.6)); s.face('happy'); if (s.once('yes')) s.toy('yip'); }
     s.put(s.thing('cup', cup), k < 1 ? s.fly(s.at(-3.8, 1.4, 0.6), s.on('head', 0, 1.12, 0.1), k, 0.55) : s.on('head', 0, 1.12 + lift, 0.1 - 0.75 * lift), 1.06, q * (1 + 2 * (1 - k)), yaw, 0.62 * lift); if (k < 1) return;
     if (s.once('clonk')) { s.snd('bonk'); s.stars(s.on('head', 0, 0.9, 0.7), 1.2); s.jolt(2); s.shake(0.6); } if (t < 1.02) { s.arms(130, 160, 130, 160); if (u > 0.56) s.freeze(); return; }
-    if (h) { const a = 14 * Math.sin(t * 19); s.arms(142 + a, 162, 142 - a, 162); if (loud && t < 1.86 && s.once('there' + n)) s.toy('yip'); if (loud && t > 2.02 && s.once('here' + n)) s.toy('yip', { semi: 3 }); return; }
+    if (h) { const a = 14 * Math.sin(t * 19); s.arms(142 + a, 162, 142 - a, 162); if (loud && t < 1.86 && s.once('there' + n)) s.toy('yip', { semi: -7, vol: 0.6 }); if (loud && t > 2.02 && s.once('here' + n)) s.toy('yip', { semi: -5, vol: 0.6 }); return; }
     if (t < 2.8) { s.arms(100, 90, 100, 90); if (loud && t > 2.66 && s.once('hm' + n)) s.toy('ooh', { semi: 5 }); return; }
     const up = seg(t, 2.8, 2.96) * (1 - seg(t, 3.94, 4.1)); s.arms(mix(60, 128, up), mix(70, 196, up), mix(60, 128, up), mix(70, 196, up)); s.p[5] = s.p[11] = 0.4 * up; s.face(t < 3.4 ? 'wow' : 'happy'); if (lift > 0) s.watch(s.you(0, 1.4)); if (loud && t > 2.96 && s.once('peep' + n)) s.toy('boop'); if (loud && t > 3.98 && s.once('down' + n)) { s.snd('bonk', 0.7); s.jolt(1.6); }
   },
 };
-export default { trip: [where, heaps, yoga], save: [ballet], cheer: [baron, teeth], enter: [statues], again: [bucket], wait: [spoon], lose: [leftovers], win: [lamplight] };
+export default { trip: [where, heaps, yoga], save: [ballet], cheer: [baron, teeth], enter: [statues], again: [statues2], wait: [stuck], lose: [leftovers], win: [blindcup] };
