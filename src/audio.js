@@ -210,6 +210,7 @@ export class Audio {
     else if (n === 'steam') { swell(0.3, 0.1, 'highpass', 2400, 4200); say('sine', [[0, 1250], [0.3, 1700]], 0.42, 0.05, 0.05); }
     else if (n === 'cuckoo') { say('sine', [[0, k * 1.25]], 0.22, 0.24, 0, S, 0.015); say('sine', [[0, k]], 0.3, 0.24, 0.25, S, 0.015); }
     else if (n === 'yip') say('sine', [[0, 620], [0.07, 1150]], 0.11, 0.2);
+    else if (n === 'hic') { for (const [type, f, v] of [['triangle', 260, 0.5], ['sine', 520, 0.16]]) say(type, [[0, f], [0.06, f * 2.8], [0.075, f * 2.6]], 1.2, v, 0, S, 0.004).stop(t + 0.08); say('sine', [[0, 2100], [0.03, 2700]], 0.05, 0.06, 0.11); }
     else if (n === 'grumble') wobble(say('sawtooth', [[0, 105], [0.5, 78]], 1.1, 0.34, 0, band('lowpass', 520, 1), 0.05), 21, 14);
     else if (n === 'flap') for (const at of [0, 0.09]) air(0.13, 0.8, 'lowpass', 850 - at * 2000, 0.7, at);
     else if (n === 'rustle') for (const at of [0, 0.11, 0.2]) air(0.12, 0.24, 'bandpass', 1500 + at * 3000, 0.9, at);

@@ -98,7 +98,7 @@ export class Town {
     else if (m.t === 'ball') { const b = this.ball; b.nx = m.x; b.nz = m.z; if (m.kick) { b.vh = 3.4; if (this.me && Math.hypot(b.x - this.me.x, b.z - this.me.z) < 7) this.app.audio.fx('hit', 0.4); } }
     else if (m.t === 'ask') { if (p) this.asked(p, m.game); } else if (m.t === 'asked') this.ui.toast('Asked! Waiting for their answer…'); else if (m.t === 'soon') this.ui.toast('Yes! They’re just getting ready…', 9000); else if (m.t === 'no') this.ui.toast(m.code === 'busy' ? 'They can’t play right now. Try someone else!' : m.code === 'later' ? 'They said not now. Try them again in a minute.' : 'Not this time! Try someone else.');
     else if (['plant', 'noplant', 'wake', 'ring', 'seed'].includes(m.t)) { if (this.plot) this.plot.msg(m); else if (!XMAS) this.early.push([m, performance.now()]); }
-    else if (['gate', 'came', 'fluff', 'bag'].includes(m.t)) { if (m.t === 'bag') this.plot?.msg(m); if (m.t === 'gate') $('.play')?.classList.toggle('plain', XMAS && !m.been); if (this.door) this.door.msg(m); else this.post[m.t] = m; }
+    else if (['gate', 'came', 'fluff', 'bag'].includes(m.t)) { if (m.t === 'bag') this.plot?.msg(m); if (m.t === 'gate') $('#game-ui .play')?.classList.toggle('plain', XMAS && !m.been); if (this.door) this.door.msg(m); else this.post[m.t] = m; }
     else return false; return true;
   }
   count() { const n = [...this.ps.values()].filter((p) => !p.bot).length, f = this.door?.state.guest; const h = $('.here'); if (h) h.textContent = f ? `${nameText(f.name)} is at your island!` : n > 1 ? `${n} people here` : 'Just you and the robots'; }

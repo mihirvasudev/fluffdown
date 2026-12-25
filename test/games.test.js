@@ -73,3 +73,8 @@ test('each game has a place in town that you can stand in', () => {
 test('a match that ends normally never says that somebody left: no referee uses the names the server writes on it', () => {
   for (const game of Object.keys(GAMES)) { const r = referee({ game, song: 0, send() {}, onEnd() {} }); for (const k of ['gone', 'quit', 'win', 'far']) assert.equal(r[k], undefined, `${game}.${k}`); r.stop?.(); }
 });
+test('the end of a match: each game says when the card comes, and the six wait in tennis and in the ring', () => {
+  const page = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), when = page.match(/setTimeout\(card, (.+?)\); g\.skip = card/)?.[1]; assert.ok(when);
+  const at = (last, T = {}, m = {}) => new Function('T', 'm', 'app', `return ${when}`)(T, m, { last }); assert.equal(at('dance'), 3000); assert.equal(at('fight'), 1600); assert.equal(at('zombies', {}, { short: 1 }), 1000); assert.equal(at('zombies'), 3000); assert.equal(at('tennis', { card: 4200 }), 4200, 'he may finish what he is doing');
+  assert.deepEqual(page.match(/const SIX = \[([^\]]*)\]/)?.[1].match(/\w+/g), ['tennis', 'fight', 'dance']);
+});

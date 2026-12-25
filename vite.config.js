@@ -12,7 +12,7 @@ const files = fs.readdirSync(src).filter((f) => f.startsWith('vision_wasm_module
 
 // ---------- sound ----------
 // public/audio stays the source: one mp3 per sound. The page gets them as a few packs, one per game or group of games that share them, each under a name that changes only when its content does.
-const USES = { menu: ['main', 'town', 'room', 'friends'], dance: ['dance', 'lane', 'guide'], tennis: ['tennis', 'tennisfx', '../shared/tennis', 'guide'], arena: ['arena', 'arenafx', 'arenafolk', 'fair', '../shared/arena', '../shared/fair'], fight: ['fight', 'fightfx', '../shared/bout', '../shared/body'] };
+const USES = { menu: ['main', 'town', 'room', 'friends'], dance: ['dance', 'lane', 'guide', 'gags', 'gags/flump', 'gags/dozy', 'gags/pardon', 'gags/clonk', 'gags/blip', 'gags/copycat', 'hic', 'hic/heads', 'hic/dance'], tennis: ['tennis', 'tennisfx', '../shared/tennis', 'guide', 'gags', 'gags/flump', 'gags/dozy', 'gags/pardon', 'gags/clonk', 'gags/blip', 'gags/copycat', 'hic', 'hic/heads', 'hic/tennis'], arena: ['arena', 'arenafx', 'arenafolk', 'fair', '../shared/arena', '../shared/fair', 'gags', 'gags/fair', 'hic', 'hic/fair'], fight: ['fight', 'fightfx', 'fightgags', '../shared/bout', '../shared/body', 'hic', 'hic/heads', 'hic/fight'] };
 const ENDING = /^(v_)?(win|lose|tie|who|cheer|roll)[abc]?$/; // every game ends with these, and nothing before a game needs them
 const ALIAS = { pop: 'tap', back: 'shut', emote: 'chat', hit: 'smash', count: 'go' };
 /** Which sounds each game asks for, read from its own source: every quoted word that is the name of a sound, and names built like `round${n}`. */
@@ -44,7 +44,7 @@ const early = { name: 'early', apply: 'build', transformIndexHtml: { order: 'pos
   const all = Object.values(bundle), main = all.find((c) => c.type === 'chunk' && /\/src\/main\.js$/.test(c.facadeModuleId || '')); if (!main) return html; const js = new Set([main.fileName]); for (const f of js) for (const i of bundle[f]?.imports || []) js.add(i); js.delete(chunk?.fileName);
   const css = [...new Set([main, ...[...js].map((f) => bundle[f])].flatMap((c) => [...(c?.viteMetadata?.importedCss || [])]))], font = all.filter((c) => /(shrikhand-latin-400-normal|familjen-grotesk-latin-wght-normal).*\.woff2$/.test(c.fileName)).map((c) => c.fileName), snd = all.find((c) => /audio\/sounds-/.test(c.fileName))?.fileName;
   const head = [...[...js].map((f) => `<link rel="modulepreload" crossorigin href="/${f}">`), ...css.map((f) => `<link rel="preload" as="style" crossorigin href="/${f}">`), ...font.map((f) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="/${f}">`), ...(snd ? [`<meta name="sounds" content="/${snd}">`] : [])].join('\n');
-  return html.replace(/<link rel="(?:modulepreload|stylesheet)"[^>]*>\s*/g, '').replace('</head>', `${head}\n</head>`).replace('</body>', `${css.map((f) => `<link rel="stylesheet" crossorigin href="/${f}">`).join('')}\n</body>`);
+  return html.replace('/line.js', `/line.js?${hash(read('public/line.js'))}`).replace(/<link rel="(?:modulepreload|stylesheet)"[^>]*>\s*/g, '').replace('</head>', `${head}\n</head>`).replace('</body>', `${css.map((f) => `<link rel="stylesheet" crossorigin href="/${f}">`).join('')}\n</body>`);
 } } };
 
 /** LINE_HOST="live.example.com example.azurewebsites.net": the page comes from a machine near the visitor, and the game's line goes straight to home under these names (src/line.js: who goes there, and what the second name is for). They are written into every page, before public/line.js, which knocks at once. Without LINE_HOST nothing is written, and everything stays at one address. */
@@ -60,6 +60,7 @@ const line = { name: 'line', apply: 'build', transformIndexHtml: (html) => lineM
 let out = 'dist'; const br = promisify(zlib.brotliCompress), KEEP = path.resolve(process.env.SQUEEZE_DIR || 'node_modules/.cache/squeeze');
 const squeeze = { name: 'squeeze', apply: 'build', configResolved(c) { out = path.resolve(c.root, c.build.outDir); }, closeBundle: { sequential: true, order: 'post', async handler() {
   if (!fs.existsSync(out)) return; fs.rmSync(path.join(out, 'audio'), { recursive: true, force: true }); fs.mkdirSync(KEEP, { recursive: true }); // the single sounds are all in the packs
+  fs.writeFileSync(path.join(out, 'room.html'), read(path.join(out, 'index.html')).replace('id="boot"', 'id="boot" class="guest"')); // a friend's link: the same page without the four games on its cover (server/files.js)
   await Promise.all(fs.readdirSync(out, { recursive: true }).filter((f) => /\.(js|css|svg|wasm|json|html)$/.test(f)).map(async (f) => {
     const p = path.join(out, f), b = fs.readFileSync(p); if (b.length < 1400) return; const q = b.length > 4e6 ? 10 : 11, k = path.join(KEEP, `${hash(b)}-${q}.br`); let z; try { z = fs.readFileSync(k); } catch { z = await br(b, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: q, [zlib.constants.BROTLI_PARAM_LGWIN]: 24, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: b.length } }); fs.writeFileSync(`${k}.${process.pid}`, z); fs.renameSync(`${k}.${process.pid}`, k); }
     if (z.length < b.length * 0.9) fs.writeFileSync(`${p}.br`, z);
@@ -68,10 +69,12 @@ const squeeze = { name: 'squeeze', apply: 'build', configResolved(c) { out = pat
 
 /** The second of the new zombie worlds may be missing: the public copy of the game comes without it for a while. Then its page is not built and it has no card in the menu (src/monsters.js), and everything else is as always. */
 const HIDE = fs.existsSync(path.resolve('nobody-home.html'));
+/** The same for the hiccup of the zombie games (src/hic.js): without its file there is none in these games. */
+const FAIR = fs.existsSync(path.resolve('src/hic/fair.js'));
 
 export default defineConfig({
   ...(process.env.VITE_CACHE ? { cacheDir: process.env.VITE_CACHE } : {}),
-  worker: { format: 'es' }, define: { __MP__: JSON.stringify(MP), __HIDE__: JSON.stringify(HIDE) },
+  worker: { format: 'es' }, define: { __MP__: JSON.stringify(MP), __HIDE__: JSON.stringify(HIDE), __FAIR__: JSON.stringify(FAIR) },
   build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 1500, modulePreload: { polyfill: false }, rolldownOptions: { input: { index: path.resolve('index.html'), turn: path.resolve('your-turn.html'), ...(HIDE ? { hide: path.resolve('nobody-home.html') } : {}) }, output: { codeSplitting: { groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]/, priority: 9 }] } } } }, // three.js hardly ever changes, so it keeps its own long-lived file
   optimizeDeps: { include: ['@mediapipe/tasks-vision', 'three'] },
   plugins: [sound, early, line, squeeze, {

@@ -8,7 +8,7 @@ import { WebSocketServer } from 'ws';
 import { GAMES, isGame, referee } from '../shared/games.js';
 import { SONGS, shuffled } from '../shared/songs.js';
 import { validMove } from '../shared/pose.js';
-import { Robot } from '../shared/robot.js';
+import { Robot, wanted } from '../shared/robot.js';
 import { Square, ROOM } from '../shared/square.js';
 import { earned, seedOf } from '../shared/ring.js';
 import { Board } from './board.js';
@@ -64,9 +64,9 @@ const gift = (c) => { if (c.gift && c.news && (c.knows || !season.xmas())) tell(
     how, when a match comes back from a match server: { quiet, ready } it had not begun, so only the referee changes; { moved } it had, so it starts afresh. */
 function play(d, how = {}) {
   const { game, song, ps, bot } = d; d.did ||= [0, 0]; d.tapes = [new Tape(), new Tape()]; const at = how.quiet || how.moved ? null : far.pick(ps); let r;
-  const m = at ? far.play(at, d) : referee({ game, song, wait: d.wait, delay: (i) => ps[i]?.lag?.ms ?? null, send: (i, x) => { if (x.t === 'start') d.at ||= Date.now(); if (x.t === 'end') { m.win = x.winner; if (m.gone === 0 || m.gone === 1) x = { ...x, gone: m.gone }; } if (ps[i]) d.tapes[i].say(ps[i].ws, x); else r?.hear(x); }, onEnd: () => finish(d, m) });
+  const m = at ? far.play(at, d) : referee({ game, song, wait: d.wait, lead: d.lead, delay: (i) => ps[i]?.lag?.ms ?? null, send: (i, x) => { if (x.t === 'start') d.at ||= Date.now(); if (x.t === 'end') { m.win = x.winner; if (m.gone === 0 || m.gone === 1) x = { ...x, gone: m.gone }; } if (ps[i]) d.tapes[i].say(ps[i].ws, x); else r?.hear(x); }, onEnd: () => finish(d, m) });
   ps.forEach((p, i) => { p.match = m; p.seat = i; p.rival = ps[1 - i] || null; p.lastRival = ps[1 - i]?.id || null; p.again = false; p.after = p.owed = p.gift = null; p.flag = p.profile.country; p.play = d; if (d.room || bot || (how.moved && i !== how.by)) p.met = 0; }); // it began anew because of somebody else: free to go
-  if (!at) for (const p of ps) p?.lag?.ask(3); if (bot && !at) r = ps[0].robot = new Robot(m); if (!how.quiet && !how.moved) stats.start(ps, game, !!bot, song);
+  if (!at) for (const p of ps) p?.lag?.ask(3); if (bot && !at) r = ps[0].robot = new Robot(m, d); if (!how.quiet && !how.moved) stats.start(ps, game, !!bot, song, d.pride);
   if (how.quiet) { for (const p of ps) tell(p, { t: 'home' }); how.ready.forEach((x, i) => x && ps[i] && m.setReady(i)); return; }
   ps.forEach((p, i) => tell(p, { t: 'match', game, song, you: i, rival: bot ? { ...bot, bot: true } : ps[1 - i].profile, ...(bot ? {} : { friend: friends.are(p.id, ps[1 - i].id) }), ...(at ? { at: far.ticket(m, i) } : {}), ...(how.moved ? { moved: true } : {}) }));
 }
@@ -80,7 +80,8 @@ function finish(d, m) {
 const far = new Far({ list: relayList(process.env.RELAYS), secret: process.env.RELAY_SECRET, done: finish, home: (d, m) => { const g = d.ps.find((p) => p.real); if (g) return leave(g); /* one of them has walked out already: nobody begins again with an empty seat */ play(d, m.began ? { moved: true, by: m.by } : { quiet: true, ready: m.ready }); for (const p of d.ps) if (p.away) bye(p); }, quit: (c, m, cut) => { if (c?.match !== m) return; if (cut) tell(c, { t: 'left' }); (c.away ? bye : leave)(c); } });
 /** On a match server the last word may take a moment to get here. Whatever someone taps on the results screen meanwhile waits for it. */
 const later = (c, fn) => { if (!c.match?.far || c.match.over || !c.match.began) return false; c.after = fn; return true; };
-function robotMatch(c, game, song, rival = randomProfile()) { walkOut(c); exitTown(c); rooms.quit(c); play({ game, song, ps: [c], bot: rival }); }
+/** The last argument is what the page asked for (wanted in robot.js): which rival, his step, and how soon it begins. */
+function robotMatch(c, game, song, { bot = randomProfile(), pride, lead }) { walkOut(c); exitTown(c); rooms.quit(c); play({ game, song, ps: [c], bot, pride, lead }); }
 /** A song neither of them has had lately. */
 const fresh = (a, b) => shuffled([...new Set([...(a.heard || []), ...(b.heard || [])])]), hear = (c, song) => { c.heard = [...(c.heard || []).filter((x) => x !== song), song].slice(-(SONGS.length >> 1)); };
 function pair(a, b, game, song, wait, room) {
@@ -189,7 +190,7 @@ const on = {
   unfriend(c, m) { const id = typeof m.code === 'string' && friends.codes.get(tidy(m.code)); friends.remove(c, m.code); if (id) isles.part(c.id, id); },
   call(c, m) { friends.call(c, m.code, m.game); },
   nope(c, m) { friends.nope(c, m.code); },
-  robot(c, m) { if (isGame(m.game)) robotMatch(c, m.game, okSong(m.song)); },
+  robot(c, m) { if (isGame(m.game)) robotMatch(c, m.game, okSong(m.song), wanted(m)); },
   leave: walkOut,
   /** Everybody in the square sees somebody come and go, so nobody does it all the time. Asked again within a second: they stay where they are, and only their own page gets the picture again. */
   town(c) { walkOut(c); rooms.quit(c); const t = Date.now(), s = c.square; if (s && t - (c.townAt || 0) < 1000) return tell(c, s.picture(c.me)); if (slow(c)) return; c.townAt = t; enterTown(c); },
@@ -211,7 +212,7 @@ const on = {
   /** Challenge someone in the square. One open question for each pair, and a "not now" or no answer at all counts for a minute. */
   ask(c, m) {
     const p = c.square && neighbour(c, m.id), now = Date.now(); if (!p || p === c.me || !isGame(m.game) || now - (c.askedAt || 0) < 1500) return; c.askedAt = now;
-    if (p.bot) { const sq = c.square, me = c.me; p.busy = true; sq.say(p, 4); setTimeout(() => { p.busy = false; if (c.square === sq && c.me === me) robotMatch(c, m.game, okSong(m.song), p.profile); }, 1100); return; }
+    if (p.bot) { const sq = c.square, me = c.me; p.busy = true; sq.say(p, 4); setTimeout(() => { p.busy = false; if (c.square === sq && c.me === me) robotMatch(c, m.game, okSong(m.song), wanted(m, p.profile)); }, 1100); return; }
     const say = asks.ask(c, p.c, { game: m.game, song: okSong(m.song), me: c.me.id, to: p.id }); if (say === 'no' || say === 'later') return tell(c, { t: 'no', id: p.id, code: say === 'no' ? 'later' : undefined }); // `code` makes the page say "They said not now", so only if they did
     if (say === 'new') { p.c.movedAt = now; tell(p.c, { t: 'ask', id: c.me.id, game: m.game }); } tell(c, { t: 'asked', id: p.id });
   },

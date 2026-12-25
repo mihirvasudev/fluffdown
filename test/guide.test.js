@@ -47,3 +47,12 @@ test('only the first time, even when the browser refuses to remember', () => {
   seen.done('tennis'); assert.match(box.fd_guide, /tennis/); seen.reset('tennis'); assert.equal(seen.needed('tennis'), true);
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('refused'); } }); seen.done('tennis'); assert.equal(seen.needed('tennis'), false); assert.doesNotThrow(() => seen.reset('tennis')); delete globalThis.localStorage;
 });
+test('in a room nobody is taught a game they have just played there', async (t) => {
+  const { registerHooks } = await import('node:module'); registerHooks({ load: (url, ctx, next) => (url.endsWith('.css') ? { format: 'module', source: '', shortCircuit: true } : next(url, ctx)) });
+  const was = ['document', 'location', 'matchMedia'].map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]); t.after(() => { for (const [k, d] of was) d ? Object.defineProperty(globalThis, k, d) : delete globalThis[k]; }); for (const [k, value] of [['document', { title: '', addEventListener() {} }], ['location', { search: '', href: 'http://localhost/', hostname: 'localhost' }], ['matchMedia', () => ({ matches: false })]]) Object.defineProperty(globalThis, k, { configurable: true, writable: true, value });
+  const { Room } = await import('../src/room.js'), sent = [], taught = [], app = { mode: 'room', song: 0 }, ui = { net: { send: (m) => sent.push(m) }, online: async () => true, decide: async () => true, needs: async () => true, camera() {}, learn: async (g) => { taught.push(g); } }; class Quiet extends Room { draw() {} }
+  const room = () => { const R = new Quiet(app, ui); R.m = { me: 0, all: [{ s: 0 }, { s: 0 }] }; sent.length = taught.length = 0; return R; }, last = () => sent.filter((m) => m.t === 'rdy').at(-1)?.s;
+  let R = room(); await R.ready(); assert.deepEqual(taught, ['dance'], 'the first time, and nobody is waiting'); assert.equal(last(), 2);
+  R = room(); R.m.all[1].s = 2; await R.ready(); assert.deepEqual(taught, [], 'a friend is waiting'); R.played.add('dance'); R.m.all[1].s = 0; await R.ready(); assert.deepEqual(taught, [], 'Play again!'); assert.equal(last(), 2); R.game = 'tennis'; await R.ready(); assert.deepEqual(taught, ['tennis'], 'another game is new');
+  const { readFileSync } = await import('node:fs'); assert.match(readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), /\nfunction results\(m\) \{\n  app\.room\?\.played\.add\(app\.last\);/, 'the page says so when a match is over');
+});

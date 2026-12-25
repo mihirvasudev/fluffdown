@@ -3,7 +3,7 @@ import { Avatar, mesh, grp, ball, tor, PAPER } from './avatar.js';
 import { outline } from './ink.js';
 import { Ribbon } from './fx.js';
 import { Lane, HUE } from './lane.js';
-import { groove } from './groove.js';
+import { groove, windUp } from './groove.js';
 import { buzz, isPhone } from './phone.js';
 import { oops } from './oops.js';
 import { verdict } from './drama.js';
@@ -99,19 +99,19 @@ export class Guide {
   /** Did it! `q` 1 to 3. */
   win(q = 3) { const r = this.L.good(); if (r) this.done(r, q); }
   done(r, q) {
-    const { app, W } = this, id = this.L.id, me = this.av[0], co = this.av[1], end = r === 'clear'; this.big(false); if (end) this.stars(this.L.i + 1); if (app.tracker.see !== 'body') buzz(25); this.pops++;
+    const { app, W } = this, id = this.L.id, me = this.av[0], co = this.av[1], end = r === 'clear'; clearTimeout(this.sayT); this.sayT = 0; this.big(false); if (end) this.stars(this.L.i + 1); if (app.tracker.see !== 'body') buzz(25); this.pops++;
     if (this.helped) { if (end) { this.word('Like that!'); app.audio.fx('grade', 2); } else this.words(); return; }
     if (end) { this.word(''); verdict(3, '', PRAISE[id]); app.audio.fx('grade', 3); app.audio.fx('cheer', 0.7); app.audio.say(CHEER[id], true); W.cannon(-4, me.root.position.z); W.cannon(4, me.root.position.z); W.flash(); this.jolt(1.3, 1.8); } else { verdict(q, '', id === 'aim' ? 'Moonball!' : ['', 'Yes!', 'Great!', 'Perfect!'][q]); app.audio.fx('grade', q); this.jolt(0.3, 0.8); if (this.game === 'tennis') this.word(''); }
     me.setFace('happy', 1.4); co.setFace('happy', 1.4); me.hop(end ? 4 : 2.2); if (end) this.joy = 1; for (const h of me.handW) W.burst(h, end ? 1 : 0.6);
   }
-  oops(word) { const { L, app } = this; if (L.state !== 'try' || performance.now() - (this.oopsAt || 0) < 500) return; this.oopsAt = performance.now(); L.bad(); verdict(0, '', word); app.audio.fx('grade', 0); this.av[1].setFace('oops', 0.9); }
+  oops(word) { const { L, app } = this; if (L.state !== 'try' || performance.now() - (this.oopsAt || 0) < 500) return; this.oopsAt = performance.now(); L.bad(); if (this.game === 'dance') { this.word(word); clearTimeout(this.sayT); this.sayT = setTimeout(() => { this.sayT = 0; this.words(); }, 900); } /* nothing red: it takes the place of the line at the top for a moment */ else verdict(0, '', word); app.audio.fx('grade', 0); this.av[1].setFace('oops', 0.9); }
   jolt(shake, punch) { if (this.W.calm) return; this.W.shake = shake; this.W.punch = punch; }
   /** Three words at the very most, and they change with the way you play. */
   words() {
     const { L, way, app } = this, id = L.id, up = L.have ? 'down' : 'up', n = { body: 0, arm: 0, hand: 0, touch: 1, key: 2 }[way], cards = this.cards?.[this.next], k = KEYS[cards?.k]?.[0]; if (L.state !== 'try') return;
     const say = { pose: ['Copy me!', 'Tap it!', 'Press it!'], beat: ['On the beat!', 'On the beat!', 'On the beat!'], super: [way === 'body' ? 'Hands up!' : 'Go super!', 'Go super!', 'Go super!'], swing: ['Green? Swing!', 'Green? Swipe!', 'Green? Press!'], aim: [`Swing ${up}!`, `Swipe ${up}!`, `Press ${up}!`], rally: ['Keep going!', 'Keep going!', 'Keep going!'] }[id][n];
     const sr = { pose: ['Copy the coach’s pose.', `Tap the ${k} arrow.`, `Press the ${k} arrow key.`], beat: ['Strike the pose when the ring closes on the card.', `Tap the ${k} arrow when the ring closes.`, `Press the ${k} arrow key when the ring closes.`], super: [way === 'body' ? 'Put both hands up for your super.' : 'Tap the super button.', 'Tap the super button.', 'Press space for your super.'], swing: ['Swing your arm when the ring turns green.', 'Swipe when the ring turns green.', 'Press an arrow key when the ring turns green.'], aim: [`Swing ${up} when the ring is green.`, `Swipe ${up} when the ring is green.`, `Press the ${up} arrow when the ring is green.`], rally: ['Hit it every time the ring turns green.', 'Swipe every time the ring turns green.', 'Press an arrow every time the ring turns green.'] }[id][n];
-    this.word(say); if (this.$.sr.textContent !== sr) this.$.sr.textContent = sr; void app;
+    if (!this.sayT) this.word(say); if (this.$.sr.textContent !== sr) this.$.sr.textContent = sr; void app;
   }
   word(t) { const s = this.$.say; if (s.textContent === t) return; s.textContent = t; s.style.setProperty('--n', Math.max(9, t.length)); s.classList.remove('in'); void s.offsetWidth; if (t) s.classList.add('in'); }
   big(on) { this.el.classList.toggle('g-big', on); this.bigNow = on; }
@@ -144,9 +144,9 @@ export class Guide {
   press(k) {
     if (this.game !== 'dance' || !this.live || this.L.state !== 'try') return; const c = this.cards[this.next], id = this.L.id; if (id === 'super') return this.strike('noodle', 0.7);
     if (id === 'pose') { this.strike(k === c.k ? c.m : 'noodle', 1.6); if (k === c.k) { this.lane.hit(0, 3, 0); this.off = true; this.win(); } else this.oops('Not that one!'); return; }
-    const err = (this.beat() - c.b) * this.spb; if (Math.abs(err) > TAP) { if (err < 0 && err > -1.1) this.word('Wait for the ring!'); return; } this.strike(k === c.k ? c.m : 'noodle'); this.judge(gradeTap(err, k === c.k));
+    const err = (this.beat() - c.b) * this.spb; if (Math.abs(err) > TAP) { if (k === c.k && err < 0) { this.early = c; this.app.audio.toy('creak', { vol: 0.35 }); } return; } /* too early is never wrong: wound up now, done on the beat */ this.strike(k === c.k ? c.m : 'noodle'); this.judge(gradeTap(err, k === c.k));
   }
-  judge(q) { const i = this.next; this.lane.hit(i, q, 0); if (!q) { this.av[0].tumble(0.6); this.oops('Whoops!'); this.app.audio.flinch(); } else this.win(q); if (this.L.state === 'try') this.deal(i + 1); else this.off = true; }
+  judge(q) { const i = this.next; this.lane.hit(i, q, 0); if (!q) { this.av[0].tumble(0.6, false, 1); this.oops('Whoops!'); this.app.audio.flinch(); } else this.win(q); if (this.L.state === 'try') this.deal(i + 1); else this.off = true; }
   super() {
     if (this.game !== 'dance' || !this.live || this.L.id !== 'super' || this.L.state !== 'try' || this.charge < 1) return; this.boom(); this.win();
   }
@@ -154,7 +154,7 @@ export class Guide {
   danceTick(dt) {
     const { app, L, W } = this, T = app.tracker, beat = this.beat(), [me, co] = this.av, tapping = performance.now() - this.tapAt < 6000, body = T.see === 'body' && !tapping, arm = T.see === 'arm' && !tapping, c = this.cards[this.next], on = this.live && L.state === 'try', id = L.id; this.stepT += dt;
     // you: exactly what the battle shows
-    let p; if (this.key_ && beat < this.key_.until) p = this.key_.p; else if (L.state === 'end') p = party(this.t); else if (T.see === 'body' && T.ok) p = T.pose; else { p = groove(beat); if (arm) for (const s of [0, 1]) if (T.act[s] > 0.6) for (let k = 0; k < (T.fore[s] ? 6 : 3); k++) p[s * 6 + k] = T.pose[s * 6 + k]; } me.setPose(p);
+    let p; if (id === 'beat' && this.early === c) p = windUp(c.m, cl(1 - (c.b - beat) / 1.9, 0, 1), W.calm ? 0 : this.t); else if (this.key_ && beat < this.key_.until) p = this.key_.p; else if (L.state === 'end') p = party(this.t); else if (T.see === 'body' && T.ok) p = T.pose; else { p = groove(beat); if (arm) for (const s of [0, 1]) if (T.act[s] > 0.6) for (let k = 0; k < (T.fore[s] ? 6 : 3); k++) p[s * 6 + k] = T.pose[s * 6 + k]; } me.setPose(p);
     // Coach Flump: shows the move again and again, then waits for you, not very patiently
     let q = groove(beat); if (this.dropIn >= 0) q = party(this.t); else if (L.state !== 'try') q = party(this.t + 0.3); else if (id === 'pose' && (beat % 4 < 2.9 || this.bigNow)) q = movePose(c.m); else if (id === 'beat' && beat > c.b - 0.45 && beat < c.b + 1.2) q = movePose(c.m); else if (id === 'super' && (this.way === 'body' || this.bigNow) && beat % 2 < 1.4) q = movePose('sky'); co.setPose(q);
     if (on && id === 'pose') {
@@ -162,7 +162,8 @@ export class Guide {
       else if (arm && this.stepT > 0.9) { const a = T.arm(c.m); if (a >= 2 || (a && this.stepT > 2.4)) { this.strike(c.m, 1.6); this.lane.hit(0, 3, 0); this.off = true; this.win(); } }
     }
     if (on && id === 'beat') { const d = (beat - c.b) * this.spb, s = d - 0.1; // the camera sees you a moment late
-      if (body) { if (s > -0.24) this.bestS = Math.max(this.bestS, T.ok ? gradeBody(T.pose, c.m) : 0); if ((s > 0.02 && this.bestS === 3) || s > 0.34) this.judge(this.bestS); }
+      if (this.early === c) { if (d >= 0) { this.early = null; this.strike(c.m); this.judge(1); } }
+      else if (body) { if (s > -0.24) this.bestS = Math.max(this.bestS, T.ok ? gradeBody(T.pose, c.m) : 0); if ((s > 0.02 && this.bestS === 3) || s > 0.34) this.judge(this.bestS); }
       else if (arm) { if (s > -0.26) this.bestA = Math.max(this.bestA, T.arm(c.m)); if ((s > 0.02 && this.bestA === 3) || s > 0.3) { if (this.bestA) this.strike(c.m); this.judge(this.bestA); } }
       else if (d > TAP + 0.01) this.judge(0); }
     if (on && id === 'super') { this.charge = Math.min(1, this.charge + dt * 1.7); if (this.charge >= 1 && body && handsUp(p)) { if ((this.held += dt) > 0.3) this.super(); } else this.held = 0; }

@@ -1,5 +1,5 @@
 import { referee } from '../shared/games.js';
-import { Robot } from '../shared/robot.js';
+import { Robot, wanted } from '../shared/robot.js';
 import { about } from './stats.js';
 import { lines } from './line.js';
 const perf = () => performance.now(), nap = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -153,8 +153,9 @@ async function howFar(url) {
 }
 /** Same referee, running in the page, for when the server cannot be reached. Nothing here counts for the ranking. */
 export class LocalLink {
-  constructor(game, song, onMsg) {
-    this.bot = this.local = true; this.m = referee({ game, song, now: () => this.now(), send: (i, x) => { const y = structuredClone(x); i ? this.r?.hear(y) : queueMicrotask(() => onMsg(y)); } }); this.r = new Robot(this.m);
+  /** ask: { who, pride, fast }, the same words the server gets, checked in the same way. rival: what the one you asked for looks like, if you asked for one. */
+  constructor(game, song, onMsg, ask) {
+    const { bot, pride, lead } = wanted(ask); this.rival = bot; this.bot = this.local = true; this.m = referee({ game, song, lead, now: () => this.now(), send: (i, x) => { const y = structuredClone(x); i ? this.r?.hear(y) : queueMicrotask(() => onMsg(y)); } }); this.r = new Robot(this.m, { pride });
   }
   now() { return performance.now(); }
   send(m) { if (m.t === 'ready') this.m.setReady(0); if (m.t === 'ev') this.m.event(0, m.e); if (m.t === 'leave') { this.m.stop(); this.r.stop(); } }

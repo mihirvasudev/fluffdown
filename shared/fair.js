@@ -48,7 +48,8 @@ export const WARPS = [[-18.6, 14], [19.4, -14]]; // two doors that lead to each 
 export const RAIL = -11.6, LAND = [0, 2.6]; // where the ghost train runs, and where a human cannonball comes down
 /** Where monsters climb out. a: which area (0 always, 1 and 2 behind their gate). */
 export const HOLES = [[-18.5, 18.5, 0], [18.5, 18.5, 0], [0, 18.5, 0], [-18.5, 1.6, 0], [18.5, 1.6, 0], [-18.5, -18.8, 1], [-2.4, -3.4, 1], [-12.8, -5, 1], [18.5, -18.8, 2], [2.4, -3.4, 2], [12, -11.7, 2]];
-export const STARTS = [[-2.2, 4.6], [2.2, 4.6]], RESPAWN = [[-17, 17], [19, -18.5], [-19, -12], [17, 17], [-3, -10], [3, -11], [0, 2.4]];
+/** STARTS: where the two friends begin. DUEL: where two rivals begin, face to face. RESPAWN: more places to come back to in a duel, if there is none in sight of the other one. */
+export const STARTS = [[-2.2, 4.6], [2.2, 4.6]], DUEL = [[-3.3, 3], [3.3, 3]], RESPAWN = [[-17, 17], [19, -18.5], [-19, -12], [17, 17], [-3, -10], [3, -11], [0, 2.4]];
 
 export const areas = (open) => [true, open[0], open[1] ];
 export function blocked(x, z, r, open) {

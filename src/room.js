@@ -9,7 +9,7 @@ const $ = (s, r = document) => r.querySelector(s), nap = (ms) => new Promise((r)
 const SVG = { note: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="6" cy="18" r="3.500" fill="currentColor"/><circle cx="17" cy="16" r="3.500" fill="currentColor"/></svg>', ok: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 6L20 5" fill="none" stroke="currentColor" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"/></svg>' };
 export class Room {
   /** ui: { net, online, home, setCast, cast, withInput, begin, toast, flag, dialog, closeDialog } */
-  constructor(app, ui, { code = null, make = false, game = 'dance', call = null } = {}) { Object.assign(this, { app, ui, code, make, game, call, song: app.song, m: null, live: false, el: null }); this.vis = () => { if (!document.hidden) { document.title = TITLE; ui.net.poke(); } }; document.addEventListener('visibilitychange', this.vis); this.reach(); }
+  constructor(app, ui, { code = null, make = false, game = 'dance', call = null } = {}) { Object.assign(this, { app, ui, code, make, game, call, song: app.song, m: null, live: false, el: null, played: new Set() }); this.vis = () => { if (!document.hidden) { document.title = TITLE; ui.net.poke(); } }; document.addEventListener('visibilitychange', this.vis); this.reach(); }
   get link() { return `${location.origin}/?room=${this.code}`; }
   get pal() { return this.m?.all[1 - this.m.me]; }
   get mine() { return this.m?.all[this.m.me]; }
@@ -29,8 +29,8 @@ export class Room {
     m.go ? this.startCount(m.go) : this.stopCount(); if (!playing) this.draw();
   }
   say(s) { this.want = s; this.ui.net.send({ t: 'rdy', s }); }
-  /** First dance or tennis ever, and your friend is not already waiting? Then learn it now. They see "Learning the moves" and nobody has to choose anything. */
-  async ready() { const { app, ui } = this; if (!(await ui.decide()) || this.gone) return; app.choice = this.game; app.song = this.song; if (this.pal?.s !== 2 && !this.taught && (await ui.needs(this.game)) && !this.gone && app.mode === 'room' && this.pal?.s !== 2) { this.taught = true; return this.learn(this.game, 2); } if (this.gone) return; ui.camera(); this.say(2); }
+  /** First dance or tennis ever, and your friend is not already waiting? Then learn it now, unless a match of it has been played in this room (`played`): nobody is taught what they have just done. They see "Learning the moves" and nobody has to choose anything. */
+  async ready() { const { app, ui } = this; if (!(await ui.decide()) || this.gone) return; app.choice = this.game; app.song = this.song; if (this.pal?.s !== 2 && !this.taught && !this.played.has(this.game) && (await ui.needs(this.game)) && !this.gone && app.mode === 'room' && this.pal?.s !== 2) { this.taught = true; return this.learn(this.game, 2); } if (this.gone) return; ui.camera(); this.say(2); }
   /** The guide borrows the screen. The room stays open, and `then` is what we tell the others afterwards. */
   async learn(g, then = 0) { if (!(await this.ui.decide()) || this.gone) return; this.say(1); await this.ui.learn(g); if (!this.gone && this.app.mode === 'room') then ? this.ready() : this.say(0); }
   startCount(ms) { this.stopCount(); const end = performance.now() + ms; let last = 9; const f = () => { const n = Math.max(1, Math.ceil((end - performance.now()) / 1000)); if (n !== last) { last = n; this.app.audio.fx('count', n); const h = $('.rcount', this.el || document); if (h) { h.textContent = n; h.classList.remove('bump'); void h.offsetWidth; h.classList.add('bump'); } } }; this.CT = setInterval(f, 60); setTimeout(f); }
@@ -43,7 +43,7 @@ export class Room {
   status(s) { return !s ? '' : !s.here ? 'Coming back…' : s.s === 2 ? `${SVG.ok} Ready!` : s.s === 1 ? 'Learning the moves…' : 'Not ready yet'; }
   draw(force) {
     const { app, ui } = this; if (app.mode !== 'room' || this.gone) return; const m = this.m, pal = this.pal, me = this.mine, nm = pal && nameText(pal.name), e = (t) => `<img class="flag" src="${ui.flag(t.country)}" alt="">`;
-    if (!this.el?.isConnected) { $('#ui').insertAdjacentHTML('afterbegin', `<div class="room"><div class="rbar"><button class="btn small" data-r="leave" data-back>Leave</button><span class="rtag"></span></div><div class="rwho"></div><section class="panel rpanel"></section></div>`); this.el = $('.room'); this.el.onclick = (ev) => this.click(ev); this.key = ''; }
+    if (!this.el?.isConnected) { $('#ui').insertAdjacentHTML('afterbegin', `<div class="room"><div class="rbar"><button class="btn small" data-r="leave" data-back>Leave</button><span class="rtag"></span></div><div class="rwho"></div><section class="panel rpanel"></section></div>`); this.el = $('#ui .room'); this.el.onclick = (ev) => this.click(ev); this.key = ''; }
     const st = !this.live ? 'off' : m.go ? 'go' : !pal ? 'wait' : !pal.here ? 'away' : me.s === 2 ? 'ready' : 'pick', key = JSON.stringify([st, m?.all, m?.game, m?.song, m?.friend, st === 'wait' && this.ui.pals().here()]); if (key === this.key && !force) return; this.key = key;
     this.el.dataset.s = st; $('.rtag', this.el).textContent = this.code ? `Room ${this.code}` : ''; const wins = m && pal && (me.wins || pal.wins);
     $('.rwho', this.el).innerHTML = [me || { ...app.profile, here: true }, pal].map((p, i) => `<div class="rp ${i ? 'them' : 'you'} ${p?.s === 2 ? 'ok' : ''} ${p && !p.here ? 'away' : ''}">${p ? `<b>${i ? nameText(p.name) : 'You'}</b><span>${e(p)}${wins ? `<em>${p.wins} win${p.wins === 1 ? '' : 's'}</em>` : ''}</span><i>${this.live ? this.status(p) : i ? '' : 'Reconnecting…'}</i>` : '<b>Your friend</b><i>Not here yet</i>'}</div>`).join('');

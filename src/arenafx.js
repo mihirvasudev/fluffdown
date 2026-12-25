@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { G, ink } from './ink.js';
+import { G, ink, outline } from './ink.js';
 import { ball } from './avatar.js';
 import { glove, cakeShape, toy, portal, bit, sore, shell, stain, icicle } from './fair.js';
 // Everything that flies, spins, freezes and explodes at the funfair. All of it is pooled: a whole fight adds about ten draws.
@@ -9,6 +9,12 @@ class Many { // one shape, many copies, one draw
   constructor(parent, geo, mat, n) { this.n = n; this.m = new THREE.InstancedMesh(geo, mat, n); this.m.frustumCulled = false; this.m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.m.castShadow = this.m.receiveShadow = false; this.m.userData.noInk = true; for (let i = 0; i < n; i++) { this.m.setMatrixAt(i, FAR); this.m.setColorAt(i, new THREE.Color('#fff')); } this.m.count = 0; parent.add(this.m); this.i = 0; }
   begin() { this.i = 0; } put(mx, c) { if (this.i >= this.n) return; this.m.setMatrixAt(this.i, mx); if (c) this.m.setColorAt(this.i, c); this.i++; }
   end() { if (!this.i && !this.m.count) return; this.m.count = this.i; this.m.instanceMatrix.needsUpdate = true; this.m.instanceColor.needsUpdate = true; }
+}
+/** A golden crown with seven points and a stone on each: one piece, with one line round it. */
+let CROWN; export function crown() {
+  if (!CROWN) { const tint = (g, c) => { const q = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) q.toArray(a, i * 3); return g.setAttribute('color', new THREE.BufferAttribute(a, 3)); }, band = new THREE.CylinderGeometry(0.5, 0.46, 0.28, 28, 1, true), p = band.attributes.position; for (let i = 0; i <= 28; i++) p.setY(i, 0.14 + [0.22, 0.1, 0, 0.1][i % 4]); band.computeVertexNormals(); /* the first row of points is the upper edge */
+    CROWN = mergeGeometries([tint(band, '#ffc91f'), tint(new THREE.TorusGeometry(0.47, 0.045, 6, 28).rotateX(Math.PI / 2).translate(0, -0.13, 0), '#ff8a1f'), ...Array.from({ length: 7 }, (_, i) => tint(ball(0.065, 8, 6).translate(Math.sin(i * Math.PI / 3.5) * 0.51, 0.38, Math.cos(i * Math.PI / 3.5) * 0.51), RAIN[i % 5]))]); }
+  const m = new THREE.Mesh(CROWN, ink('#fff', { key: 'crown', vertexColors: true, side: 2 })); m.castShadow = m.receiveShadow = false; m.visible = false; m.scale.setScalar(0.01); return outline(m);
 }
 export class ArenaFx {
   constructor(W, parent) {

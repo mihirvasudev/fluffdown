@@ -6,7 +6,7 @@ export class Particles {
     this.n = n; this.i = 0; const g = this.g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); g.instanceCount = n;
     const at = (k, s) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * s), s); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a.array; }; this.p = at('aP', 4); this.v = at('aV', 4); this.c = at('aC', 4); this.e = at('aE', 3); this.p.fill(-99);
     this.u = { uT: { value: 0 }, uInk: G.uInk };
-    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, blending: THREE.NoBlending, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: `attribute vec4 aP,aV,aC;attribute vec3 aE;uniform float uT;varying vec2 vU;varying vec4 vC;varying float vK,vS,vR;
       void main(){float T=aE.x>2.5&&aE.x<3.5?uT:floor(uT*24.)/24.;float t=T-aP.w,k=t/aV.w;vU=uv*2.-1.;vK=k;vC=aC;vS=aE.x;vR=fract(aP.x*7.3+aP.y*3.1);if(k<0.||k>1.){gl_Position=vec4(9.);return;}
       float d=aE.z,e=(1.-exp(-d*t))/d;vec3 p=aP.xyz+aV.xyz*e+vec3(0.,-aE.y*t*t*.5/(1.+d*t*.6),0.);vec2 q=position.xy;vec4 mv;
@@ -18,7 +18,7 @@ export class Particles {
       if(vS<.5)d=r-.8;else if(vS<1.5){float n=11.,h=abs(fract(a/6.2832*n+vR)-.5)*2.;float sp=.5+.42*h*(.65+.5*hh(vec2(floor(a/6.2832*n+vR),floor(vR*50.))));d=r-sp;if(r<sp*.58)c=mix(c,vec3(1.,.97,.88),.92);if(vK>.45&&r<(vK-.45)*1.9)discard;b=.07;}
       else if(vS<2.5){vec2 p=vU;p.x+=p.y*.45;float z=max(abs(p.x+(p.y>0.?.2:-.2))-.3+abs(p.y)*.18,abs(p.y)-.92);d=z;b=.12;}
       else if(vS<3.5){d=max(abs(vU.x),abs(vU.y)*1.7)-.9;b=0.;}else if(vS<4.5){d=abs(r-.78)-.17*(1.-vK);b=.04;}else{d=abs(vU.y)-.28*(1.-abs(vU.x));b=.09;}
-      if(d>0.)discard;gl_FragColor=vec4(d>-b?uInk:c,1.);}` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.col = new THREE.Color();
+      if(d>0.)discard;gl_FragColor=vec4(d>-b?uInk:c,0.);/* nothing is see-through here: 0 tells the last pass to draw no veil over it (fin in world.js) */}` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.col = new THREE.Color();
   }
   emit(o) {
     const { at, n = 20, colors = ['#fff'], size = 0.12, speed = 3, up = 0, life = 1.2, shape = 0, gravity = 3, drag = 1.5, spread = 0.1, dir } = o;

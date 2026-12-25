@@ -39,13 +39,15 @@ export class Stats {
     addEventListener('pointerdown', safe((e) => { this.once('step:tap'); if (this.match && !e.target?.closest?.('.gbar,.menu,.modal')) this.match.used.add('touch'); }), true);
     addEventListener('keydown', safe((e) => { if (e.metaKey || e.ctrlKey || e.altKey) return; this.once('step:tap'); if (this.match && !e.repeat && /^(Arrow\w+|.)$/.test(e.key)) this.match.used.add('keys'); }), true);
     addEventListener('error', safe((e) => this.slip(e.error, [e.filename, e.lineno, e.colno]))); addEventListener('unhandledrejection', safe((e) => this.slip(e.reason)));
-    const see = safe(() => { if ((!app.town && !app.room?.el) || document.querySelector('#boot:not(.off)')) return void requestAnimationFrame(see); // the loading picture is still in front
+    const see = safe(() => { if (!app.early && ((!app.town && !app.room?.el) || document.querySelector('#boot:not(.off)'))) return void requestAnimationFrame(see); // the loading picture is still in front. Whoever chose a game on it (src/start.js) does not wait for the town: for them the question is the first thing they see
       requestAnimationFrame(safe(() => this.arrived())); }); see();
     setInterval(safe(() => this.look()), 500); setInterval(safe(() => this.send()), 30000);
   }
   /** The same word twice is two things that happened, so the first one goes off before the second waits. */
   add(k) { if (this.q.has(k)) this.send(); this.q.add(k); }
-  once(k) { if (!this.done.has(k)) { this.done.add(k); this.add(k); } }
+  once(k) { if (this.done && !this.done.has(k)) { this.done.add(k); this.add(k); } } // no list: somebody who does not want to be counted
+  /** A game was chosen on the loading picture. That was a first tap, too. */
+  early() { this.once('step:tap'); this.once('early'); }
   /** Five in a visit, and of the same one three at most: an error that comes back with every picture must not hide the others. */
   slip(err, at) { if (this.slips >= 5) return; const s = slip(err, at, location.origin), k = String(s); if (s && (this.same[k] = (this.same[k] || 0) + 1) < 4) { this.slips++; this.x.push(s); } }
   /** Everything the referee says goes by here (play in src/main.js). Only one thing in it is of interest: did something go right, and how long did that take? */
@@ -63,7 +65,7 @@ export class Stats {
     // the line: how far away the server is, and whether it was ever lost in this visit (once: on a bad connection it comes and goes)
     const ws = net?.line || null; if (ws && ws !== this.ws) { if (this.ws) this.once('drop'); this.ws = ws; this.wsAt = performance.now(); } if (ws && net.rtt < 900 && !this.done.has('ping') && performance.now() - this.wsAt > 4000) { this.done.add('ping'); this.add(`ping:${step(net.rtt, PING)}`); }
     // the ring: floated and flapped after the sneeze, or touched one of the sleepers. The town notes it in `did`. Plants and who saw a waking are counted by the server
-    for (const k of ['flap', 'tickle']) if (app.town?.did?.has(k)) this.once(k);
+    for (const k of ['flap', 'tickle']) if (app.town?.did?.has(k)) this.once(k); if (globalThis.__poked) { this.once('step:tap'); this.once('poke'); } // the cat on the loading picture (public/line.js). A tap on it is a first tap, too
     // the guide
     if (app.guide && app.guide !== this.guide) { const G = this.guide = app.guide; G.running?.then(() => { if (!app.wait) this.add(`guide:${G.game}:${G.L?.skipped ? 'skip' : 'done'}`); }); } // pushed aside by a match that started: neither
     if (this.link && app.room?.pal?.here) { this.link = false; this.once('invite'); }

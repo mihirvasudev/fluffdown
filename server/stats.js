@@ -7,6 +7,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import { GAMES } from '../shared/games.js';
 import { SONGS } from '../shared/songs.js';
 import { COUNTRIES, cleanCountry } from '../shared/catalog.js';
+import { PRIDE } from '../shared/rivals.js';
 import { below, netKey, ours } from './wire.js';
 import { alone, unread } from './store.js';
 const DAY = 864e5, dayOf = (t) => new Date(t).toISOString().slice(0, 10), G = Object.keys(GAMES), five = [0, 1, 2, 3, 4], each = (a, l) => l.map((x) => `${a}:${x}`), pairs = (a, l) => G.flatMap((g) => each(`${a}:${g}`, l));
@@ -20,11 +21,12 @@ export const hush = (req) => req.headers['sec-gpc'] === '1' || req.headers.dnt =
 /** The new zombie worlds, the newest first. Each is a page of its own and says two things: opened, and played to its end (src/page/count.js). */
 export const WORLDS = [['hide', 'Nobody home'], ['turn', 'Your turn']];
 /** The only things a page can say. Anything else is dropped. */
-export const SAYS = new Set(['visit', 'invite', 'track', 'drop', 'flap', 'tickle', ...each('back', ['new', 'next', 'week', 'month', 'long']), ...each('from', ['direct', 'x', 'reddit', 'search', 'room', 'trailer', 'other']), ...each('step', ['town', 'tap', 'pick', 'start', 'end', 'again']), ...each('town', five), ...each('size', five), ...each('ping', five), ...each('cam', ['yes', 'no', 'none']),
+export const SAYS = new Set(['visit', 'invite', 'track', 'drop', 'flap', 'tickle', 'early', 'poke', ...each('back', ['new', 'next', 'week', 'month', 'long']), ...each('from', ['direct', 'x', 'reddit', 'search', 'room', 'trailer', 'other']), ...each('step', ['town', 'tap', 'pick', 'start', 'end', 'again']), ...each('town', five), ...each('size', five), ...each('ping', five), ...each('cam', ['yes', 'no', 'none']),
   ...each('fps:town', five), ...pairs('fps', five), ...pairs('ctl', ['body', 'arm', 'hand', 'touch', 'keys']), ...pairs('first', [0, 1, 2, 3, 'none']), ...each('play', G), ...each('off', G), ...['dance', 'tennis'].flatMap((g) => each(`guide:${g}`, ['done', 'skip'])), ...each('wave', Array.from({ length: 30 }, (_, i) => i + 1)), ...WORLDS.flatMap(([w]) => each(`world:${w}`, ['open', 'end']))]);
 /** What the server counts itself, because it was there. full: a connection used up a share. busy: there was no room to count everybody. */
 const OWN = new Set(['people', 'players', 'room', 'friend', 'plant', 'eye', 'isle', 'guest', 'pull', 'home', 'err', 'full', 'busy', ...pairs('start', ['bot', 'duo']), ...pairs('end', ['bot', 'duo']), ...each('secs', G), ...pairs('quit', [0, 1, 2, 3, 'lost']), ...pairs('gone', [0, 1, 2, 3]), ...pairs('res', ['win', 'lose', 'tie', 'duo', 'draw']), ...each('song', SONGS.map((s) => s.id)), 'from:few', 'back:few']);
 const KINDS = ['phone', 'desk'], LONG = 45 * 864e5; // after 45 days a country keeps only the headline numbers
+for (const g of G) if (!GAMES[g].team) for (const i of PRIDE.keys()) for (const x of ['win', 'lose']) OWN.add(`pride:${g}:${i}:${x}`); // how a match against one of the six ends, for each step (rivals.js): are the steps right for real people?
 const HEAD = /^(people|players|visit|start:.*|end:.*)$/, known = (k) => SAYS.has(k) || OWN.has(k), num = (v) => Number.isFinite(v) && v > 0;
 const plus = (to, from, ok = known) => { for (const k in from) if (ok(k) && num(from[k])) to[k] = (to[k] || 0) + from[k]; return to; }, empty = () => ({ t: {}, d: {}, c: {}, k: {}, e: {}, peak: 0 });
 const land = (c) => c === 'earth' || c === 'other' || COUNTRIES.includes(c), kind = (d) => d === 'other' || KINDS.includes(d), mistake = (k) => k === 'more' || (/^\w+ [\w.-]{1,40}\.js \d{1,5}(:\d{1,7})?$/.test(k) && TYPES.includes(k.split(' ')[0]));
@@ -89,8 +91,8 @@ export class Stats {
   add(k, c) { const w = this.who(c); if (w && this.take(c.net, k)) this.put(k, 1, w); }
   /** Right now, and only those who may be counted. */
   live() { const on = new Set(), busy = new Set(); for (const c of this.clients()) if (c.tally && c.id) { on.add(c.id); if (c.match && !c.match.over) busy.add(c.id); } return { people: on.size, playing: busy.size }; }
-  /** A match begins. ps: who sits where (one or two), song: which one if it is a dance. Nothing is counted before it is over. With somebody at the table who asked not to be tracked it never is: a match belongs to both. */
-  start(ps, game, bot, song) { for (const p of ps) p.run = null; if (!ps.length || !ps.every((p) => p.tally)) return; const run = { game, song, how: bot ? 'bot' : 'duo', at: this.now(), ps, l: ps.map((p) => this.who(p)) }; for (const p of ps) p.run = run; }
+  /** A match begins. ps: who sits where (one or two), song: which one if it is a dance, pride: the robot's step, if it is one of the six. Nothing is counted before it is over. With somebody at the table who asked not to be tracked it never is: a match belongs to both. */
+  start(ps, game, bot, song, pride) { for (const p of ps) p.run = null; if (!ps.length || !ps.every((p) => p.tally)) return; const run = { game, song, pride, how: bot ? 'bot' : 'duo', at: this.now(), ps, l: ps.map((p) => this.who(p)) }; for (const p of ps) p.run = run; }
   /** It is over, one way or the other: does it count? Then so does everybody who played it. */
   counts(run) {
     if (run.done) return false; run.done = true; const { ps, game, how, song } = run; if (this.now() - run.at < GLANCE || !ps.every((p) => p.tally)) return false; const nets = [...new Set(ps.map((p) => p.net))]; if (!nets.filter((n) => this.take(n, 'match')).length) return false; // two people on two connections: one of them with something left is enough
@@ -101,7 +103,7 @@ export class Stats {
   /** A match was played to the end. m: the referee, or what a match server said about it. */
   end(ps, m) {
     const run = ps[0]?.run; if (!run || !this.counts(run)) return; const s = m.p.map((p) => p.score), res = m.outcome?.(0) ?? (s[0] === s[1] ? 'tie' : s[0] > s[1] ? 'win' : 'lose'), g = run.game;
-    this.both(run, `end:${g}:${run.how}`); this.both(run, `secs:${g}`, Math.min(3600, Math.round((this.now() - run.at) / 1000))); this.both(run, `res:${g}:${run.how === 'bot' || GAMES[g].team ? res : res === 'tie' ? 'draw' : 'duo'}`);
+    this.both(run, `end:${g}:${run.how}`); this.both(run, `secs:${g}`, Math.min(3600, Math.round((this.now() - run.at) / 1000))); this.both(run, `res:${g}:${run.how === 'bot' || GAMES[g].team ? res : res === 'tie' ? 'draw' : 'duo'}`); if (run.how === 'bot') this.both(run, `pride:${g}:${run.pride}:${res}`); // no step, no such name on the list: then nothing is counted
   }
   /** Someone went away in the middle of a match: when, and was it on purpose? If their page was closed or the line broke it is a `quit:…:lost`, and `gone` says when that was, in the same four groups. A broken line is only noticed after a while, so what counts is when we last heard of them. */
   quit(c) {
