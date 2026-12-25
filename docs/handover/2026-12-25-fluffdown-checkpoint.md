@@ -75,6 +75,7 @@ Without `who` and `pride` everything is as before, so old pages keep working. A 
 Known bugs and failing checks left behind:
 
 - `test/where.test.js`, "a place in the built game leads to the line it was written on", fails on `edge` and `edge-tools`: `Cannot find module .../server/files.js`. Cause: step 1.
+- GitHub's workflow `test` on `main` is cancelled after 10 minutes (`timeout-minutes: 10` in `.github/workflows/test.yml`), at least for the last five pushes since 2026-12-24. So it proves nothing at the moment. Likely cure, not tried: a longer limit, or `relay.test.js` in a job of its own.
 - When a rival saves your super shot, his own close-up can cut the joke off. Two cures were tried in throwaway copies and are in no branch. (1) In `super()` of `src/tennis.js` stop the show only if no gag with a hit is running, and stop it in `direct()` when the camera goes down to the floor. (2) In `dare()` of `shared/robot.js` keep the timing of such a save just below the counter limit.
 - Each rival has one waiting joke. With a slow server of the ball it comes too often; at most twice a match would be better.
 - `fun-gags-a`: one Dozy joke filled the whole picture with one colour for about a quarter of a second in an earlier version. Look at it again.
