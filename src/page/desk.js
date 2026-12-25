@@ -111,3 +111,5 @@ export const DESK = {
 };
 /** One finished sound: no hum of its own around zero, soft at both ends, highest point at 0.9. */
 export function bake(name) { const x = DESK[name](); if (name !== 'held') ends(x, 0.0008, 0.006); norm(x); for (let i = 0; i < x.length; i++) x[i] *= 0.9; return x; }
+/** The workshop, for other worlds that build their own instruments with the same tools. */
+export const TOOLS = { R, dice, make, norm, add, mix, line, filt, air, knock, V, voice, hump, say, laugh, room, ends, crowd, pluck, loopHz };

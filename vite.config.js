@@ -57,10 +57,13 @@ const squeeze = { name: 'squeeze', apply: 'build', configResolved(c) { out = pat
   }));
 } } };
 
+/** The second of the new zombie worlds may be missing: the public copy of the game comes without it for a while. Then its page is not built and it has no card in the menu (src/monsters.js), and everything else is as always. */
+const HIDE = fs.existsSync(path.resolve('nobody-home.html'));
+
 export default defineConfig({
   ...(process.env.VITE_CACHE ? { cacheDir: process.env.VITE_CACHE } : {}),
-  worker: { format: 'es' }, define: { __MP__: JSON.stringify(MP) },
-  build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 1500, modulePreload: { polyfill: false }, rolldownOptions: { input: { index: path.resolve('index.html'), turn: path.resolve('your-turn.html') }, output: { codeSplitting: { groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]/, priority: 9 }] } } } }, // three.js hardly ever changes, so it keeps its own long-lived file
+  worker: { format: 'es' }, define: { __MP__: JSON.stringify(MP), __HIDE__: JSON.stringify(HIDE) },
+  build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 1500, modulePreload: { polyfill: false }, rolldownOptions: { input: { index: path.resolve('index.html'), turn: path.resolve('your-turn.html'), ...(HIDE ? { hide: path.resolve('nobody-home.html') } : {}) }, output: { codeSplitting: { groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]/, priority: 9 }] } } } }, // three.js hardly ever changes, so it keeps its own long-lived file
   optimizeDeps: { include: ['@mediapipe/tasks-vision', 'three'] },
   plugins: [sound, early, squeeze, {
     name: 'mediapipe-wasm',

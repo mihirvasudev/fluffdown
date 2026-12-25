@@ -1,14 +1,14 @@
 // YOUR TURN in a real browser: the camera promise (how many tracks are live when), an unanswered question, a refusal, no graphics, keys, small screens. The camera is made up: getUserMedia and the tracker's worker are replaced.
-// 1. Start vite. 2. node tools/page-check.mjs cam|stall|deny|nogl|keys|sizes --url=http://127.0.0.1:53xx --out=/folder
+// 1. Start vite. 2. node tools/page-check.mjs cam|stall|deny|nogl|keys|sizes --url=http://127.0.0.1:53xx --out=/folder [--page=another.html --players=/test/its-players.js: another world]
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-const arg = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d, BASE = arg('url', 'http://127.0.0.1:5305'), OUT = arg('out', os.tmpdir()), T = process.argv[2], out = (...a) => console.log(T.padEnd(8), ...a);
+const arg = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d, BASE = arg('url', 'http://127.0.0.1:5305'), OUT = arg('out', os.tmpdir()), T = process.argv[2], PAGE = arg('page', 'your-turn.html'), WHO = arg('players', '/test/page-players.js'), out = (...a) => console.log(T.padEnd(8), ...a);
 if (!/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(BASE)) { console.error('only opens a page on this computer'); process.exit(1); }
 const nap=(ms)=>new Promise(r=>setTimeout(r,ms));
 async function open({w=390,h=844,dpr=2,touch=true,cam='none',calm=false,cpu=1,q='?seed=7',video='',pre='',args=null}={}){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pgt-'));
  const a=['--headless=new',`--remote-debugging-port=0`,`--user-data-dir=${dir}`,'--no-first-run','--no-default-browser-check','--mute-audio','--autoplay-policy=no-user-gesture-required','--enable-precise-memory-info','--js-flags=--expose-gc',`--window-size=${w},${h}`];
  if(cam!=='none')a.push('--use-fake-device-for-media-stream'); if(cam==='ok')a.push('--use-fake-ui-for-media-stream'); if(cam==='deny')a.push('--deny-permission-prompts'); if(args)a.push(...args);if(video)a.push('--use-file-for-fake-video-capture='+video);
- const ch=spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',[...a,'about:blank'],{stdio:'ignore'}); let tab; const own = async () => { for (let i = 0; i < 100; i++) { try { return +fs.readFileSync(path.join(dir, "DevToolsActivePort"), "utf8").split("\n")[0]; } catch { await nap(150); } } throw new Error("Chrome did not start"); }; const port = await own(); 
+ const ch=spawn(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',[...a,'about:blank'],{stdio:'ignore'}); let tab; const own = async () => { for (let i = 0; i < 100; i++) { try { return +fs.readFileSync(path.join(dir, "DevToolsActivePort"), "utf8").split("\n")[0]; } catch { await nap(150); } } throw new Error("Chrome did not start"); }; const port = await own(); 
  for(let i=0;i<100&&!tab;i++){await nap(150);try{tab=(await(await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t=>t.type==='page')}catch{}}
  const ws=new WebSocket(tab.webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);let id=0;const wait=new Map(),errs=[];
  const cmd=(method,params={})=>new Promise(r=>{wait.set(++id,r);ws.send(JSON.stringify({id,method,params}))});
@@ -19,9 +19,9 @@ async function open({w=390,h=844,dpr=2,touch=true,cam='none',calm=false,cpu=1,q=
  const tch=(type,pts)=>cmd('Input.dispatchTouchEvent',{type,touchPoints:pts}); const tap=async(x,y,ms=60)=>{await tch('touchStart',[{x,y}]);await nap(ms);await tch('touchEnd',[])};
  const key=async(code,d,k=code)=>cmd('Input.dispatchKeyEvent',{type:d?'keyDown':'keyUp',code,key:k,windowsVirtualKeyCode:{Enter:13,Space:32,Tab:9,KeyF:70,ArrowLeft:37,ArrowRight:39}[code]||0,...(d&&code==='Enter'?{text:'\r'}:{}),...(d&&code==='Space'?{text:' '}:{})});
  await cmd('Page.enable');await cmd('Runtime.enable');await size(w,h);await cmd('Emulation.setTouchEmulationEnabled',{enabled:touch,maxTouchPoints:touch?5:1});if(calm)await cmd('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});if(cpu>1)await cmd('Emulation.setCPUThrottlingRate',{rate:cpu});
- if(pre)await cmd('Page.addScriptToEvaluateOnNewDocument',{source:pre});const t0=Date.now();await cmd('Page.navigate',{url:`${BASE}/your-turn.html${q}`});for(let i=0;i<200&&!(await ev('!!window.__page').catch(()=>0));i++)await nap(100),i>30&&args?i=999:0;const load=Date.now()-t0;await nap(900);
- const bot=(who)=>ev(`(async()=>{const {PLAYERS}=await import('/test/page-players.js');let m={},T=0;__page.bot=(S,dt)=>{if(S.t<T)m={};T=S.t;return PLAYERS['${who}'](S,m,dt)}})()`);
- const info=()=>ev(`(()=>{const S=__page.S;return [+S.t.toFixed(1),S.phase,S.step,S.it.mode,S.me.up,S.hint,JSON.stringify(__page.look.stats())].join(' ')})()`);
+ if(pre)await cmd('Page.addScriptToEvaluateOnNewDocument',{source:pre});const t0=Date.now();await cmd('Page.navigate',{url:`${BASE}/${PAGE}${q}`});for(let i=0;i<200&&!(await ev('!!window.__page').catch(()=>0));i++)await nap(100),i>30&&args?i=999:0;const load=Date.now()-t0;await nap(900);
+ const bot=(who)=>ev(`(async()=>{const {PLAYERS}=await import('${WHO}');let m={},T=0;__page.bot=(S,dt)=>{if(S.t<T)m={};T=S.t;return PLAYERS['${who}'](S,m,dt)}})()`);
+ const info=()=>ev(`(()=>{const S=__page.S;return [+S.t.toFixed(1),S.phase,S.step??S.round,S.it?.mode??S.mode,S.me.up,S.hint,JSON.stringify(__page.look.stats())].join(' ')})()`);
  return {cmd,ev,size,shot,tap,tch,key,bot,info,errs,load,close:async()=>{ws.close();ch.kill();await nap(500);fs.rmSync(dir,{recursive:true,force:true})}};
 }
 

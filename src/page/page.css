@@ -4,8 +4,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#f8f4e8;font-family:ui
 #front.off{opacity:0;pointer-events:none;visibility:hidden}
 #front h1{margin:0;font-size:min(13vw,16vh,92px);letter-spacing:.04em;font-weight:800;text-align:center}
 #go{width:min(46vw,36vh,230px);aspect-ratio:1;border-radius:50%;border:7px solid #17161c;background:#fff6e4;cursor:pointer;padding:0;display:grid;place-items:center;animation:bob 1.6s ease-in-out infinite}
+/* the end page comes: its buttons a moment later, so that nobody who is still tapping begins again without having seen it */
+#go,.pg-next{transition:opacity .3s}#front.soon{pointer-events:none}.soon #go,.soon .pg-next{opacity:0}
 #go.wait{opacity:.45;animation-duration:.6s}#go:active{transform:scale(.94)}#go svg{width:64%}
-#go:focus-visible,#ways button:focus-visible,.pg-hand:focus-visible{outline:4px solid #2140ad;outline-offset:4px}
+#go:focus-visible,#ways button:focus-visible,.pg-hand:focus-visible,.pg-mute:focus-visible,.pg-home:focus-visible,.pg-next:focus-visible{outline:4px solid #2140ad;outline-offset:4px}
 #ways{display:flex;gap:12px}#ways button{font:inherit;font-weight:700;font-size:18px;padding:12px 20px;min-height:48px;border-radius:99px;border:4px solid #17161c;background:#fff;opacity:.55;cursor:pointer}#ways button.on{opacity:1;background:#fff6e4}
 .pg-hand{position:fixed;left:max(22px,env(safe-area-inset-left));bottom:calc(26px + env(safe-area-inset-bottom));width:104px;height:104px;border-radius:50%;border:5px solid #2140ad;background:#fff6e4e6;display:grid;place-items:center;padding:0;touch-action:none;transition:transform .09s,opacity .4s}
 .pg-hand svg{width:62%;pointer-events:none}.pg-hand.on{transform:scale(.88);background:#2140ad;box-shadow:0 0 0 7px #2140ad3d}.pg-hand.away{opacity:0}.pg-hand[hidden]{display:none}
@@ -15,12 +17,19 @@ html,body{margin:0;height:100%;overflow:hidden;background:#f8f4e8;font-family:ui
 .pg-hand[data-hint=up]{animation:bob .8s ease-in-out infinite}.pg-hand[data-hint=down] .pg-dot{opacity:1;animation:out .8s ease-out infinite}
 .pg-ghost{position:fixed;right:8%;top:30%;width:min(30vw,24vh,170px);opacity:0;transition:opacity .2s;pointer-events:none}.pg-ghost svg{width:100%;display:block}.pg-ghost svg *{fill:#fffdf4cc!important;stroke:#2140ad;stroke-width:3;stroke-dasharray:4 4}
 .pg-ghost.up{opacity:1;animation:up 2.2s cubic-bezier(.2,.8,.3,1) infinite}.pg-ghost.down{opacity:1;animation:dn 1.3s ease-in infinite}.pg-ghost.stay{opacity:1}.pg-ghost.stay svg *{stroke-dasharray:240;animation:round 3s linear infinite}
-.pg-mute{position:fixed;right:14px;top:calc(12px + env(safe-area-inset-top));width:48px;height:48px;border-radius:50%;border:3px solid #17161c;background:#ffffffc0;font-size:20px;padding:0}
-.pg-home{position:fixed;right:72px;top:calc(12px + env(safe-area-inset-top));width:48px;height:48px;box-sizing:border-box;border-radius:50%;border:3px solid #17161c;background:#ffffffc0;display:grid;place-items:center;z-index:2}.pg-mute{z-index:2}.pg-home svg{width:62%}
+.pg-mute{position:fixed;z-index:2;right:14px;top:calc(12px + env(safe-area-inset-top));width:48px;height:48px;border-radius:50%;border:3px solid #17161c;background:#ffffffc0;font-size:20px;padding:0}
+.pg-home{position:fixed;right:72px;top:calc(12px + env(safe-area-inset-top));width:48px;height:48px;box-sizing:border-box;border-radius:50%;border:3px solid #17161c;background:#ffffffc0;color:#17161c;display:grid;place-items:center;z-index:2}.pg-home svg{width:62%}
+/* the first tap on the house in the middle of a game: really? */
+.pg-home{transition:transform .15s}.pg-home.sure{transform:scale(1.35);background:#ffd487;color:#17161c;border-color:#17161c}.pg-home.sure svg{animation:sure .5s 2}@keyframes sure{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}
+/* after the end, a small way on to another world: a dark pill at the very bottom, and somebody in it is looking at you */
+.pg-next{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:4px;height:48px;padding:0 20px 0 15px;border-radius:99px;background:#0a090e;color:#ede0c6;font-weight:800;font-size:18px;white-space:nowrap;text-decoration:none}
+.pg-next:before,.pg-next:after{content:'';width:17px;height:17px;border-radius:50%;background:radial-gradient(circle at 64% 54%,#0a090e 4px,#ede0c6 4.6px);animation:wink 4.2s infinite}.pg-next:after{order:-1}.pg-next b{margin-left:7px}
+/* a wide picture has no room under the buttons, but a free corner */
+@media (orientation:landscape){.pg-next{left:auto;right:max(14px,env(safe-area-inset-right));transform:none}}
 .pg-me{position:fixed;left:max(14px,env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));width:88px;height:66px;box-sizing:border-box;border:3px solid #17161c;border-radius:14px;background:#fff6e4d0;pointer-events:none}.pg-me[hidden]{display:none}
 .pg-note{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);font:700 13px/1.5 ui-monospace,monospace;background:#ffffffd0;padding:1px 8px;border-radius:8px;pointer-events:none;white-space:nowrap}
 #ways.pg-ways button{display:grid;justify-items:center;gap:4px;padding:10px 16px;border-radius:22px;min-width:112px}.pg-ways svg{height:44px;width:auto;display:block;overflow:visible}
-@keyframes bob{50%{transform:translateY(-8px)}}@keyframes spin{to{transform:rotate(1turn)}}@keyframes out{from{transform:scale(.9);opacity:1}to{transform:scale(1.25);opacity:0}}
+@keyframes bob{50%{transform:translateY(-8px)}}@keyframes wink{0%,91%,100%{transform:none}94%,97%{transform:scaleY(.1)}}@keyframes spin{to{transform:rotate(1turn)}}@keyframes out{from{transform:scale(.9);opacity:1}to{transform:scale(1.25);opacity:0}}
 @keyframes up{from{transform:translateY(78vh)}40%,to{transform:none}}@keyframes dn{from,30%{transform:none}to{transform:translateY(78vh)}}@keyframes round{from{stroke-dashoffset:240}85%,to{stroke-dashoffset:0}}
 /* stay: a pen goes slowly round the hand */
 .pg-hand svg.pg-round{position:absolute;inset:-19px;width:auto;height:auto;opacity:0;transform:rotate(-90deg);overflow:visible}.pg-round circle{fill:none;stroke:#2140ad;stroke-width:6;stroke-linecap:round;stroke-dasharray:calc(var(--k,0)*1px) 200;transition:stroke-dasharray .12s linear}
@@ -30,6 +39,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#f8f4e8;font-family:ui
 .pg-nocam{position:fixed;left:50%;top:34%;width:112px;margin-left:-56px;animation:gone 2.6s both;pointer-events:none}.pg-nocam svg{width:100%;display:block}
 .pg-mute[aria-pressed=true]::after{content:"";position:absolute;left:6px;right:6px;top:50%;height:4px;margin-top:-2px;border-radius:2px;background:#d3202c;transform:rotate(-45deg)}
 .pg-me.blind{opacity:0}
+/* a hand is wanted and none is in the picture of the camera: the small picture grows and shows where */
+.pg-me{transition:transform .4s;transform-origin:0 0}.pg-me.where{transform:scale(1.7)}
 .pg-sorry #c,.pg-sorry #hud{display:none}.pg-sorry #front svg{height:min(34vh,220px)}.pg-sorry #front a{font-weight:800;font-size:22px;color:#17161c;padding:14px 22px;border:4px solid #17161c;border-radius:99px;background:#fff6e4;text-decoration:none}
 @keyframes draw{from{stroke-dasharray:0 200}85%,to{stroke-dasharray:100 200}}@keyframes press{0%,to{transform:scale(1)}10%,88%{transform:scale(.86)}}@keyframes gone{0%,80%{opacity:1}to{opacity:0}}
 /* small phones: the button must not hide the dog and the ring */

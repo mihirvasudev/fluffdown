@@ -139,7 +139,7 @@ async function first(m) {
 /** While you walk about, fetch the games one after another, the one you played last first. Never during a match, and never on a data saver. */
 async function stock() {
   if (app.stocked || navigator.connection?.saveData) return; app.stocked = true; const idle = () => new Promise((r) => setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 4000 }) : r()), 900)); const calm = async () => { while (['game', 'isle'].includes(app.mode) || crossing.between() || document.hidden) await new Promise((r) => setTimeout(r, 2000)); await idle(); }; await new Promise((r) => setTimeout(r, 2600));
-  await calm(); if (!(await ferry())) app.stocked = false; // what is behind the purple door comes first, so that it opens even when the line is bad
+  await calm(); menu(); if (!(await ferry())) app.stocked = false; // what is behind the purple door comes first, so that it opens even when the line is bad
   for (const g of [...new Set(['guide', 'training', app.last, 'dance', 'tennis', 'zombies', 'fight'])]) { if (!g) continue; await calm(); await bring(g).catch(() => { app.stocked = false; }); }
   rouse();
 }
@@ -151,10 +151,10 @@ function enterRoom(o) { app.room?.leave(); app.room = new Room(app, { net, onlin
 function roomScreen() { closeTown(); drop(); app.rival = null; app.seeking = false; setCast([]); ui.innerHTML = ''; lounge(); app.room.show(); }
 /** The whole journey from the front page: tap, get in view, play. The lesson and the game come over while the question is read: asked for after it, they stand behind a megabyte of sounds. */
 async function go(g) { app.choice = g; going(10); goFull(); audio.clear(tune(g, app.song)); for (const x of [TEACH[g], g]) bring(x).catch(() => {}); if (!(await decide())) { going(0); return audio.more(); } app.choice = g; wakeUp(g); if (audio.on) audio.load(tune(g, app.song)); const play = () => { app.choice = g; camera(); findSomeone(); }; lesson(g, play, play); }
-/** Zombies: on the same team, on opposite ones, or alone in the notebook? Three huge pictures, nothing else. The notebook is a page of its own. */
-function monsters() {
-  bring('zombies').catch(() => {}); const d = dialog(`<h2>Zombies!</h2><div class="two"><button class="huge zombies" data-g="zombies">${act('zombies')}<b>Team up vs zombies</b></button><button class="huge blast" data-g="blast">${act('blast')}<b>Blast each other</b></button><button class="huge paper" data-page="/your-turn.html"><b>Your turn!</b><i>New</i></button></div><button class="btn small" id="n" data-back>Back</button>`); d.classList.add('mz');
-  d.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.page) return void location.assign(b.dataset.page); closeDialog(); if (b.dataset.g) go(b.dataset.g); };
+/** Zombies: which of them? The menu is a piece of its own (src/monsters.js), because it grows with every new world and nobody needs it before the town stands. If it does not come, the oldest game of them all begins: it never needed a menu. */
+const menu = piece(() => import('./monsters.js').then((m) => m.monsters));
+async function monsters() {
+  bring('zombies').catch(() => {}); going(9); const T = app.town; let d; const slow = setTimeout(() => { d = dialog(`<h2>One moment…</h2>${dots}`); }, 250), M = await menu(); clearTimeout(slow); d?.remove(); going(0); if (app.town !== T || busy() || app.seeking) return; if (M) M({ dialog, closeDialog, go, act }); else go('zombies');
 }
 // ---------- learning to play ----------
 /** Is this the very first time somebody plays this? On a slow line we wait three seconds for the guide at most, then just play. */

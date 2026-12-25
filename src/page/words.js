@@ -5,7 +5,7 @@ export const TITLE = 'YOUR TURN'; // the sign on the way in, where it only sound
 /** Ways of playing: one word each, on the first picture only. */
 export const WAYS = { thumb: 'Thumb', mouse: 'Mouse', camera: 'Camera' };
 /** Never seen, only read out by a screen reader. */
-export const SPOKEN = { go: 'Play', again: 'Again', hand: 'Hand up', mute: 'Sound off', back: 'Back to Fluffdown' };
+export const SPOKEN = { go: 'Play', again: 'Again', hand: 'Hand up', mute: 'Sound off', back: 'Back to Fluffdown', sure: 'Press again to leave' };
 
 /** What is written on the paper: [word, seconds, size (1 = as wide as a third of a phone), why]. */
 export const WORDS = {
