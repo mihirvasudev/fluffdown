@@ -113,7 +113,7 @@ const star = {
     if (u < 3) { // it has got him
       const k = s.cut(ease(seg(u, 1.72, 1.86))), r = 1 - (1 - seg(u, 1.72, 2.08)) ** 2, z = mix(-0.25, 1, r); wrapped(s, k, z, s.calm ? 0 : -2 * Math.PI * r); carpet(s, z, z, z, 0.5); s.face('wow'); if (s.once('gotcha')) { s.toy('dive', { semi: -5 }); s.snd('bonk', 0.4); s.shake(0.5); } if (u > 2.1 && u < 2.42) s.freeze(); if (u > 2.42) { s.look('wow'); if (s.once('look')) s.toy('boop'); } return;
     }
-    if (s.once('out')) { s.toy('pop!'); s.hop(2.4); } const k = 1 - ease(seg(u, 3, 3.12)), o = seg(u, 3, 3.3); wrapped(s, s.cut(k), k, 0); if (o < 1) { carpet(s, 1, 1, 1, 0.5); s.put(s.thing('rug'), s.at(s.edge(-1, 1) * o, 0.02, 1)); } if (u > 3.1) s.ready();
+    if (s.once('out')) { s.toy('pop!'); s.hop(2.4); } const k = 1 - ease(seg(u, 3, 3.12)), o = seg(u, 3, 3.3); wrapped(s, s.cut(k), k, 0); if (o < 1) { carpet(s, 1, 1, 1, 0.5); const x = s.edge(-1, 1) * o; s.put(s.thing('rug'), s.at(x, 0.02 + s.crowd(x), 1)); } if (u > 3.1) s.ready();
   },
 };
 /** Once more, and quick: it throws him out, runs away and gets smaller and smaller, as they do. */

@@ -97,24 +97,24 @@ const headed = (make) => () => { const g = new THREE.Group(), o = make(); o.rota
 const cot = headed(() => { const wheel = (x, z) => [[ball(0.15, 14, 10).scale(1, 1, 0.5), INK, x, 0.15, z], [ball(0.06, 10, 8), GOLD, x, 0.15, z * 1.16]]; return lump([[box(2.5, 0.16, 1.06, 0.05), '#7a48e0', 0, 0.4, 0], [box(0.14, 1.15, 1.12, 0.06), '#7a48e0', 1.28, 0.72, 0], [box(0.14, 0.72, 1.12, 0.06), '#7a48e0', -1.28, 0.5, 0], [ball(0.12, 14, 10), GOLD, 1.28, 1.36, 0.44], [ball(0.12, 14, 10), GOLD, 1.28, 1.36, -0.44], [ball(0.12, 14, 10), GOLD, -1.28, 0.93, 0.44], [ball(0.12, 14, 10), GOLD, -1.28, 0.93, -0.44], [box(2.4, 0.2, 1, 0.08), PAPER, 0, 0.55, 0], [box(0.5, 0.2, 0.86, 0.1), '#fffaf0', 0.92, 0.7, 0], ...wheel(-1, 0.5), ...wheel(1, 0.5), ...wheel(-1, -0.5), ...wheel(1, -0.5)], 0.035); });
 const quilt = headed(() => lump([[box(1.7, 0.66, 1.16, 0.24), PINK], [box(0.22, 0.68, 1.18, 0.1), PAPER, 0.78], ...[-0.57, 0.57].flatMap((z) => [[-0.5, 0.12], [-0.05, -0.12], [0.4, 0.12]].map(([x, y]) => [ball(0.14, 14, 10).scale(1, 1, 0.3), '#ffe14a', x, y, z]))], 0.035));
 /** In bed, with his head to the middle, at x. */
-const abed = (s, x) => { s.board(1.5, 1.57); s.turn(-0.75); s.go(x - 0.98, 0, 0.46); s.arms(6, 4, 6, 4); s.p[HIGH] = 0; s.groove = 0; s.p[TILT] = 0; away(s); };
+const abed = (s, x, y = 0, z = 0) => { s.board(1.5, 1.57); s.turn(-0.75); s.go(x - 0.98, z, y + 0.46); s.arms(6, 4, 6, 4); s.p[HIGH] = 0; s.groove = 0; s.p[TILT] = 0; away(s); };
 /** His bed comes to work with him. */
 const bed = {
   id: 'bed', len: 3.4, cut: true, play(s, u) {
-    const far = s.edge(-1, 2.2), x = u < 1.8 ? far * (1 - seg(u, 0, 1.35)) ** 2 : 0, kick = seg(u, 2.5, 2.86) ** 1.5, out = far * kick, b = kick < 1 && s.thing('cot', cot), q = kick < 1 && s.thing('quilt', quilt);
+    const far = s.edge(-1, 2.2), x = u < 1.8 ? far * (1 - seg(u, 0, 1.35)) ** 2 : 0, kick = seg(u, 2.5, 2.86) ** 1.5, out = far * kick, b = kick < 1 && s.thing('cot', cot), q = kick < 1 && s.thing('quilt', quilt), y = s.crowd(x);
     if (u < 2.28) {
-      const br = u < 1.8 ? 0.04 * Math.sin(u * 3.4) : 0; abed(s, x); s.put(b, s.at(x, 0, 0), 1, 0, HALF); s.put(q, s.at(x - 0.36, 0.97 + br, 0), 1, 0, HALF); if (u < 1.62) { s.doze(1, 0.36 + 0.1 * Math.sin(u * 3.4)); if (s.once('in')) s.toy('creak'); if (u > 0.7 && s.once('zzz')) s.toy('snore'); return; }
+      const br = u < 1.8 ? 0.04 * Math.sin(u * 3.4) : 0; abed(s, x, y); s.put(b, s.at(x, y, 0), 1, 0, HALF); s.put(q, s.at(x - 0.36, y + 0.97 + br, 0), 1, 0, HALF); if (u < 1.62) { s.doze(1, 0.36 + 0.1 * Math.sin(u * 3.4)); if (s.once('in')) s.toy('creak'); if (u > 0.7 && s.once('zzz')) s.toy('snore'); return; }
       if (s.once('burst')) s.toy('pop!'); s.doze(-1); s.face('wow'); if (u < 1.78) s.freeze(); else { s.look('wow', 1.6); if (s.once('look')) s.toy('ooh'); } return;
     }
     const j = seg(u, 2.28, 2.5), h = hump(seg(u, 2.5, 2.66)); if (s.once('out')) s.toy('boing'); s.board(1.5 * (1 - s.cut(j)), 1.57); s.turn(-0.75 * (1 - s.cut(j))); s.go(mix(-0.98, 0, j), 0.9 * j * (1 - seg(u, 2.7, 3)), 0.46 * (1 - j) + (s.calm ? 0 : 0.5) * hump(j)); s.doze(u < 2.9 ? -1 : 0); s.face(u < 2.86 ? 'wow' : 'smile'); s.p[LEAN] = 0.3 * h;
-    if (kick < 1) { s.put(b, s.at(out, 0.1 * hump(kick), 0), 1, 0, HALF, -0.12 * hump(kick)); s.put(q, s.at(out - 0.36, 0.97, 0), 1, 0, HALF); } if (u > 2.5) s.foot(1, -0.24 - 0.5 * h, 0.08 + 0.5 * h, 0.05 - 0.3 * h, 0); if (u > 2.52 && s.once('kick!')) { s.toy('thump'); s.toy('dive'); } if (u > 2.92 && s.once('crash')) { s.snd('smash', 0.5); s.shake(0.5); } if (u > 2.94 && u < 3.3) { s.eyes(-1, 0.2); s.p[YAW] = -0.4; }
+    if (kick < 1) { const y = s.crowd(out) + 0.3 * hump(kick), t = 0.16 * hump(kick); s.put(b, s.at(out, y, 0), 1, 0, HALF, t); s.put(q, s.at(out - 0.36 * Math.cos(t) - 0.97 * Math.sin(t), y + 0.97 * Math.cos(t) - 0.36 * Math.sin(t), 0), 1, 0, HALF, t); } if (u > 2.5) s.foot(1, -0.24 - 0.5 * h, 0.08 + 0.5 * h, 0.05 - 0.3 * h, 0); if (u > 2.52 && s.once('kick!')) { s.toy('thump'); s.toy('dive'); } if (u > 2.92 && s.once('crash')) { s.snd('smash', 0.5); s.shake(0.5); } if (u > 2.94 && u < 3.3) { s.eyes(-1, 0.2); s.p[YAW] = -0.4; }
   },
 };
 /** Once more, and quick: it does not even stop. */
 const bed2 = {
   id: 'bed2', len: 1.25, cut: true, play(s, u) {
-    const x = u < 0.4 ? s.edge(-1, 2.2) * (1 - u / 0.4) : s.edge(1, 2.2) * seg(u, 0.4, 0.86), out = seg(u, 0.4, 0.62), w = 1 - ease(seg(u, 0.95, 1.12)); if (u < 0.86) { s.put(s.thing('cot', cot), s.at(x, 0, -0.7), 1, 0, HALF); s.put(s.thing('quilt', quilt), s.at(x - 0.36, 0.97, -0.7), 1, 0, HALF); } if (s.once('in')) s.toy('creak');
-    if (u < 0.4) { abed(s, x); s.go(x - 0.98, -0.7, 0.46); s.doze(1, 0.3); return; } if (s.once('out')) s.toy('boing'); s.board(1.5 * (1 - s.cut(out)), 1.57); s.turn(-0.75 * (1 - s.cut(out))); s.go(mix(-0.98, 0, out), -0.7 * (1 - out), 0.46 * (1 - out) + (s.calm ? 0 : 0.7) * hump(out)); if (u > 0.62 && s.once('floor')) { s.toy('thump'); s.jolt(1.3); } nod(s, u, w * seg(u, 0.6, 0.66)); s.doze(w, 0.2 * w); if (w < 0.5) s.face('smile');
+    const x = u < 0.4 ? s.edge(-1, 2.2) * (1 - u / 0.4) : s.edge(1, 2.2) * seg(u, 0.4, 0.86), out = seg(u, 0.4, 0.62), w = 1 - ease(seg(u, 0.95, 1.12)), y = s.crowd(x); if (u < 0.86) { s.put(s.thing('cot', cot), s.at(x, y, -0.7), 1, 0, HALF); s.put(s.thing('quilt', quilt), s.at(x - 0.36, y + 0.97, -0.7), 1, 0, HALF); } if (s.once('in')) s.toy('creak');
+    if (u < 0.4) { abed(s, x, y, -0.7); s.doze(1, 0.3); return; } if (s.once('out')) s.toy('boing'); s.board(1.5 * (1 - s.cut(out)), 1.57); s.turn(-0.75 * (1 - s.cut(out))); s.go(mix(-0.98, 0, out), -0.7 * (1 - out), 0.46 * (1 - out) + (s.calm ? 0 : 0.7) * hump(out)); if (u > 0.62 && s.once('floor')) { s.toy('thump'); s.jolt(1.3); } nod(s, u, w * seg(u, 0.6, 0.66)); s.doze(w, 0.2 * w); if (w < 0.5) s.face('smile');
   },
 };
 
