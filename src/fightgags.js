@@ -24,9 +24,9 @@ const LIFT = put({ r: [0.45, 1.85, 0], l: [0.45, 1.85, 0], c: -0.05, open: 1 }),
 const SWING = put({ r: [0.9, 0.35, 0.95], l: [0.5, 0.4, 0.8], t: 0.35, b: 0.25, c: -0.2 }), WIND = put({ r: [1.6, 0.45, -0.35], l: [-0.2, 0.15, 0.95], t: 0.95, b: 0.4, c: -0.3 }), MAD = [WIND, put({ r: [-0.3, 0.1, 1.95], l: [1.2, 0.8, -0.4], t: -0.7 }), put({ r: [1.4, 1.2, 0], l: [-0.3, 0.1, 1.95], t: 0.7 }), put({ r: [-0.3, 1.75, 0.65], l: [0.6, -1.2, -0.2], c: 0.3 }), FLEX[0], put({ r: [0.2, -0.5, 0.5], l: [1.5, 0.6, -0.2], b: 0.4 })], DIZZY = put({ r: [0.5, -1.7, 0.3], l: [0.5, -1.7, 0.3], f: 0.2, nod: -0.2, open: 1 });
 
 // ---------- a body, and what it can do ----------
-/** pitch: + forwards. roll: sideways, spin: round himself. x y z: how far from his place, z towards the other one. w h d: wide, high, deep, 1 is as usual. face: '' leaves it as it is, 'sleep' shuts the eyes. foot: one foot up. toes: both feet wiggle. eye: how much of the way the face turns to you, 1 is all of it. */
+/** pitch: + forwards. roll: sideways, spin: round himself. x y z: how far from his place, z towards the other one. w h d: wide, high, deep, 1 is as usual. face: '' leaves it as it is, 'sleep' shuts the eyes. foot: one foot up. toes: both feet wiggle. nap: how big the bubble at his nose is, 0 to 1 (Dozy). eye: how much of the way the face turns to you, 1 is all of it. */
 export const still = () => clear({ p: put({}) });
-export const clear = (q) => { q.pitch = q.roll = q.spin = q.x = q.y = q.z = q.foot = q.toes = 0; q.w = q.h = q.d = 1; q.face = ''; q.sharp = 22; q.ring = false; q.glass = -1; q.eye = 0; return q; };
+export const clear = (q) => { q.pitch = q.roll = q.spin = q.x = q.y = q.z = q.foot = q.toes = 0; q.nap = 0; q.w = q.h = q.d = 1; q.face = ''; q.sharp = 22; q.ring = false; q.glass = -1; q.eye = 0; return q; };
 const MID = 0.95, THICK = 0.24;
 /** Stiff as a board, about his feet: forwards, or backwards with a minus. */
 const plank = (q, a) => { q.pitch = a; q.y += MID * (Math.cos(a) - 1) + THICK * Math.abs(sin(a)); q.z += MID * sin(a); };
@@ -89,10 +89,10 @@ export const FLAWS = {
   },
   // He falls asleep where he stands: leaning like a tree, catching himself, leaning further
   dozy: {
-    lure(q, t, d, f, G) { const n = Math.max(1, Math.round(d / 0.95)), w = d / n, i = Math.min(n - 1, Math.floor(t / w)), u = (t - i * w) / w, last = i === n - 1; tip(q, (0.26 + 0.3 * (i + 1) / n) * (last ? ease(u) : u > 0.88 ? 1 - ease((u - 0.88) / 0.12) : ease(u / 0.88))); q.p.set(NAP); q.sharp = 9; q.face = 'sleep'; q.p[29] = -0.4 + 0.08 * sin(t * 5); if (once(f, i, t)) said(G).toy('snore'); },
-    enjoy(q, t, d, f, G) { if (t < 0.95) { q.p.set(YAWN); q.h = 1 + 0.07 * sin(PI * seg(t, 0, 0.95)); q.face = t < 0.75 ? 'wow' : 'sleep'; if (once(f, 0, t)) said(G).toy('yawn', { secs: 0.9 }); } else { q.p.set(NAP); q.sharp = 9; tip(q, -0.42 * ease((t - 0.95) / Math.max(0.5, d - 0.95))); q.face = 'sleep'; if (once(f, 1, t)) said(G).toy('snore'); } },
-    own(q, t, d, f, G) { const u = ease((t - 0.35) / 1.1); q.p.set(LIFT); q.p[31] = -0.95 * u; q.p[29] = -0.35 * u; q.face = t > 0.35 ? 'sleep' : ''; q.sharp = 14; lift(q, t, f, G, 0.12 * u, 0.55 * u); if (once(f, 2, t, 0.5)) said(G).toy('snore'); },
-    trip(q, t, d, f, G) { if (t < 1.3) { const u = cl(t / 0.3), awake = t > 0.88; tip(q, mix(0.56, 1.52, u * u)); q.p.set(NAP); if (awake) look(q, f); else q.face = 'sleep'; if (once(f, 0, t, 0.3)) thud(f, G, 1.1); if (once(f, 1, t, 0.45)) said(G).toy('snore', { vol: 0.8 }); } else cover(q, t - 1.3, f, G, 1.52, tip); },
+    lure(q, t, d, f, G) { const n = Math.max(1, Math.round(d / 0.95)), w = d / n, i = Math.min(n - 1, Math.floor(t / w)), u = (t - i * w) / w, last = i === n - 1; tip(q, (0.26 + 0.3 * (i + 1) / n) * (last ? ease(u) : u > 0.88 ? 1 - ease((u - 0.88) / 0.12) : ease(u / 0.88))); q.p.set(NAP); q.sharp = 9; q.face = 'sleep'; q.nap = 0.4 + 0.6 * sin(PI * u); q.p[29] = -0.4 + 0.08 * sin(t * 5); if (once(f, i, t)) said(G).toy('snore'); },
+    enjoy(q, t, d, f, G) { if (t < 0.95) { q.p.set(YAWN); q.h = 1 + 0.07 * sin(PI * seg(t, 0, 0.95)); q.face = t < 0.75 ? 'wow' : 'sleep'; if (once(f, 0, t)) said(G).toy('yawn', { secs: 0.9 }); } else { q.p.set(NAP); q.sharp = 9; tip(q, -0.42 * ease((t - 0.95) / Math.max(0.5, d - 0.95))); q.face = 'sleep'; q.nap = ease((t - 0.95) / 0.6); if (once(f, 1, t)) said(G).toy('snore'); } },
+    own(q, t, d, f, G) { const u = ease((t - 0.35) / 1.1); q.p.set(LIFT); q.p[31] = -0.95 * u; q.p[29] = -0.35 * u; q.face = t > 0.35 ? 'sleep' : ''; q.nap = ease((t - 0.45) / 0.7); q.sharp = 14; lift(q, t, f, G, 0.12 * u, 0.55 * u); if (once(f, 2, t, 0.5)) said(G).toy('snore'); },
+    trip(q, t, d, f, G) { if (t < 1.3) { const u = cl(t / 0.3), awake = t > 0.88; tip(q, mix(0.56, 1.52, u * u)); q.p.set(NAP); if (awake) look(q, f); else { q.face = 'sleep'; q.nap = 0.5 + 0.5 * sin(PI * seg(t, 0.3, 0.88)); } if (once(f, 2, t, 0.88)) said(G).toy('plip'); /* his bubble bursts, and that wakes him */ if (once(f, 0, t, 0.3)) thud(f, G, 1.1); if (once(f, 1, t, 0.45)) said(G).toy('snore', { vol: 0.8 }); } else cover(q, t - 1.3, f, G, 1.52, tip); },
   },
   // He is far too polite: a bow, please, after you, and a deeper bow
   pardon: {

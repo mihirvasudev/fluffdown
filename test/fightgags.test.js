@@ -11,7 +11,7 @@ function stage(calm = false, i = 1) {
   const G = { W: { calm, shake: 0, hype: 0, burst() {}, cam: { fov: 50, aspect: 0.46 } }, R: { crack: { value: 0 }, want: 0, brace() {} }, fx: { big: [0, 1, 2, 3, 4, 5].map(thing), behind: (v) => v, ring() {} }, st: [{ i: 0 }, { i: 1 }], app: { audio: { toy: (k) => heard.push(k), fx: (k) => heard.push(k), flinch() {} } }, cam: { az: 0.5 }, thud: () => seen.thud++, puff() {}, pan() {}, slowmo() {}, smash() {}, onGlass() {}, trail() {}, twinkle() {}, poke() {}, hole() {} };
   return { f, G, heard, seen };
 }
-const BODY = ['pitch', 'roll', 'spin', 'x', 'y', 'z', 'w', 'h', 'd', 'foot', 'toes', 'eye', 'glass'], turn = (a) => Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+const BODY = ['pitch', 'roll', 'spin', 'x', 'y', 'z', 'w', 'h', 'd', 'foot', 'toes', 'nap', 'eye', 'glass'], turn = (a) => Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
 /** Plays a gag from beginning to end at sixty pictures a second, and looks at every one of them. */
 function play(gag, d, { calm = false, i = 1, act = {} } = {}) {
   const s = stage(calm, i), q = still(); s.f.act = { did: 0, y0: 0, ...act }; const all = []; for (let t = 0; t <= d + 1e-9; t += 1 / 60) { clear(q); gag(q, Math.min(t, d), d, s.f, s.G); for (const k of BODY) assert.ok(Number.isFinite(q[k]), `${k} at ${t.toFixed(2)}`); assert.ok(q.p.every(Number.isFinite), `pose at ${t.toFixed(2)}`); assert.ok(q.w > 0.05 && q.h > 0.05 && q.d > 0.05); all.push({ t, ...Object.fromEntries(BODY.map((k) => [k, q[k]])), face: q.face, gone: !!s.f.gone }); } return { ...s, all, end: all.at(-1) };
@@ -21,6 +21,7 @@ const WHO = ['', ...ORDER];
 test('every rival has his own way of leaving himself open, and it fits every length the referee may give', () => {
   for (const id of WHO) for (const calm of [false, true]) { const F = flawOf(id); assert.equal(F, FLAWS[id]); for (const v of FIGHT) { play(F.lure, v.lure / 1000, { calm }); play(F.enjoy, v.enjoy[1] / 1000, { calm }); } play(F.own, 1.7, { calm }); }
   assert.equal(new Set(WHO.map((k) => FLAWS[k].lure)).size, WHO.length); assert.equal(flawOf('nobody'), FLAWS['']);
+  for (const id of WHO) { const naps = play(FLAWS[id].lure, 2.7).all.some((x) => x.nap > 0.9); assert.equal(naps, id === 'dozy', id); } const w = play(FLAWS.dozy.trip, 1.9); assert.ok(w.all.every((x) => !(x.nap && x.eye)), 'his bubble has burst before he looks at you'); assert.ok(w.heard.includes('plip'));
 });
 
 test('his own accident: he falls down, looks at you with a big head for half a second, and stands there as if nothing had been', () => {
