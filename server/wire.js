@@ -1,6 +1,7 @@
 // The rules of the line, the same for the home server and the match servers: who may connect, how much they may say, and how much news may pile up.
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
+import { BlockList, isIP } from 'node:net';
 export const SAY = 40, BURST = 120, PAYLOAD = 2048; // messages a second; how many may arrive at once after a hiccup on the line (4 seconds of the busiest game: 12 steps and 11 shots a second); bytes in one
 export const PILE = 5e5, STALE = 24e3; // bytes waiting for one person: hopeless; and enough to skip pictures of the world that a newer one replaces anyway
 /** Send a message, but never pile up news for someone who has stopped listening. A slow line skips old snapshots, so it catches up instead of falling further behind. */
@@ -41,9 +42,19 @@ export class Meter {
 /** A complaint for the log, the same one at most once a minute: a script can cause thousands. */
 export const moan = (() => { const m = new Map(); return (what, more = '', now = Date.now()) => { const s = m.get(what); if (s && now - s.at < 60000) { s.n++; return false; } if (m.size > 200) m.clear(); m.set(what, { at: now, n: 0 }); console.error(what, more, ...(s?.n ? [`(and ${s.n} more like it)`] : [])); return true; }; })();
 export const refuse = (sock, code) => { sock.on('error', () => {}); sock.end(`HTTP/1.1 ${code}\r\nconnection: close\r\ncontent-length: 0\r\n\r\n`); };
-/** Connections are counted by a scrambled form of the address. The address itself is never kept. */
+/** Names of this computer (fluffdown.localhost:5600) are for trying things out: only they may do without https. */
+export const near = (host) => /(^|\.)localhost(:\d+)?$/.test(host);
+/** Is this page ours? It lives at `host` (PUBLIC_HOST), or under it like www and try, always with https, and may call a server with another name. Nobody else's page may. */
+export const ours = (origin, host) => { try { const u = new URL(origin); return !!host && (u.protocol === 'https:' || (u.protocol === 'http:' && near(u.host))) && `.${u.host}`.endsWith(`.${host}`); } catch { return false; } };
+/** Cloudflare's own addresses, from https://www.cloudflare.com/ips-v4 and /ips-v6 on 25 December 2026. They change once in some years: then change them here, too. */
+const CLOUD = '173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32'
+  .split(' ').reduce((l, x) => { const [a, n] = x.split('/'); l.addSubnet(a, +n, a.includes(':') ? 'ipv6' : 'ipv4'); return l; }, new BlockList());
+/** An address without its port, its brackets, and the ::ffff: in front of an IPv4 address on an IPv6 line. */
+const bare = (a) => { a = String(a || '').trim().replace(/^\[(.*)\](:\d+)?$/, '$1').replace(/^::ffff:/, ''); return /^[\d.]+:\d+$/.test(a) ? a.split(':')[0] : a; };
+/** Connections are counted by a scrambled form of the address. The address itself is never kept.
+    With a trusted front door it is the last one in x-forwarded-for: the one before it could be anything, because callers may write there what they like. If that is one of Cloudflare's machines, a visitor stands behind it (the page's own address leads through there), and Cloudflare says who in cf-connecting-ip. From anybody else that header is a lie. */
 export function netKey(req, proxy, salt) {
-  let a = (proxy && String(req.headers['x-forwarded-for'] || '').split(',').pop().trim()) || req.socket.remoteAddress || ''; a = a.replace(/^\[(.*)\](:\d+)?$/, '$1').replace(/^::ffff:/, ''); if (/^[\d.]+:\d+$/.test(a)) a = a.split(':')[0]; if (a.includes(':')) a = a.split(':').slice(0, 4).join(':');
+  const h = req.headers; let a = (proxy && bare(String(h['x-forwarded-for'] || '').split(',').pop())) || bare(req.socket.remoteAddress); if (proxy && isIP(a) && CLOUD.check(a, `ipv${isIP(a)}`)) { const b = bare(h['cf-connecting-ip']); if (isIP(b)) a = b; } if (a.includes(':')) a = a.split(':').slice(0, 4).join(':');
   return createHmac('sha256', salt).update(a).digest('hex').slice(0, 16);
 }
 export class Nets {
