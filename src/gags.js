@@ -25,6 +25,7 @@
 //
 //   place     s.go(x, z, y)     s.turn(a): 0 he faces you, PI we see his back    s.spin(a): the same, but left out when it should be calm
 //   falling   s.board(a, to): stiff from the ankles, 1.57 lies flat. to: 0 towards you, 1.57 to the middle, 3.14 backwards      s.over(a, to): a bow that goes on, 1.35 head on the floor, 3.14 headstand, 6.28 on his feet again, one body further on, 12.57 twice
+//             s.roll(a, to): head over heels about his belly, which stays where it is. Say the height with s.go(x, z, y)
 //             s.sit(k): 1 sits on the floor, legs out in front    s.dig(k): into the floor, 1 is up to the neck, with s.spin he screws himself in    s.flat(k): 1 a pancake, -.2 stretched    s.hop(v): once    s.jolt(v): once, a knock from above    s.hide()
 //   still     s.freeze(): nothing on him moves in this picture, only a look may grow
 //   face      s.look(face, size): THE LOOK    s.watch(p): looks at a point    s.face('smile' 'wow' 'happy' 'oops' 'sleep')    s.eyes(x, y)    s.screen('ring', u): Blip    s.doze(k, bubble): Dozy
@@ -90,6 +91,8 @@ class Stage {
   spin(a) { this.wish.whirl = this.calm ? 0 : a; }
   board(a, to = 0) { const w = this.wish; w.tilt = a; w.to = to; w.over = false; }
   over(a, to = 0) { const w = this.wish; w.tilt = a; w.to = to; w.over = true; }
+  /** Head over heels about his belly, as in a hamster wheel: 3.14 upside down, and the belly stays where it is. */
+  roll(a, to = 0) { this.over(a, to); this.wish.over = 'belly'; }
   sit(k) { this.wish.sit = k; for (const i of [0, 1]) this.foot(i, (i ? -1 : 1) * 0.23, 0.08 + 0.66 * k, 0.04 + 0.62 * k, -1.25 * k); this.p[HIGH] = -0.1; }
   dig(k) { this.wish.dig = k; }
   flat(k) { this.wish.flat = k; }
@@ -165,6 +168,7 @@ class Stage {
     const w = this.wish, { f, r, side, size: S, q1, v1: d } = this, n = w.over ? Math.floor(w.tilt / 6.2832 + 1e-6) : 0, a = w.over ? w.tilt - n * 6.2832 : cl(w.tilt, -this.lie(), this.lie()), ct = Math.cos(w.to), st = Math.sin(w.to) * side; d.set(f.x * ct + r.x * st, 0, f.z * ct + r.z * st); // d: where he falls to
     Q.setFromAxisAngle(this.v2.set(d.z, 0, -d.x), a).multiply(q1.setFromAxisAngle(UP, Math.atan2(f.x, f.z) + side * (w.yaw + w.whirl)));
     const h1 = this.av.bd[1] * (1.46 + 0.74 * this.av.bd[2]); let along = n * h1 * Math.sin(BOW), y = w.y - w.dig * 1.4 * this.av.bd[1] - w.sit * 0.66; const s = Math.sin(a), c = Math.cos(a); // the direction his head points to is d * s + up * c
+    if (w.over === 'belly') { along = -1.1 * s; y += 1.1 * (1 - c); } else
     if (w.over && a > BOW) { // from here on he turns about the top of his head, which stays where it touched the floor
       const h = this.tall(), y0 = h1 * Math.cos(BOW) + 0.26; along += h1 * Math.sin(BOW) - h * s; y += mix(mix(y0, PERCH[this.rival.id] || 0, ease(seg(a, BOW, 2.4))), h, ease(seg(a, 4, 6.283))) - h * c;
     } else y += 0.28 * Math.sin(Math.min(HALF, Math.abs(a)));

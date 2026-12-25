@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ink, outline, Limb, G } from './ink.js';
 import { mesh, ball, box, tor, PAPER, INK } from './avatar.js';
+import { lathe, shape } from './avatar.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), cyl = (a, b, h, n = 20) => new THREE.CylinderGeometry(a, b, h, n), pill = (r, l) => new THREE.CapsuleGeometry(r, l, 6, 12), cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), HALF = Math.PI / 2;
 const RED = '#f4402c', GOLD = '#ffc91f', STEEL = '#c9ced8', YELLOW = '#ffe14a', PINK = '#ff4f9a', HORN = '#e2b07a';
@@ -164,3 +165,6 @@ export class Rival {
   /** He goes home: everything he had on is taken off and thrown away. */
   dispose() { for (const o of [...this.extra, ...this.on]) { o.removeFromParent(); o.traverse((m) => { if (m.isMesh && !m.userData.hull && !m.userData.shared) m.geometry.dispose(); if (m.userData.own) m.material.dispose(); }); } this.cable?.mesh.material.dispose(); this.wet.forEach((m) => m.dispose()); if (this.av.extra === this) { this.av.extra = null; this.av.mask = null; } Object.assign(this, { on: [], extra: [], wet: [], worn: [], prop: null, ears: null, cable: null, aerials: null, spoon: null }); }
 }
+/** The big gold cup for the winner, only there while a gag needs it: 1 high, standing on its foot, hollow, with two ears and a star. */
+export const cup = () => lump([[lathe([[0.01, 0.02], [0.2, 0.02], [0.25, 0], [0.26, 0.05], [0.14, 0.1], [0.07, 0.14], [0.17, 0.2], [0.33, 0.3], [0.41, 0.52], [0.43, 0.8], [0.44, 0.97], [0.45, 1]], 36), GOLD], [lathe([[0.43, 1], [0.39, 0.62], [0.32, 0.38], [0.18, 0.27], [0.01, 0.25]], 36), '#c98a10'], [shape(Array.from({ length: 10 }, (_, i) => [Math.sin(i * 0.6283) * (i % 2 ? 0.07 : 0.16), Math.cos(i * 0.6283) * (i % 2 ? 0.07 : 0.16)]), 0.05, 0.012), PAPER, 0, 0.64, 0.42], ...[-1, 1].map((x) => [tor(0.16, 0.042, 26).scale(0.85, 1.15, 1), GOLD, x * 0.5, 0.66, 0])]);
+export { bubble };
