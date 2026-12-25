@@ -292,7 +292,7 @@ export class FightGame {
   // ---------- small things the endings need ----------
   /** He has just arrived on the inside of your screen: now one sees who did that. */
   onGlass(o) { if (o.foe.act?.k !== 'win') o.foe.do('win', { t: 1 }); this.cut('solo', 9, o.foe); this.W.hype = 1; buzz(90); }
-  trail(f) { f.rig.getWorldPosition(this.v); this.W.sparks.emit({ at: this.v, n: 1, colors: ['#fff1d6', f.style.col[1]], size: 0.3, speed: 0.6, life: 0.5, shape: 0, gravity: 0, spread: 0.1 }); }
+  trail(f) { f.rig.getWorldPosition(this.v); this.W.sparks.emit({ at: this.v, n: 1, colors: ['#fff1d6'], size: 0.15, speed: 0.6, life: 0.4, shape: 0, gravity: 0, spread: 0.1 }); }
   twinkle(f) { f.rig.getWorldPosition(this.v); this.W.sparks.emit({ at: this.v, n: 1, colors: ['#fff1d6'], size: 2.6, speed: 0, life: 0.8, shape: 5, gravity: 0, spread: 0 }); }
   poke(f) { f.poked = 0; this.pop(f.chest, 'tick', 'meh'); }
   hole(f) { const p = this.fx.pit; p.position.set(f.at.x, 0.045, f.at.z); p.scale.setScalar(0.95); p.visible = true; this.W.shake = 2.5; this.fx.chunks(f.at, 26, { up: 7, speed: 4, size: 0.4, spread: 1.4 }); this.puff(f.at, 16); }

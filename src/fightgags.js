@@ -172,7 +172,7 @@ function nothing(q, t, d, f, G) {
 const POINT = [-1, 1].map((s) => [put({ r: [0.35, -0.3, 0.6], l: [0.5, -1.5, 0.2], c: -0.05 }, s), put({ r: [0.1, 0.12, 1.97], l: [0.5, -1.4, -0.5], c: 0, f: 0.1, t: -0.35 }, s)]); // with the arm that one can see
 function poking(q, t, d, f, G) { const gap = Math.abs(f.foe.z - f.z), go = ease((t - 0.35) / 0.75), back = ease((t - TOUCH - 0.5) / 0.5), on = t > TOUCH - 0.14 && t < TOUCH + 0.4; q.p.set(POINT[G.cam?.az > 0 ? 1 : 0][on ? 1 : 0]); q.sharp = on ? 50 : 16; q.z = (gap - 1.22) * go * (1 - back); q.x = -0.25 * go * (1 - back); if (!G.W.calm && t > 0.35 && t < 1.1) q.y = 0.09 * Math.abs(sin((t - 0.35) * 16.75)); q.face = on ? 'wow' : 'smile'; }
 /** How a round ends with a K.O. d: seconds. cut: the first picture. word: when it says so. win: when the winner has the stage. me: what the winner does meanwhile. */
-export const ENDS = [{ f: glass, d: 2.95, cut: 'chase', word: 380, win: 2850 }, { f: balloon, d: 2.75, cut: 'solo', word: 2450, win: 2700 }, { f: nothing, d: 3, cut: 'poke', word: 2150, win: 2900, me: poking }];
+export const ENDS = [{ f: glass, d: 2.95, cut: 'chase', word: 380, win: 2850 }, { f: balloon, d: 2.75, cut: 'solo', word: 1600, win: 2700 }, { f: nothing, d: 3, cut: 'poke', word: 2150, win: 2900, me: poking }];
 /** You lost? He is so pleased with himself that the floor gives way. One hop, one bigger hop, and he is through it, both arms still up. */
 export function through(q, t, d, f, G) {
   const L = [0.34, 0.76, 1.2], n = L.findIndex((x) => t < x), i = n < 0 ? 3 : n, from = i ? L[i - 1] : 0, u = i < 3 ? (t - from) / (L[i] - from) : 0, A = G.app.audio; q.face = 'happy'; q.sharp = 26;
