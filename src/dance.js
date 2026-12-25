@@ -114,7 +114,7 @@ export class DanceGame {
     if (slept && !right) return this.free(k); const g = J.tap(t, right, this.cards[J.i - 1]?.k === k); if (g === 'free') return this.free(k, right && c.m); if (g === 'wind') return this.wind(c, right); if (g === 'echo') return this.strike(this.cards[J.i - 1].m, 0.6);
     this.strike(g.q ? c.m : 'noodle', 1.1); this.grade(g);
   }
-  strike(m, beats) { this.coil = null; if (this.fall[0].on) this.fall[0].up(); this.keyPose = { p: movePose(m), i: moveIndex(m), until: performance.now() + beats * 60000 / this.S.bpm }; }
+  strike(m, beats) { this.coil = null; if (this.fall[0].on && !(this.spent && this.fall[0].t < 0.8)) this.fall[0].up(); this.keyPose = { p: movePose(m), i: moveIndex(m), until: performance.now() + beats * 60000 / this.S.bpm }; }
   /** Just dancing. A robot does the same thing a moment later, because it wants to belong. */
   free(k, m) {
     const n = KEYS.indexOf(k), F = FREE[n], a = this.av[0]; m ||= F[1 + (this.turns[n]++ % 4)]; this.strike(m, 1.3); a.hop(this.W.calm ? 0.8 : 1.9); a.setFace('happy', 0.6); this.app.audio.toy('note', { semi: F[0] }); buzz(8); this.W.wave(a.root.position.x, 1.4, 2); for (const h of a.handW) this.W.burst(h, 0.32);
@@ -137,12 +137,18 @@ export class DanceGame {
   held(k = '') { if (k !== this.heldK) { this.keys[this.heldK]?.classList.remove('held'); this.keys[k]?.classList.add('held'); this.heldK = k; } }
   // ---------- hits and misses ----------
   /** The body reacts: stars for a good one, down on the floor for a bad one. left: seconds until the next move. */
-  react(who, q, left = 9) { const a = this.av[who], W = this.W; if (!q) return this.slip(who, left); this.slips[who].hit(); a.setFace(q > 1 ? 'happy' : 'smile', 0.9); if (who && this.fall[1].on) this.fall[1].up(); if (q >= 2) { for (const h of a.handW) W.burst(h, (q === 3 ? 0.8 : 0.45) * (who ? 0.6 : 1)); W.wave(a.root.position.x, 0.6, q - 2 + who); } if (q === 3) { a.hop(2.1); if (!who && !W.calm) W.punch = 0.7; } }
+  react(who, q, left = 9) { if (this.spent) return; const a = this.av[who], W = this.W; if (!q) return this.slip(who, left); this.slips[who].hit(); a.setFace(q > 1 ? 'happy' : 'smile', 0.9); if (who && this.fall[1].on) this.fall[1].up(); if (q >= 2) { for (const h of a.handW) W.burst(h, (q === 3 ? 0.8 : 0.45) * (who ? 0.6 : 1)); W.wave(a.root.position.x, 0.6, q - 2 + who); } if (q === 3) { a.hop(2.1); if (!who && !W.calm) W.punch = 0.7; } }
   /** Somebody goes down, always towards the middle, and every time in another way. If the other one is still on the way down as well, their heads meet. From the second miss in a row the crowd falls over with you. */
   slip(who, left) {
     if (this.doze.on || this.over) return; if (!who) this.slipAt = performance.now() / 1000; const F = this.fall, me = F[who], o = F[1 - who], { app, W } = this, body = !who && app.tracker.see === 'body', s = this.slips[who].miss(left, body); if (who && (this.his <= this.idea || this.joke('trip', { hit: performance.now() }))) return;
     this.av[who].setFace('oops', s.secs + 0.2); if (o.on && o.kind !== 'bonk' && o.t < 0.6 && this.next() > 0.6 && (this.both = (this.both || 0) + 1) % 3 === 1) { const secs = app.tracker.see === 'body' ? 0.8 : Math.max(0.8, Math.min(1.2, this.next())); me.start('bonk', secs); o.start('bonk', secs); this.av[1 - who].setFace('oops', secs); } else me.start(s.kind, s.secs); if (s.kind === 'spin' && me.kind === 'spin') app.audio.fx('whoosh');
-    if (!who && s.reach) { W.topple(0, s.reach); for (let i = 0; i < 5; i++) setTimeout(() => app.audio.toy('plip', { semi: 9 - i * 4, vol: 0.55 }), 150 + i * 110); if (s.reach > 9) setTimeout(() => app.audio.toy('giggle', { vol: 0.5 }), 900); }
+    if (!who && s.reach) this.dominoes(s.reach);
+  }
+  /** The crowd goes over from the middle outwards, as far as `reach`. */
+  dominoes(reach) { const { audio } = this.app; this.W.topple(0, reach); for (let i = 0; i < 5; i++) setTimeout(() => audio.toy('plip', { semi: 9 - i * 4, vol: 0.55 }), 150 + i * 110); if (reach > 9) setTimeout(() => audio.toy('giggle', { vol: 0.5 }), 900); }
+  /** That last move was one too many: both of you go down with the whole crowd, and are on your feet again when the winner is called. It costs nobody a point. */
+  collapse() {
+    this.spent = true; if (this.doze.on) return; const secs = (END - 0.8 - this.beat) * 60 / this.S.bpm, n = Math.floor(Math.random() * 3), L = ['plank', 'squash', 'split']; this.fall.forEach((f, i) => { if (i && this.show?.busy) return; if (f.on) f.secs = f.t + secs; else f.start(L[(n + i) % 3], secs); this.av[i].setFace('oops', secs + 0.2); }); this.dominoes(99);
   }
   /** Seconds until the next card is due. */
   next() { const n = this.cards[this.J.i]; return n ? (n.b - this.beat) * 60 / this.S.bpm : 9; }
@@ -225,6 +231,7 @@ export class DanceGame {
     const sec = beat < 0 ? 'intro' : sectionAt(beat); if (sec !== this.sec) this.section(sec); const theirs = `solo${1 - app.seat}`; if (this.link.bot && !this.over) this.strings(sec === theirs && beat < PULL && !this.doze.on);
     const p = this.pose(dance, dt), T = app.tracker, body = T.see === 'body', arm = T.see === 'arm' && !this.tapping(); if (body !== this.body) { this.body = body; document.body.classList.toggle('cammode', body); app.hud.classList.toggle('body', body); this.parade.layout(); }
     if (this.t0 && !this.over) { if (this.life.see(secs, body && T.ok && T.pose) || (arm && Math.max(...T.act) > 0.6)) this.stir(); this.sleepy(secs); } // a body that moves is awake
+    if (!this.spent && !this.over && this.J.i >= this.cards.length && beat > this.cards.at(-1).b + 0.8) this.collapse();
     // ---- judge ---- Everything counts at once: a tap or key (in press), your whole body, or whatever one free arm manages.
     const tap = this.tapping(), how = tap ? '' : body ? 'body' : arm ? 'arm' : ''; if (T.lm) this.bodyAt = now;
     if (this.t0 && !this.over) { const g = this.J.see({ t, how, tap, ok: T.ok, pose: T.pose, fore: T.fore, pic: T.t, bare: !T.lm, arm: (m) => T.arm(m) }); if (g) { if (g.q && (how === 'arm' || g.wound)) this.strike(this.S.chart[g.i][1], 1.1); this.grade(g); } }
