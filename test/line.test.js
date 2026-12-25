@@ -1,7 +1,7 @@
 // The page may come from a machine near the visitor, while its line goes to one server under a name of its own. Who goes where, who is let in, and who is counted as whom.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import http from 'node:http'; import net from 'node:net'; import os from 'node:os'; import path from 'node:path'; import vm from 'node:vm'; import { spawn } from 'node:child_process';
 import WebSocket from 'ws';
-import { apart, atHome, hosts, lines } from '../src/line.js'; import { Net, dial } from '../src/net.js'; import { lineMeta } from '../vite.config.js'; import { files, guard, lineNames, versionOf } from '../server/files.js'; import { below, netKey, ours } from '../server/wire.js';
+import { apart, atHome, hosts, lines } from '../src/line.js'; import { Net, dial } from '../src/net.js'; import { Stats as Page } from '../src/stats.js'; import { lineMeta } from '../vite.config.js'; import { files, guard, lineNames, versionOf } from '../server/files.js'; import { below, netKey, ours } from '../server/wire.js';
 const nap = (ms) => new Promise((r) => setTimeout(r, ms)), read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), port = () => new Promise((r) => { const s = net.createServer().listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
 const LINE = 'live.fluffdown.com', APP = 'fluffdown.azurewebsites.net', META = `${LINE} ${APP}`, HTML = '<!doctype html>\n<head>\n<meta charset="utf-8" />\n<script async src="/line.js"></script>\n<script type="module" crossorigin src="/assets/index-abc.js"></script>\n</head>';
 /** The page stands at this address and has this in its head. */
@@ -20,7 +20,12 @@ test('only a page of the family uses the other name, and the two places that kno
     const at = stand(t, href, meta), ws = at.protocol === 'https:' ? 'wss' : 'ws'; assert.deepEqual(hosts(meta || '', at), want, `${meta} ${href}`); assert.deepEqual(lines(), want.map((h) => `${ws}://${h}/play`)); assert.equal(early(at), lines()[0], `public/line.js at ${href}`);
     assert.equal(atHome('/ranks'), want[0] === at.host ? '/ranks' : `${at.protocol}//${want[0]}/ranks`); assert.equal(apart(), !!meta);
   }
-  for (const f of ['src/town.js', 'src/main.js']) { assert.match(read(f), /fetch\(atHome\('\/ranks'\), \{ cache: 'no-store' \}\)/, f); assert.doesNotMatch(read(f), /fetch\('\/(ranks|tally|healthz)/, f); } assert.match(read('src/stats.js'), /const to = atHome\('\/tally'\); if \(!nav\.sendBeacon\?\.\(to, body\)\) fetch\(to, /); assert.doesNotMatch(read('src/net.js'), /location\.host/);
+  for (const f of ['src/town.js', 'src/main.js']) { assert.match(read(f), /fetch\(atHome\('\/ranks'\), \{ cache: 'no-store' \}\)/, f); assert.match(read(f), /import \{ atHome \} from '\.\/line\.js'/, f); assert.doesNotMatch(read(f), /fetch\('\/(ranks|tally|healthz)/, f); } assert.doesNotMatch(read('src/net.js'), /location\.host/);
+});
+test('what the page counts goes to the line as well, and asks no question first', (t) => {
+  const beacons = [], asked = [], p = Object.assign(Object.create(Page.prototype), { app: { profile: { country: 'nl' } }, q: new Set(), x: [] }), say = () => { p.q.add('visit'); p.send(); }, was = globalThis.fetch; let takes = true; navigator.sendBeacon = (u, b) => { beacons.push([u, typeof b]); return takes; }; globalThis.fetch = async (...a) => { asked.push(a); }; t.after(() => { delete navigator.sendBeacon; globalThis.fetch = was; });
+  stand(t, 'https://fluffdown.com/', META); say(); stand(t, 'https://game.example.org/', META); say(); assert.deepEqual(beacons, [[`https://${LINE}/tally`, 'string'], ['/tally', 'string']], 'a plain text, which browsers send to another address without asking there first'); assert.equal(asked.length, 0);
+  takes = false; stand(t, 'https://fluffdown.com/', META); say(); assert.equal(asked[0][0], `https://${LINE}/tally`); assert.equal(asked[0][1].mode, 'no-cors'); assert.equal(asked[0][1].headers, undefined);
 });
 /** Made-up lines: what happens to a knock depends on the name. */
 const knocks = (how) => { const all = []; globalThis.WebSocket = class { constructor(url) { this.url = url; this.readyState = 0; this.at = performance.now(); all.push(this); const h = how(url, all.length); if (h !== null) setTimeout(() => { if (this.readyState) return; if (h.ok) { this.readyState = 1; this.onopen?.(); } else { this.readyState = 3; this.onclose?.({ code: 1006 }); } }, h.ms); } send() {} close() { this.shut = true; this.readyState = 3; } }; return all; };
