@@ -63,9 +63,9 @@ const tank = {
 const keeper = {
   id: 'keeper', hit: 0.6, len: 1.8, play(s, u) {
     const k = s.cut(1 - (1 - seg(u, 0.05, 0.25)) ** 2), f = s.cut(fall(u, 0.98, 0.13)), up = s.cut(ease(seg(u, 1.44, 1.6))); s.groove = 0;
-    s.board(1.5 * k * (1 - up), 1.57); s.go(-0.75 * k, 0, 0.95 * k * (1 - f)); s.arms(mix(40, 168, k), mix(100, 176, k), mix(40, 140, k), mix(100, 160, k)); s.foot(0, 0.16, 0.06, 0.02, 0.5); s.foot(1, -0.3, 0.2, -0.2, 0.9); if (u < 0.6) s.meet(s.on('head', 0.1, 0, 0.42));
+    s.board(1.5 * k * (1 - up), 1.57); s.go(-0.75 * k, 0, 0.95 * k * (1 - f)); s.arms(mix(40, 134, k), mix(100, 164, k), mix(40, 134, k), mix(100, 164, k)); s.foot(0, 0.16, 0.06, 0.02, 0.5); s.foot(1, -0.3, 0.2, -0.2, 0.9); if (u < 0.6) s.meet(s.on('head', 0.1, 0, 0.42));
     if (s.once('jump')) s.toy('dive'); if (u > 0.26 && u < 0.98) { s.screen('ring', u); if (u > 0.34) s.freeze(); } if (u > 0.6 && s.once('off')) { s.snd('bonk'); s.stars(s.on('head', 0.1, 0, 0.5)); }
-    if (u > 0.98) { if (u > 1.1 && s.once('floor')) s.thud(s.at(0.3)); s.look(u < 1.16 ? 'wow' : 'happy', 1.7); if (u > 1.16) { s.arms(60, 100, 92, 100); if (u > 1.32 && s.once('me')) s.toy('note', { semi: 5 }); } if (u > 1.5) s.wish.look = false; }
+    if (u > 0.98) { if (u > 1.1 && s.once('floor')) s.thud(s.at(0.3)); s.look(u < 1.16 ? 'wow' : 'happy', 1.7); s.arms(60, 100, 92, 100); if (u > 1.32 && s.once('me')) s.toy('note', { semi: 5 }); if (u > 1.5) s.wish.look = false; }
   },
 };
 
@@ -76,7 +76,7 @@ const lap = {
     if (u < 0.54) { // the cable is over, he is not
       const pull = ease(seg(u, 0.3, 0.38)); s.go(R * seg(u, 0, 0.34)); s.turn(1.25 * ease(seg(u, 0, 0.1))); s.board(0.42 * pull, 1.57); s.run(4.5); s.party(u); s.face('happy'); if (s.once('off')) s.snd('cheer', 0.3); if (pull > 0 && s.once('tight')) s.toy('creak', { semi: 5 }); return;
     }
-    if (s.once('back')) { s.toy('boing', { semi: -3 }); s.knock(1); } s.turn(1.25 * on); s.board(1.5 * (1 - (1 - b) ** 2) * on, -1.57); s.go(mix(R, 0.95, b) * on, 0, 0.75 * hump(b)); s.arms(160, 170, 160, 170); if (u < 1.38) { s.foot(0, 0.2, 0.3, 0.42, -0.9); s.foot(1, -0.2, 0.2, 0.5, -0.9); }
+    if (s.once('back')) { s.toy('boing', { semi: -3 }); s.knock(1); } s.turn(1.25 * on); s.board(1.5 * (1 - (1 - b) ** 2) * on, -1.57); s.go(mix(R, 0.95, b) * on, 0, 0.75 * hump(b)); s.arms(130, 158, 130, 158); if (u < 1.38) { s.foot(0, 0.2, 0.3, 0.42, -0.9); s.foot(1, -0.2, 0.2, 0.5, -0.9); }
     if (b === 1 && s.once('floor')) s.thud(s.at(-0.4, 0, 0.2)); s.face(up ? 'happy' : 'wow'); if (u > 0.78 && u < 1.38) s.freeze(); if (u > 0.94 && u < 1.38) { s.look('wow', 1.8); if (s.once('oh')) s.toy('ooh'); }
   },
 };
