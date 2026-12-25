@@ -70,7 +70,7 @@ export class Tracker {
   async _start(run) {
     const gone = () => run !== this.run; let s = null;
     try {
-      this.state = 'camera'; this.mark(); if (!navigator.mediaDevices?.getUserMedia) throw named('Insecure');
+      this.state = 'camera'; this.mark(); if (!navigator.mediaDevices?.getUserMedia) throw named(globalThis.isSecureContext ? 'NotFoundError' : 'Insecure');
       const size = { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } }, get = (video) => navigator.mediaDevices.getUserMedia({ video, audio: false }); try { s = await get({ ...size, facingMode: 'user' }); } catch (e) { if (e?.name !== 'OverconstrainedError' || gone()) throw e; s = await get(true); }
       if (gone()) { s.getTracks().forEach((t) => t.stop()); return false; } this.stream = s; const tr = s.getVideoTracks()[0]; if (!tr) throw named('NotFoundError'); this.muted = false;
       tr.onended = () => { if (!gone()) this.fail('stuck'); }; tr.onmute = () => { if (!gone()) { this.muted = true; this.mark(); } }; tr.onunmute = () => { this.muted = false; this.picAt = performance.now(); }; // unplugged, or taken back by the phone; covered up by the system for a while

@@ -5,6 +5,7 @@ import { Ribbon } from './fx.js';
 import { Lane, HUE } from './lane.js';
 import { groove } from './groove.js';
 import { buzz, isPhone } from './phone.js';
+import { oops } from './oops.js';
 import { verdict } from './drama.js';
 import { PALETTES } from './world.js';
 import { Pic } from './guidepics.js';
@@ -36,7 +37,7 @@ export class Guide {
   run() { return (this.running ||= new Promise((ok) => { this.finish_ = ok; this.start(); })); }
   async start() {
     const calm = this.W.calm; this.layer(); this.app.audio.fx('whoosh'); this.iris(true); await wait(calm ? 160 : 400); if (this.gone) return;
-    try { this.enter(); } catch (e) { console.error('guide', e); return this.leave(true); } await wait(90); if (this.gone) return; this.iris(false); await wait(calm ? 100 : 250); if (this.gone) return; this.dropIn = 0; await wait(1250); if (this.gone || this.L.state === 'over') return; this.live = true; this.on(this.L.begin()[0]);
+    try { this.enter(); } catch (e) { oops(e); return this.leave(true); } await wait(90); if (this.gone) return; this.iris(false); await wait(calm ? 100 : 250); if (this.gone) return; this.dropIn = 0; await wait(1250); if (this.gone || this.L.state === 'over') return; this.live = true; this.on(this.L.begin()[0]);
   }
   // ---------- what is on the glass ----------
   layer() {

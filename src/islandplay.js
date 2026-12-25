@@ -40,7 +40,7 @@ export class IslandPlay {
     if (this.typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; const g = this.garden, k = e.key; if (/^[1-4]$/.test(k)) { if (!e.repeat) { this.app.audio.unlock(); g.tap(+k - 1); } return; } if (k === 'Escape') { g.close(); this.menu?.remove(); this.menu = null; return; }
     if (k === ' ') { if (e.target.tagName === 'BUTTON') return; e.preventDefault(); if (!e.repeat) { this.app.audio.unlock(); g.press(); } return; } if (!k.startsWith('Arrow')) return; e.preventDefault(); if (g.pick) { if (!e.repeat) g.sky(g.pick.w + (/Right|Down/.test(k) ? 1 : -1)); return; } this.keys.add(k);
   }
-  list(words, fn) { const was = this.menu; was?.remove(); this.menu = null; if (was?.words === words) return; this.garden.close(); const d = document.createElement('div'); d.className = 'saylist panel'; d.words = words; d.innerHTML = words.map((w, i) => `<button data-i="${i}">${w}</button>`).join(''); d.onclick = (e) => { const { i } = e.target.dataset; if (i === undefined) return; fn(+i); d.remove(); this.menu = null; }; $('#game-ui').append(d); this.menu = d; }
+  list(words, fn) { const was = this.menu; was?.remove(); this.menu = null; if (was?.words === words) return; this.garden.close(); const d = document.createElement('div'); d.className = 'saylist panel'; d.words = words; d.innerHTML = words.map((w, i) => `<button data-i="${i}">${w}</button>`).join(''); d.onclick = (e) => { const i = e.target.closest('[data-i]')?.dataset.i; if (i === undefined) return; fn(+i); d.remove(); this.menu = null; }; $('#game-ui').append(d); this.menu = d; }
 
   // ---------- time, sound, and everything that flies ---------- No timers: when the island goes, all of this simply stops.
   after(s, fn) { this.due.push([this.t + s, fn]); }

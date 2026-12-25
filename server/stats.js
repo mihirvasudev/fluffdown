@@ -10,7 +10,7 @@ import { COUNTRIES, cleanCountry } from '../shared/catalog.js';
 import { netKey } from './wire.js';
 import { alone, unread } from './store.js';
 const DAY = 864e5, dayOf = (t) => new Date(t).toISOString().slice(0, 10), G = Object.keys(GAMES), five = [0, 1, 2, 3, 4], each = (a, l) => l.map((x) => `${a}:${x}`), pairs = (a, l) => G.flatMap((g) => each(`${a}:${g}`, l));
-export const FEW = 5, KEEP = 400, MAX_BYTES = 4e6, MAX_LANDS = 30, MAX_ERRORS = 40, MIN_KEY = 24, MAX_SEEN = 200000, MAX_NETS = 20000;
+export const FEW = 5, KEEP = 400, MAX_BYTES = 5e6, MAX_LANDS = 30, MAX_ERRORS = 40, MIN_KEY = 24, MAX_SEEN = 200000, MAX_NETS = 20000;
 /** What one internet connection may add to the totals in a day. Far more than a school or a phone company's shared address needs, far less than a script can send. When a share is used up we stop counting; the game goes on as if nothing had happened. A quit only counts together with its match, so it needs no share of its own. */
 export const SHARE = { people: 600, match: 2400, room: 300, friend: 300, visit: 1500, plant: 3000, eye: 2000, isle: 3000, guest: 1500, pull: 3000, home: 400, facts: 40000, err: 100 }, GLANCE = 3000; // a match left within three seconds is not a match
 /** The only error types there are. The same list as in src/stats.js, which is not on the live server; the test compares them. */
@@ -19,13 +19,13 @@ export const TYPES = ['Error', 'TypeError', 'ReferenceError', 'RangeError', 'Syn
 export const hush = (req) => req.headers['sec-gpc'] === '1' || req.headers.dnt === '1';
 /** The only things a page can say. Anything else is dropped. */
 export const SAYS = new Set(['visit', 'invite', 'track', 'drop', 'flap', 'tickle', ...each('back', ['new', 'next', 'week', 'month', 'long']), ...each('from', ['direct', 'x', 'reddit', 'search', 'room', 'trailer', 'other']), ...each('step', ['town', 'tap', 'pick', 'start', 'end', 'again']), ...each('town', five), ...each('size', five), ...each('ping', five), ...each('cam', ['yes', 'no', 'none']),
-  ...each('fps:town', five), ...pairs('fps', five), ...pairs('ctl', ['body', 'arm', 'hand', 'touch', 'keys']), ...each('play', G), ...each('off', G), ...['dance', 'tennis'].flatMap((g) => each(`guide:${g}`, ['done', 'skip'])), ...each('wave', Array.from({ length: 30 }, (_, i) => i + 1))]);
+  ...each('fps:town', five), ...pairs('fps', five), ...pairs('ctl', ['body', 'arm', 'hand', 'touch', 'keys']), ...pairs('first', [0, 1, 2, 3, 'none']), ...each('play', G), ...each('off', G), ...['dance', 'tennis'].flatMap((g) => each(`guide:${g}`, ['done', 'skip'])), ...each('wave', Array.from({ length: 30 }, (_, i) => i + 1))]);
 /** What the server counts itself, because it was there. full: a connection used up a share. busy: there was no room to count everybody. */
-const OWN = new Set(['people', 'players', 'room', 'friend', 'plant', 'eye', 'isle', 'guest', 'pull', 'home', 'err', 'full', 'busy', ...pairs('start', ['bot', 'duo']), ...pairs('end', ['bot', 'duo']), ...each('secs', G), ...pairs('quit', [0, 1, 2, 3, 'lost']), ...pairs('res', ['win', 'lose', 'tie', 'duo', 'draw']), ...each('song', SONGS.map((s) => s.id)), 'from:few', 'back:few']);
+const OWN = new Set(['people', 'players', 'room', 'friend', 'plant', 'eye', 'isle', 'guest', 'pull', 'home', 'err', 'full', 'busy', ...pairs('start', ['bot', 'duo']), ...pairs('end', ['bot', 'duo']), ...each('secs', G), ...pairs('quit', [0, 1, 2, 3, 'lost']), ...pairs('gone', [0, 1, 2, 3]), ...pairs('res', ['win', 'lose', 'tie', 'duo', 'draw']), ...each('song', SONGS.map((s) => s.id)), 'from:few', 'back:few']);
 const KINDS = ['phone', 'desk'], LONG = 45 * 864e5; // after 45 days a country keeps only the headline numbers
 const HEAD = /^(people|players|visit|start:.*|end:.*)$/, known = (k) => SAYS.has(k) || OWN.has(k), num = (v) => Number.isFinite(v) && v > 0;
 const plus = (to, from, ok = known) => { for (const k in from) if (ok(k) && num(from[k])) to[k] = (to[k] || 0) + from[k]; return to; }, empty = () => ({ t: {}, d: {}, c: {}, k: {}, e: {}, peak: 0 });
-const land = (c) => c === 'earth' || c === 'other' || COUNTRIES.includes(c), kind = (d) => d === 'other' || KINDS.includes(d), mistake = (k) => k === 'more' || (/^\w+ [\w.-]{1,40}\.js \d{1,5}$/.test(k) && TYPES.includes(k.split(' ')[0]));
+const land = (c) => c === 'earth' || c === 'other' || COUNTRIES.includes(c), kind = (d) => d === 'other' || KINDS.includes(d), mistake = (k) => k === 'more' || (/^\w+ [\w.-]{1,40}\.js \d{1,5}(:\d{1,7})?$/.test(k) && TYPES.includes(k.split(' ')[0]));
 /** Adds one day's numbers to another's. Everything is a sum, except the busiest moment and the size of a group: those are the larger of the two, so a restart can never make a small group look big enough to show.
     A day that is over gets no new groups: a latecomer goes to a group that is already there, or only into the totals. */
 function join(a, b) {
@@ -52,7 +52,7 @@ export class Stats {
     Object.assign(this, { file, proxy, clients, now, own, days: {}, pend: {}, text: {}, nets: new Map(), bad: new Map(), stamp: '', id: randomBytes(4).readUInt32LE() }); this.key = typeof key === 'string' && key.length >= MIN_KEY ? key : ''; if (key && !this.key) console.error(`STATS_KEY needs at least ${MIN_KEY} characters: the numbers page stays closed`);
     // Counting must never hurt the game: whatever goes wrong in here stays in here.
     for (const k of ['hello', 'start', 'end', 'quit', 'add']) { const f = this[k].bind(this); this[k] = (...a) => { try { return f(...a); } catch (e) { this.moan(e); } }; }
-    try { const a = path.join(dist || '', 'assets'), l = dist && fs.existsSync(a) ? fs.readdirSync(a) : []; this.own ||= new Set(l.filter((f) => f.endsWith('.js')).map((f) => f.replace(/-[\w-]{8}\.js$/, '.js'))); const f = (n) => { const x = l.find((y) => y.startsWith(n) && y.endsWith('.woff2')); return x && `/assets/${x}`; }; this.html = page({ title: f('shrikhand-latin-400'), body: f('familjen-grotesk-latin-wght') }); } catch (e) { this.own ||= new Set(); this.moan(e); }
+    try { const a = path.join(dist || '', 'assets'), l = dist && fs.existsSync(a) ? fs.readdirSync(a) : []; this.own ||= new Set(l.filter((f) => f.endsWith('.js')).flatMap((f) => [f, f.replace(/-[\w-]{8}\.js$/, '.js')])); const f = (n) => { const x = l.find((y) => y.startsWith(n) && y.endsWith('.woff2')); return x && `/assets/${x}`; }; this.html = page({ title: f('shrikhand-latin-400'), body: f('familjen-grotesk-latin-wght') }); } catch (e) { this.own ||= new Set(); this.moan(e); }
     this.roll(); if (file) { try { fs.mkdirSync(path.dirname(file), { recursive: true }); this.days = this.first(); this.tidy(); this.trim(); if (this.save) this.flush(); } catch (e) { this.moan(e); } }
     this.T = setInterval(() => { try { this.roll(); const l = this.live(); if (l.people > (this.today.peak || 0)) { this.today.peak = this.later.peak = l.people; } } catch (e) { this.moan(e); } this.flush(); }, wait); this.T.unref?.();
     this.H = setInterval(() => this.bad.clear(), 3600000); this.H.unref?.();
@@ -101,8 +101,11 @@ export class Stats {
     const run = ps[0]?.run; if (!run || !this.counts(run)) return; const s = m.p.map((p) => p.score), res = m.outcome?.(0) ?? (s[0] === s[1] ? 'tie' : s[0] > s[1] ? 'win' : 'lose'), g = run.game;
     this.both(run, `end:${g}:${run.how}`); this.both(run, `secs:${g}`, Math.min(3600, Math.round((this.now() - run.at) / 1000))); this.both(run, `res:${g}:${run.how === 'bot' || GAMES[g].team ? res : res === 'tie' ? 'draw' : 'duo'}`);
   }
-  /** Someone went away in the middle of a match: when, and was it on purpose? */
-  quit(c) { const run = c?.run; if (!run) return; c.run = null; if (!this.counts(run)) return; const s = (this.now() - run.at) / 1000; this.both(run, `quit:${run.game}:${(c.real || c).ws?.readyState > 1 ? 'lost' : s < 15 ? 0 : s < 45 ? 1 : s < 90 ? 2 : 3}`); }
+  /** Someone went away in the middle of a match: when, and was it on purpose? If their page was closed or the line broke it is a `quit:…:lost`, and `gone` says when that was, in the same four groups. A broken line is only noticed after a while, so what counts is when we last heard of them. */
+  quit(c) {
+    const run = c?.run; if (!run) return; c.run = null; if (!this.counts(run)) return; const p = c.real || c, lost = p.ws?.readyState > 1, t = this.now(), s = ((lost && p.seenAt ? Math.max(run.at, Math.min(t, p.seenAt)) : t) - run.at) / 1000, i = s < 15 ? 0 : s < 45 ? 1 : s < 90 ? 2 : 3;
+    this.both(run, `quit:${run.game}:${lost ? 'lost' : i}`); if (lost) this.both(run, `gone:${run.game}:${i}`);
+  }
 
   // ---------- what pages say ----------
   /** One internet connection may send 80 notes at once, then one a second. Kept under a scrambled address, in memory only. A connection that has been quiet for a moment is forgotten: it would start with 80 again anyway. */
@@ -111,13 +114,15 @@ export class Stats {
     if (!b) { if (this.nets.size >= MAX_NETS && !(t - this.swept < 1000)) { this.swept = t; for (const [k, x] of this.nets) if (fill(x) >= 80) this.nets.delete(k); } if (this.nets.size >= MAX_NETS) return this.crowded(); this.nets.set(net, b = { n: 80, at: t }); }
     b.n = fill(b); b.at = t; if (b.n < 1) return false; b.n--; return true;
   }
-  /** One note from a page: { c: flag, d: 'phone'|'desk', e: [words], x: [[error type, file, line]] }. Returns how many facts were counted. */
+  /** One note from a page: { c: flag, d: 'phone'|'desk', e: [words], x: [[error type, file, line, column, version]] }. Pages from before say no column and no version. Returns how many facts were counted. */
+  /** The name an error is counted under: "TypeError main-BqadbED6.js 53:12345". The version only if we have that very file ourselves, so that nobody can write words into it: without one, it comes from an older page. */
+  spot([type, file, line, col, v]) { const own = typeof v === 'string' && file.replace(/\.js$/, `-${v}.js`); return `${type} ${own && this.own.has(own) ? own : file} ${line}${Number.isInteger(col) && col > 0 && col < 1e7 ? `:${col}` : ''}`; }
   tally(text, net = '') {
     this.roll(); let m; try { m = JSON.parse(text); } catch { return 0; } if (!m || typeof m !== 'object' || !KINDS.includes(m.d) || !Array.isArray(m.e) || m.e.length > 40) return 0;
     const l = [...new Set(m.e)].filter((k) => typeof k === 'string' && SAYS.has(k)), x = (Array.isArray(m.x) ? m.x.slice(0, 5) : []).filter((e) => Array.isArray(e) && typeof e[0] === 'string' && TYPES.includes(e[0]) && typeof e[1] === 'string' && this.own.has(e[1]) && Number.isInteger(e[2]) && e[2] > 0 && e[2] < 1e5), one = (p) => l.filter((k) => k.startsWith(p)).length < 2; // a page came from one place, once
     if (!(l.length + x.length) || !['from:', 'back:', 'town:', 'size:', 'ping:'].every(one) || !this.room(net) || (l.includes('visit') && !this.take(net, 'visit')) || !this.take(net, 'facts', l.length + x.length)) return 0;
     if (x.length && !this.take(net, 'err', x.length)) x.length = 0; const w = { d: m.d, c: cleanCountry(m.c) }; for (const k of l) this.put(k, 1, w);
-    for (const e of x) { this.put('err', 1, w); for (const d of [this.today, this.later]) { let k = `${e[0]} ${e[1]} ${e[2]}`; if (!d.e[k] && Object.keys(d.e).length >= MAX_ERRORS) k = 'more'; d.e[k] = (d.e[k] || 0) + 1; } } return l.length + x.length;
+    for (const e of x) { this.put('err', 1, w); for (const d of [this.today, this.later]) { let k = this.spot(e); if (!d.e[k] && Object.keys(d.e).length >= MAX_ERRORS) k = 'more'; d.e[k] = (d.e[k] || 0) + 1; } } return l.length + x.length;
   }
 
   // ---------- keeping it ----------

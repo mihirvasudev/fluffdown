@@ -24,6 +24,7 @@ const LAYERS = { // which instruments play in each part of a song
 TRACKS.tinsel = { ...TRACKS.peach, bpm: 120, swing: 0.18 }; // only while its recording is missing
 import { sectionAt } from '../shared/songs.js';
 import { XMAS } from './xmas.js';
+import { oops } from './oops.js';
 
 /** The Christmas sounds in the list, effects before the tune. They sit with the songs because a song has its own file and comes only when asked for: outside Christmas nobody downloads them. */
 export const festive = (man) => Object.keys(man?.songs || {}).filter((k) => man.songs[k].xmas).sort((a, b) => man.songs[a].loop - man.songs[b].loop);
@@ -40,57 +41,76 @@ export function nextSound(man, have, { game = '', missed = [], all = true } = {}
 const soon = (fn) => (globalThis.requestIdleCallback ? requestIdleCallback(fn, { timeout: 1200 }) : setTimeout(fn, 60)), browser = typeof document !== 'undefined';
 
 export class Audio {
-  constructor() { this.songs = {}; this.shots = {}; this.have = new Set(); this.missed = []; this.packs = new Map(); this.tries = {}; this.busy = 0; this.want = 'menu'; this.on = false; this.playing = null; this.kickT = -9; this.bands = new Float32Array(16); this.vol = 1; if (browser) setTimeout(() => this.prime(), 700); }
+  constructor() { this.songs = {}; this.shots = {}; this.have = new Set(); this.missed = []; this.packs = new Map(); this.tries = {}; this.busy = 0; this.later = new Map(); this.want = 'menu'; this.on = false; this.playing = null; this.kickT = -9; this.bands = new Float32Array(16); this.vol = 1; if (browser) setTimeout(() => this.prime(), 700);
+    // A sound is never worth a stopped game: whatever goes wrong in here is told (src/oops.js) and stays in here. levels() and kickNow() are asked for every picture.
+    for (const k of ['unlock', 'setVolume', 'need', 'more', 'play', 'attach', 'stop', 'tick', 'flinch', 'say', 'fx', 'toy', 'hush', 'levels', 'kickNow']) { const f = this[k]; this[k] = (...a) => { try { return f.apply(this, a); } catch (e) { oops(e); return k === 'levels' ? this.bands : k === 'kickNow' ? 0 : undefined; } }; }
+    for (const k of ['say', 'fx', 'toy']) { const f = this[k]; this[k] = (...a) => (this.asleep ? undefined : f(...a)); }
+  }
+  /** No loudspeaker for more than a second after a tap: a phone call, or a browser that does not let us. Sounds asked for now would all come at once later, so they are left out. */
+  get asleep() { return this.on && this.c.state !== 'running' && performance.now() - this.tapped > 1000; }
+  /** From a tap or a key. Only when the whole machine stands are we `on`: a browser that has none, or gives us none (three tries), simply plays without sound. */
   unlock() {
-    if (this.on) { this.c.resume(); return; } this.on = true; if (navigator.audioSession) navigator.audioSession.type = 'playback'; /* iPhone: play even on silent */ const c = this.c = new AudioContext();
+    this.tapped = performance.now(); if (this.on) { this.c.resume()?.catch?.(() => {}); return; } const Machine = globalThis.AudioContext || globalThis.webkitAudioContext; if (!Machine || this.tried > 2) return; this.tried = (this.tried || 0) + 1; try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; /* iPhone: play even on silent */ } catch {} const c = this.c = new Machine();
     const g = (v, to) => { const x = c.createGain(); x.gain.value = v; x.connect(to); return x; };
     const lim = c.createDynamicsCompressor(); lim.threshold.value = -9; lim.ratio.value = 8; lim.attack.value = 0.003; lim.release.value = 0.12; lim.connect(c.destination); this.an = c.createAnalyser(); this.an.fftSize = 256; this.an.smoothingTimeConstant = 0.72; this.fft = new Uint8Array(128); lim.connect(this.an);
     this.out = g(0.8 * this.vol, lim); this.music = g(0.62, this.out); this.sfx = g(0.8, this.out); this.duck = g(1, this.music); this.drums = g(1, this.music);
     const ir = c.createBuffer(2, c.sampleRate * 1.8, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3; }
     this.rev = c.createConvolver(); this.rev.buffer = ir; this.rev.connect(g(0.32, this.music)); this.dly = c.createDelay(1); const fb = g(0.36, this.dly); this.dly.connect(fb); this.dly.connect(g(0.5, this.duck));
     const nb = this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-    setInterval(() => this.tick(), 25); this.library().then(() => this.more());
+    this.on = true; setInterval(() => this.tick(), 25); this.library().then(() => this.more());
   }
   /** The list of sounds. Fetched once, before the first tap if the page is ready early. */
   library() {
     return (this.files ||= (async () => { try { const r = await fetch((browser && document.querySelector('meta[name=sounds]')?.content) || '/audio/manifest.json', { priority: 'low' }); if (!r.ok || !r.headers.get('content-type')?.includes('json')) return null; return (this.man = await r.json()); } catch { this.files = null; return null; } })());
   }
   /** Before anyone has tapped: the menu's own sounds and its music come in quietly, so the very first tap already sounds right. Browsers let us unpack sound before a tap, just not play it. */
-  async prime() { if (navigator.connection?.saveData) return; if (await this.library()) { this.more(); while (this.busy) await new Promise((ok) => setTimeout(ok, 100)); this.load('lounge'); } }
+  async prime() { if (navigator.connection?.saveData) return; if (await this.library()) { this.more(); while (this.busy) await new Promise((ok) => setTimeout(ok, 100)); if (!this.off?.()) this.load('lounge'); } }
   /** Unpacking happens on the browser's own audio thread, at the rate the files were made in. */
   decode(b) { try { this.oc ||= new OfflineAudioContext(2, 1, 44100); } catch { this.oc = this.c; } if (!this.oc) throw new Error('no audio yet'); return this.oc.decodeAudioData(b); }
-  async get(url, low) { for (let i = 0; ; i++) { try { const r = await fetch(url, { priority: low ? 'low' : 'high' }); if (!r.ok) throw new Error(r.status); return await r.arrayBuffer(); } catch (e) { if (i > 1) throw e; await new Promise((ok) => setTimeout(ok, 400 * 3 ** i)); } } }
+  /** Is this a fast line, by what has come so far (4 Mbit/s and more, with the waiting counted in)? Then the music of the town is here in half a second at most and need not make room for anybody. */
+  get quick() { return this.pace > 500 && !navigator.connection?.saveData; }
+  /** later: the name of something nobody waits for yet. `clear` can stop it on its way. */
+  async get(url, low, later) { const c = later && new AbortController(), t = performance.now(); if (c) this.later.set(later, c); try { const b = await this.fetch(url, low, c?.signal); this.pace = Math.max(this.pace || 0, b.byteLength / Math.max(1, performance.now() - t)); return b; } finally { if (c && this.later.get(later) === c) this.later.delete(later); } }
+  async fetch(url, low, signal) { for (let i = 0; ; i++) { try { const r = await fetch(url, { priority: low ? 'low' : 'high', signal }); if (!r.ok) throw new Error(r.status); return await r.arrayBuffer(); } catch (e) { if (i > 1 || signal?.aborted) throw e; await new Promise((ok) => setTimeout(ok, 400 * 3 ** i)); } } }
+  /**
+   * A game has been picked, and `id` is its music: whatever is on its way but only for later stops, and comes again when there is time.
+   * On a thin line a megabyte of music for the town, or for another game, stands in front of the game itself: the lesson, the line to the match server and the first ball all came seconds late.
+   */
+  clear(id) { const m = this.man, used = new Set((m?.need?.[GAME_OF[id] || 'dance'] || []).map((k) => m.fx[k]?.pack)); for (const [k, c] of [...this.later]) if (k !== id && !used.has(k) && !(k === 'lounge' && this.quick)) { this.later.delete(k); delete this.songs[k]; this.packs.delete(k); c.abort(); } this.recheck(); }
+  /** Look again in a while whether there is time now. */
+  recheck() { this.T ||= setTimeout(() => { this.T = 0; this.more(); }, 3000); }
   /** One short sound, cut out of its pack (or, while developing, from its own file). */
   async raw(k) { const x = this.man.fx[k]; return this.man.packs?.[x.pack] ? (await this.pack(x.pack)).slice(x.at, x.at + x.len) : this.get(`/audio/${k}.mp3`, true); }
   /** Christmas: once the town is up and its own sounds are in, the bells and snowballs come over one by one, then the tune. It takes over from the usual one by itself. */
   async xmas() {
-    if (!XMAS || this.elf || !this.on || navigator.connection?.saveData) return; this.elf = true; let bad = false; const town = () => this.playing?.mode === 'lounge';
-    for (const k of festive(this.man)) { if (!town()) break; const s = this.man.songs[k]; if (s.loop) { await this.load(k); if (this.songs[k]?.buf) this.lounge(); else bad = true; } else if (!this.shots[k]) try { this.shots[k] = await this.clip(await this.get(s.file || `/audio/${k}.mp3`, true), s.secs); } catch { bad = true; } }
+    if (!XMAS || this.elf || !this.on || navigator.connection?.saveData) return; this.elf = true; let bad = false; const town = () => this.playing?.mode === 'lounge' && !this.off?.();
+    for (const k of festive(this.man)) { if (!town()) break; const s = this.man.songs[k]; if (s.loop) { await this.load(k); if (this.songs[k]?.buf) this.lounge(); else bad = !this.off?.(); } else if (!this.shots[k]) try { this.shots[k] = await this.clip(await this.get(s.file || `/audio/${k}.mp3`, true), s.secs); } catch { bad = true; } }
     if (bad && (this.elves = (this.elves || 0) + 1) < 4) setTimeout(() => { this.elf = false; this.xmas(); }, 4000); else this.elf = bad; // four tries, then the usual tune will do
   }
   /** The usual town tune is playing and the Christmas one is ready: swap them. */
   lounge() { const p = this.playing; if (p?.mode === 'lounge' && p.id === 'lounge' && this.songs.tinsel?.buf) this.play('lounge', performance.now() + 180, 'lounge'); }
-  /** Fill the shelf a few at a time, most needed first. In the middle of a match nothing is fetched that the match does not use, so the line stays clear for the rival's moves. */
+  /** Fill the shelf a few at a time, most needed first. In the middle of a match nothing is fetched that the match does not use, so the line stays clear for the rival's moves. The same from the moment a game is picked (`off`, set by src/main.js): the town's music is still playing then, but its Christmas tune alone would block a thin line for five seconds, just when the first ball comes. */
   more() {
-    const m = this.man; if (!m) return; const calm = !this.playing || this.playing.mode === 'lounge', all = this.on && calm && !navigator.connection?.saveData, o = { game: this.on ? this.want : 'menu', missed: this.missed }; let k;
+    const m = this.man; if (!m) return; const off = !!this.off?.(), calm = !off && (!this.playing || this.playing.mode === 'lounge'), all = this.on && calm && !navigator.connection?.saveData, o = { game: this.on ? this.want : 'menu', missed: this.missed }; let k;
     while (this.busy < 6 && (k = nextSound(m, this.have, { ...o, all }))) { const id = k; this.have.add(id); this.missed = o.missed = this.missed.filter((v) => v !== id); this.busy++; this.raw(id).then((b) => this.clip(b, m.fx[id].secs)).then((b) => { if (this.have.has(id)) this.shots[id] = b; }, () => { if ((this.tries[id] = (this.tries[id] || 0) + 1) < 3) this.have.delete(id); }).finally(() => { this.busy--; nextSound(m, this.have, { ...o, all: false }) ? this.more() : soon(() => this.more()); }); }
-    if (all && !k && !this.busy) this.xmas(); if (all && !k && !this.busy && m.packs) { const p = Object.keys(m.packs).find((x) => !this.packs.has(x)); if (p) { this.busy++; this.pack(p).catch(() => {}).finally(() => { this.busy--; setTimeout(() => this.more(), 300); }); } } // everything is quiet: bring the other games' packs over too, still wrapped
+    if (off) this.recheck(); const p = this.playing; if ((all || (this.on && this.quick)) && !k && !this.busy && p?.id === 'lounge' && !this.songs.lounge) this.load('lounge').then((b) => { if (b && this.playing === p) this.attach(p, b); }); // it had made room for a game that was not played after all
+    if (all && !k && !this.busy) this.xmas(); if (all && !k && !this.busy && m.packs) { const p = Object.keys(m.packs).find((x) => !this.packs.has(x)); if (p) { this.busy++; this.pack(p, true).catch(() => {}).finally(() => { this.busy--; setTimeout(() => this.more(), 300); }); } } // everything is quiet: bring the other games' packs over too, still wrapped
   }
-  pack(x) { if (!this.packs.has(x)) { const p = this.get(this.man.packs[x], true); this.packs.set(x, p); p.catch(() => setTimeout(() => this.packs.delete(x), 5000)); } return this.packs.get(x); }
+  pack(x, later) { if (!this.packs.has(x)) { const p = this.get(this.man.packs[x], true, later && x); this.packs.set(x, p); p.catch(() => setTimeout(() => this.packs.get(x) === p && this.packs.delete(x), 5000)); } return this.packs.get(x); }
   /** Tell the shelf which game is coming (dance, tennis, arena or fight): its sounds jump the queue, and the last game's are put away to save memory. */
   need(game) {
     if (this.want === game) return; this.want = game; const n = this.man?.need; if (n) for (const [g, l] of Object.entries(n)) if (g !== game && g !== 'menu') for (const k of l) if (!n.menu.includes(k) && !n[game]?.includes(k)) { delete this.shots[k]; this.have.delete(k); } if (this.on) this.more();
   }
   /** Browsers may leave the mp3 encoder's lead-in on the front; cut it so beat zero is beat zero. */
   async clip(bytes, secs) { const b = await this.decode(bytes); b.lead = b.duration - secs > 0.012 ? 1105 / 44100 : 0; b.secs = secs; return b; }
-  /** Fetch a song early. Decoded songs are big, so phones keep only the last two. */
-  async load(id) {
-    if (id !== 'lounge' && id !== 'tinsel') this.need(GAME_OF[id] || 'dance'); const m = await this.library(), s = m?.songs[id]; if (!s) return null;
-    if (!this.songs[id]) { const old = Object.keys(this.songs).filter((k) => k !== this.playing?.id && k !== 'lounge'); if (old.length > 1) delete this.songs[old[0]]; const p = this.songs[id] = this.get(s.file || `/audio/${id}.mp3`, !this.on || id === 'lounge').then((b) => this.clip(b, s.secs)).then((b) => { b.loops = s.loop; p.buf = b; return b; }).catch(() => { delete this.songs[id]; }); } return this.songs[id];
+  /** Fetch a song early. Decoded songs are big, so phones keep only the last two. later: it is only in case somebody wants it, like the music of the town. */
+  async load(id, later = id === 'lounge' || id === 'tinsel') {
+    if (!later) { this.later.delete(id); this.need(GAME_OF[id] || 'dance'); } const m = await this.library(), s = m?.songs[id]; if (!s || (later && !this.songs[id] && this.off?.() && !(id === 'lounge' && this.quick))) return null; // the tap that starts the music of the town may be the one that picks a game
+    if (!this.songs[id]) { const old = Object.keys(this.songs).filter((k) => k !== this.playing?.id && k !== 'lounge'); if (old.length > 1) delete this.songs[old[0]]; const p = this.songs[id] = this.get(s.file || `/audio/${id}.mp3`, !this.on || later, later && id).then((b) => this.clip(b, s.secs)).then((b) => { b.loops = s.loop; p.buf = b; return b; }).catch(() => { if (this.songs[id] === p) delete this.songs[id]; }); } return this.songs[id];
   }
   setVolume(v) { this.vol = v; if (this.on) this.out.gain.value = 0.8 * v; }
   /** startPerf: performance.now() time of beat 0 */
-  play(id, startPerf = performance.now() + 100, mode) { if (!this.on) return; if (id === 'lounge' && XMAS && this.songs.tinsel?.buf) id = 'tinsel'; this.stop(); const T = TRACKS[id], c = this.c; this.playing = { T, id, t0: c.currentTime + (startPerf - performance.now()) / 1000, step: 0, mode }; const p = this.playing, buf = this.songs?.[id]?.buf; if (buf) this.attach(p, buf); else this.load(id).then((b) => { if (b && this.playing === p) this.attach(p, b); }); this.dly.delayTime.value = 60 / T.bpm * 0.75; this.duck.gain.cancelScheduledValues(0); this.duck.gain.value = 1; this.more(); }
+  play(id, startPerf = performance.now() + 100, mode) { if (!this.on) return; if (id === 'lounge' && XMAS && this.songs.tinsel?.buf) id = 'tinsel'; this.stop(); const T = TRACKS[id], c = this.c; this.playing = { T, id, t0: c.currentTime + (startPerf - performance.now()) / 1000, step: 0, mode, from: startPerf }; const p = this.playing, buf = this.songs?.[id]?.buf; if (buf) this.attach(p, buf); else this.load(id).then((b) => { if (b && this.playing === p) this.attach(p, b); }); this.dly.delayTime.value = 60 / T.bpm * 0.75; this.duck.gain.cancelScheduledValues(0); this.duck.gain.value = 1; this.more(); }
   /** Start a recording exactly where the beat clock says it should be. If it arrives late the built-in band has already started, and hands over on the next bar line so nobody hears a join. */
   attach(p, buf) { const c = this.c, s = p.src = c.createBufferSource(), g = p.g = c.createGain(), bar = 240 / p.T.bpm, now = c.currentTime + 0.03, late = now > p.t0 && p.step > 0, at = late ? p.t0 + Math.ceil((now - p.t0) / bar) * bar : Math.max(now, p.t0), into = at - p.t0; p.at = late ? at : -1; if (!buf.loops && into >= buf.secs) return void (p.src = null); s.buffer = buf; if (buf.loops) { s.loop = true; s.loopStart = buf.lead; s.loopEnd = buf.lead + buf.secs; } g.gain.value = p.id === 'tinsel' ? 0.56 : p.mode === 'lounge' ? 0.7 : 1; /* bells carry further, so a little softer */ s.connect(g).connect(this.music); s.start(at, buf.lead + (buf.loops ? into % buf.secs : into)); }
   /** A taste of a song: straight to the good bit. */
@@ -98,7 +118,13 @@ export class Audio {
   /** The music itself flinches when you mess up. */
   flinch() { if (!this.on) return; const g = this.music.gain, t = this.c.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(0.14, t, 0.012); g.setTargetAtTime(0.62, t + 0.3, 0.07); }
   stop() { const p = this.playing; this.playing = null; if (p?.src) { p.g.gain.setTargetAtTime(0, this.c.currentTime, 0.05); p.src.stop(this.c.currentTime + 0.3); } }
-  tick() { const p = this.playing; if (!p || this.c.state === 'suspended' /* its clock stands still until the first tap */ || (p.src && this.c.currentTime > p.at)) return; const s16 = 60 / p.T.bpm / 4; for (;;) { const t = p.t0 + p.step * s16; if (t > this.c.currentTime + 0.14 || (p.src && t >= p.at - 0.01)) break; if (t > this.c.currentTime - 0.05) this.step(p, p.step, Math.max(0, t + (p.step % 2 ? p.T.swing * s16 : 0)), s16); p.step++; } }
+  /** Forty times a second: what the built-in band plays next. The clock of the audio machine stands still before the first tap, in a phone call, and for a while on a phone that is only just waking its loudspeaker. Then nothing can be planned: a time before zero is an error.
+      The game does not wait for it. So when the clock goes again and the music would now be late against the dance steps, it starts once more, right where the game is. */
+  tick() {
+    if (!this.on) return; const p = this.playing, c = this.c, now = c.currentTime, still = now === this.clock || c.state !== 'running', real = performance.now(); this.clock = now; if (!p || still) return;
+    if (!['lounge', 'preview'].includes(p.mode) && Math.abs((real - p.from) / 1000 - (now - p.t0)) > 0.25 && real - (this.again || -1e9) > 4000) { this.again = real; return this.play(p.id, p.from, p.mode); }
+    if (p.src && now > p.at) return; const s16 = 60 / p.T.bpm / 4; for (;;) { const t = p.t0 + p.step * s16; if (t > now + 0.14 || (p.src && t >= p.at - 0.01)) break; const i = p.step++; /* counted before it is played: a step that breaks is over, too */ if (t > now - 0.05) this.step(p, i, Math.max(now, t + (i % 2 ? p.T.swing * s16 : 0)), s16); }
+  }
   step(p, i, t, d) {
     const T = p.T, st = i % 16, bar = Math.floor(i / 16), beat = i / 4, sec = p.mode || sectionAt(beat), L = LAYERS[sec].split(' '), has = (k) => L.includes(k), ch = T.prog[bar % 4], sc = SC[T.scale], note = (deg, oct = 0) => T.root + sc[((deg % 7) + 7) % 7] + 12 * (Math.floor(deg / 7) + oct);
     if (sec === 'end') { if (beat >= 162) { this.playing = null; return; } if (beat === 160) { this.kick(t, 1.1); this.crash(t); [0, 2, 4, 7, 9].forEach((n) => this.pad(note(n), t, 2.2, 0.09)); } return; }

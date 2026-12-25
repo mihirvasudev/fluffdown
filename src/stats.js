@@ -3,7 +3,7 @@
 const nav = globalThis.navigator || {}, GAMES = ['dance', 'tennis', 'zombies', 'blast', 'fight'];
 /** Which of five sizes: step(130, [50, 100, 200, 400]) is 2. */
 export const step = (v, edges) => { const i = edges.findIndex((e) => v < e); return i < 0 ? edges.length : i; };
-export const TOWN = [2, 4, 8, 15], SIZE = [0.3, 1, 2, 4], PING = [50, 100, 200, 400], FPS = [20, 30, 45, 55]; // seconds; megabytes; milliseconds; pictures a second
+export const TOWN = [2, 4, 8, 15], SIZE = [0.3, 1, 2, 4], PING = [50, 100, 200, 400], FPS = [20, 30, 45, 55], INTO = [15, 45, 90]; // seconds; megabytes; milliseconds; pictures a second; seconds into a match, the same groups the server uses for leaving
 export const quiet = (n = nav) => n.globalPrivacyControl === true || n.doNotTrack === '1' || n.doNotTrack === 'yes' || globalThis.doNotTrack === '1' || n.webdriver === true;
 const kind = () => (globalThis.matchMedia?.('(pointer:coarse)').matches ? 'phone' : 'desk');
 /** Goes into the hello to the game server: "count me, I am on a phone", or 0 for "do not count me". */
@@ -18,21 +18,26 @@ export function from(ref, search, host) {
 export const back = (last, day) => { const d = day - last; return !Number.isInteger(last) || d < 0 ? 'new' : d === 0 ? '' : d === 1 ? 'next' : d <= 7 ? 'week' : d <= 30 ? 'month' : 'long'; };
 /** Only these are ever sent. server/stats.js has the same list and drops everything else. */
 export const ERR = ['TypeError', 'ReferenceError', 'RangeError', 'SyntaxError', 'EvalError', 'URIError', 'AggregateError', 'NetworkError', 'NotAllowedError', 'InvalidStateError', 'AbortError', 'QuotaExceededError', 'NotSupportedError', 'SecurityError', 'Error'];
-/** An error as [type, our file, line]. The message is never read: it could say anything. null if it did not happen in a file of ours. */
-export function slip(err, file, line, origin) {
-  let f = file, l = line; if (!f) { const m = /(https?:\/\/[^\s()]+?\.js)[^\s():]*:(\d+)/.exec(String(err?.stack || '')); f = m?.[1]; l = +m?.[2]; }
-  let u; try { u = new URL(f); } catch { return null; } if (u.origin !== origin || !Number.isInteger(l)) return null; const n = /([^/]+)\.js$/.exec(u.pathname)?.[1]; return n ? [ERR.includes(err?.name) ? err.name : 'Error', `${n.replace(/-[\w-]{8}$/, '')}.js`, l] : null;
+/** An error as [type, our file, line, column, version]. Built files have few and very long lines, so the line alone says little, and the version is the eight letters in the file's name: with both, tools/where.mjs finds the place in the source.
+    at: what the browser says, [address, line, column]. The first address in the error's own list of places comes before it. In Chrome that list begins with the message, which is left out: it could say anything. null if it did not happen in a file of ours. */
+export function slip(err, at, origin) {
+  const s = String(err?.stack || ''), m = /([a-z][a-z-]*:\/\/[^\s()@]+?):(\d+)(?::(\d+))?(?![\w.:/])/i.exec(s.slice(Math.max(0, s.search(/\n\s+at /)))), [f, l, c] = m ? [m[1], +m[2], +m[3]] : at || [];
+  let u; try { u = new URL(f); } catch { return null; } const n = /([^/]+?)(?:-([\w-]{8}))?\.js$/.exec(u.pathname); if (u.origin !== origin || !n || !(Number.isInteger(l) && l > 0)) return null;
+  return [ERR.includes(err?.name) ? err.name : 'Error', `${n[1]}.js`, l, c > 0 ? c : 0, n[2] || ''];
 }
+/** The first thing that goes right for somebody: a good move, a point, a clean hit, a splat. This is what the first minute is about. m: what the referee says. me: where I sit. */
+const LUCK = { dance: (m, me) => m.k === 'g' && m.who === me && m.q > 1, tennis: (m, me) => m.k === 'point' && m.who === me, fight: (m, me) => m.k === 'land' && m.who === me && ['hit', 'counter', 'caught', 'break'].includes(m.res), zombies: (m, me) => m.k === 'die' && m.who === me, blast: (m, me) => m.k === 'splat' && m.by === me };
+export const lucky = (game, m, me) => m?.t === 'ev' && !!LUCK[game]?.(m, me);
 export class Stats {
   /** app: the game. It is looked at twice a second; nothing in the game has to know. */
   constructor(app) {
-    if (quiet()) { try { delete localStorage.fd_day; } catch {} return; } this.app = app; this.q = new Set(); this.x = []; this.done = new Set(); this.slips = 0; this.match = null; this.ws = null; const safe = (f) => (...a) => { try { f(...a); } catch {} };
+    if (quiet()) { try { delete localStorage.fd_day; } catch {} return; } this.app = app; this.q = new Set(); this.x = []; this.done = new Set(); this.slips = 0; this.same = {}; this.match = null; this.ws = null; const safe = (f) => (...a) => { try { f(...a); } catch {} };
     const day = Math.floor(Date.now() / 864e5); try { const last = localStorage.fd_day, b = last === undefined ? (localStorage.fd_token ? '' : 'new') : back(+last, day); localStorage.fd_day = day; if (b) this.add(`back:${b}`); } catch {} // storage refused: then we do not know, and say nothing. The same for whoever was here before we began to count
     this.add('visit'); this.add(`from:${from(document.referrer, location.search, location.hostname)}`); this.link = new URLSearchParams(location.search).has('room') && performance.getEntriesByType?.('navigation')[0]?.type !== 'reload';
     this.hid = document.hidden; document.addEventListener('visibilitychange', safe(() => { if (document.hidden) { this.hid = true; this.send(); } })); addEventListener('pagehide', safe(() => { this.leave(); this.send(); })); // closed in the middle of a match: those are the ones we most need to hear about. Not when merely hidden, because people come back from another app
     addEventListener('pointerdown', safe((e) => { this.once('step:tap'); if (this.match && !e.target?.closest?.('.gbar,.menu,.modal')) this.match.used.add('touch'); }), true);
     addEventListener('keydown', safe((e) => { if (e.metaKey || e.ctrlKey || e.altKey) return; this.once('step:tap'); if (this.match && !e.repeat && /^(Arrow\w+|.)$/.test(e.key)) this.match.used.add('keys'); }), true);
-    addEventListener('error', safe((e) => this.slip(e.error, e.filename, e.lineno))); addEventListener('unhandledrejection', safe((e) => this.slip(e.reason)));
+    addEventListener('error', safe((e) => this.slip(e.error, [e.filename, e.lineno, e.colno]))); addEventListener('unhandledrejection', safe((e) => this.slip(e.reason)));
     const see = safe(() => { if ((!app.town && !app.room?.el) || document.querySelector('#boot:not(.off)')) return void requestAnimationFrame(see); // the loading picture is still in front
       requestAnimationFrame(safe(() => this.arrived())); }); see();
     setInterval(safe(() => this.look()), 500); setInterval(safe(() => this.send()), 30000);
@@ -40,7 +45,10 @@ export class Stats {
   /** The same word twice is two things that happened, so the first one goes off before the second waits. */
   add(k) { if (this.q.has(k)) this.send(); this.q.add(k); }
   once(k) { if (!this.done.has(k)) { this.done.add(k); this.add(k); } }
-  slip(err, file, line) { if (this.slips >= 5) return; const s = slip(err, file, line, location.origin); if (s) { this.slips++; this.x.push(s); } }
+  /** Five in a visit, and of the same one three at most: an error that comes back with every picture must not hide the others. */
+  slip(err, at) { if (this.slips >= 5) return; const s = slip(err, at, location.origin), k = String(s); if (s && (this.same[k] = (this.same[k] || 0) + 1) < 4) { this.slips++; this.x.push(s); } }
+  /** Everything the referee says goes by here (play in src/main.js). Only one thing in it is of interest: did something go right, and how long did that take? */
+  heard(m) { const M = this.match; try { if (M && !M.luck && lucky(M.game, m, this.app.seat)) { M.luck = true; this.add(`first:${M.game}:${step((performance.now() - M.at) / 1000, INTO)}`); } } catch {} }
   /** The first picture of the town (or of the room, for whoever followed a friend's link) is on the screen. */
   arrived() {
     this.once('step:town'); if (!this.hid) this.add(`town:${step(performance.now() / 1000, TOWN)}`); // a page that opened in a background tab says nothing about speed
@@ -64,8 +72,8 @@ export class Stats {
     if (app.lastEnd) { this.once('step:end'); if (app.lastEnd.winner === -2 && app.lastEnd.wave > 0) this.add(`wave:${Math.min(30, app.lastEnd.wave)}`); return this.leave(); }
     if (!document.hidden && performance.now() - m.at > 3000) { m.fps += app.fps; m.n++; } if (T.state === 'on' && T.see && (m.see[T.see] = (m.see[T.see] || 0) + 1) === 4) m.used.add(T.see); // seen for two seconds, not a flicker
   }
-  /** A match is over or was left: which ways of playing were used, and how smooth it was. */
-  leave() { const m = this.match; this.match = null; if (!m) return; this.add(`play:${m.game}`); for (const u of m.used) if (['body', 'arm', 'hand', 'touch', 'keys'].includes(u)) this.add(`ctl:${m.game}:${u}`); if (m.n > 6) this.add(`fps:${m.game}:${step(m.fps / m.n, FPS)}`); }
+  /** A match is over or was left: which ways of playing were used, whether anything ever went right, and how smooth it was. */
+  leave() { const m = this.match; this.match = null; if (!m) return; this.add(`play:${m.game}`); if (!m.luck) this.add(`first:${m.game}:none`); for (const u of m.used) if (['body', 'arm', 'hand', 'touch', 'keys'].includes(u)) this.add(`ctl:${m.game}:${u}`); if (m.n > 6) this.add(`fps:${m.game}:${step(m.fps / m.n, FPS)}`); }
   /** A beacon, because it also gets through when the page is closed or never reached the game server, and it never waits in line with the moves of a match. */
   send() { if (quiet()) { this.q.clear(); this.x = []; return; } if (!this.q.size && !this.x.length) return; const e = [...this.q].slice(0, 40), body = JSON.stringify({ c: this.app.profile.country, d: kind(), e, ...(this.x.length ? { x: this.x.splice(0, 5) } : {}) }); for (const k of e) this.q.delete(k); if (!nav.sendBeacon?.('/tally', body)) fetch('/tally', { method: 'POST', body, keepalive: true, credentials: 'omit' }).catch(() => {}); }
 }
