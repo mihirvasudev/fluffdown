@@ -1,7 +1,7 @@
 // The referee of Super fight. An attack takes time to arrive; what the other one is doing at that very moment decides what it does.
 // Only move names come in. Cooldowns, energy, distance and damage are all worked out here, so nobody can claim a hit.
 import { Match } from './match.js';
-import { isPride } from './rivals.js';
+import { isPride, FIGHT } from './rivals.js';
 /**
  * wind: ms until it lands. fast: the same while the other one reels, so combos stay snappy. rest: ms before you can do something else. gd: how much guard it eats. stun: ms the other one reels. push: metres it shoves. puff: how much breath it takes.
  * beat: what avoids it completely (duck, step, jump). best: what we tell beginners to do. reach: metres; from further away you dash in first, which takes longer. cue: a big one that has to be avoided. It is seen CUE ms ahead, by everybody and from everybody: people, keys, fingers and robots.
@@ -89,23 +89,9 @@ export const SHIELD = { hide: 1200, shrink: 4, low: 20, crack: 10, rest: 400, me
 /** ROOM: how much more (ms) than half of what the server itself measured there and back a page may claim for its line. Its clock is set by the middle of a ping, so an honest claim is that half, however uneven the line is. */
 export const ROOM = 30;
 export const HP = 150, KI = 100, ROUND_MS = 55000, ROUNDS = 2, EDGE = 4.6, CLOSE = 2, CLASH_MS = 2300, PUMP_GAP = 290, CHARGE = 27, LOW = 45;
-/**
- * HE LEAVES HIMSELF OPEN. A rival with pride (0 to 5, see rivals.js) fights well enough, but his flaw gets the better of him, and ANY hit while it does, the smallest too, throws him right through the scenery. Everybody in the ring hears of it when it begins ('open'), so the page can show it with his whole body.
- * lure: at the first bell, and whenever nobody has hit him for `bored` ms, he offers himself for so long (ms). If nobody comes he trips over himself, and that costs him `trip`. enjoy: how likely a good hit of his own delights him so much that he forgets you, and for how long once you are on your feet again. own: how likely he drops his giant thing on his own head when he is well ahead.
- * wait: ms after the first bell in which he only shows off. nerve: how brave he is at least. sharp: how much of the pause between two of his moves is left. hurt: what the scenery adds to the blow.
- * Tried with the real referee and a hundred invented players of every kind, from a tap every three seconds to really good ones: 97 to 100 of them win their first match (all of those who do nothing at all, because he throws himself about), from the fourth on they win 63 to 77 out of a hundred, and nobody ever lost three in a row. He is on his back 0.7 to 3.2 s after the first bell and never later than 4. His first hit on a newcomer comes after 14 s, one time in twenty before 9.
- */
-export const VAIN = [
-  { lure: 2700, bored: 4000, trip: 13, enjoy: [0.95, 1500], own: 0.6, wait: 7700, nerve: 0, sharp: 1, hurt: 18, plain: true },
-  { lure: 2200, bored: 4800, trip: 10, enjoy: [0.65, 1200], own: 0.5, wait: 5000, nerve: 0.35, sharp: 0.9, hurt: 15 },
-  { lure: 1700, bored: 6500, trip: 8, enjoy: [0.38, 1000], own: 0.35, wait: 3500, nerve: 0.65, sharp: 0.78, hurt: 12 },
-  { lure: 1200, bored: 10000, trip: 6, enjoy: [0.16, 800], own: 0.2, wait: 2400, nerve: 0.9, sharp: 0.62, hurt: 9 },
-  { lure: 900, bored: 14000, trip: 5, enjoy: [0.08, 650], own: 0.12, wait: 2000, nerve: 1, sharp: 0.5, hurt: 8 },
-  { lure: 700, bored: 20000, trip: 5, enjoy: [0.04, 500], own: 0.08, wait: 1800, nerve: 1, sharp: 0.4, hurt: 8 },
-];
-/** AWAY: nobody has touched anything for this long (ms): he stops fighting and gives a show of his own, one number after the other with PAUSE between them. FLIGHT: a rival who is thrown is out of the fight for this long, so that everybody sees all of it, and STUCK the person he throws. SPRAWL: how long he lies there after tripping, or under his own giant thing. */
-/** plain: these he leaves out and does the other one instead, so that for a beginner one button, a step aside, is the answer to everything. */
+/** What a rival at the first step (plain, see FIGHT in rivals.js) leaves out, and what he does instead, so that for a beginner one button, a step aside, is the answer to everything. */
 export const PLAIN = { hook: 'knee', high: 'upper' };
+/** AWAY: nobody has touched anything for this long (ms): he stops fighting and gives a show of his own, one number after the other with PAUSE between them. FLIGHT: a rival who is thrown is out of the fight for this long, so that everybody sees all of it, and STUCK the person he throws. SPRAWL: how long he lies there after tripping, or under his own giant thing. */
 export const AWAY = 4000, PAUSE = 1300, FLIGHT = 2350, STUCK = 1900, SPRAWL = 1900, AHEAD = 25;
 /** WHAT GOES UP COMES DOWN: a giant thing that hits nobody falls out of the sky again so many ms later: on a rival, whoever threw it, and otherwise on whoever threw it. Only a rival is hurt by it: between two people it is a picture and nothing else. */
 export const FALL = { later: 1000, dmg: 22, ms: 1900 };
@@ -136,8 +122,8 @@ export class Bout extends Match {
   constructor(o) { super(o); this.rand = o.rand || Math.random; this.delay = o.delay || (() => null); this.round = 0; this.fight = false; this.gen = 0; this.told = { clash: 0, power: 0 }; this.p.forEach((p, i) => Object.assign(p, FRESH, { i, rh: new Rhythm(), ki: 25, style: 0, lag: 0, net: 0, wild: 0, x: i ? 1.1 : -1.1 })); }
   /** pride: 0 to 5 for a rival with a flaw. Without it he is the robot from before there were rivals, move for move. */
   bot(i, pride = null) { const p = this.p[i]; p.bot = true; p.style = Math.floor(this.rand() * STYLES.length); if (isPride(pride)) p.pride = pride; this.ready[i] = true; }
-  /** His line in VAIN, if he is a rival with a flaw. */
-  vain(p) { const n = p.pride ?? this.pride; return p.bot && isPride(n) ? VAIN[n] : null; }
+  /** His line in FIGHT, if he is a rival with a flaw. */
+  vain(p) { const n = p.pride ?? this.pride; return p.bot && isPride(n) ? FIGHT[n] : null; }
   /** Every message carries where things stand, so a screen that missed something is right again at once. a: when the last thing they have begun will land, 0 for nothing: a warning on the screen lives exactly as long as this. */
   ev(m) { const P = this.p, r = (v) => Math.round(v * 10) / 10; this.all({ t: 'ev', ...m, s: { hp: P.map((p) => r(p.hp)), ki: P.map((p) => r(p.ki)), g: P.map((p) => r(p.g)), b: P.map((p) => Math.round(p.breath)), x: P.map((p) => Math.round(p.x * 100) / 100), a: P.map((p) => Math.round(Math.max(0, ...[p.late, p.act].map((a) => (a && !a.off && !a.done ? a.hit : 0))))) } }); }
   get gap() { return this.p[1].x - this.p[0].x; }
@@ -307,7 +293,7 @@ export class Bout extends Match {
     if (V && p.ki >= 40 && r < 0.5 && this.ahead(p, o) && this.rand() < V.own) return this.own(p); if (p.ki >= 100 && r < 0.5) return hit('final'); if (p.ki >= 40 && r < 0.2) return hit('blast'); const far = this.gap > 2.9; if (r > (far ? 0.66 : 0.88) && p.ki < 100) return void (p.guard && this.event(p.i, { k: 'guard', on: false }), this.event(p.i, { k: 'charge', on: true })); if (r > 0.76 && !p.guard) return this.event(p.i, { k: 'guard', on: true });
     const q = this.rand() ** (0.75 + n * 0.75); /* a brave one mixes in more quick ones */ hit(q < 0.26 ? 'jab' : q < 0.4 ? 'cross' : q < 0.56 ? 'hook' : q < 0.7 ? 'kick' : q < 0.8 ? 'knee' : q < 0.91 ? 'upper' : 'high');
   }
-  // ---- a rival and his flaw (VAIN) ----
+  // ---- a rival and his flaw (FIGHT in rivals.js) ----
   /** He is showing off and sees nothing: whatever was on its way is off, the fists are down, and the next thing that lands throws him. A punch that has left in time still counts, and so does the way it takes on a slow line. then: if nobody came. */
   offer(p, how, ms, then) {
     const g = this.gen, o = this.p[1 - p.i], now = this.now(), me = { how }, end = () => { if (g !== this.gen || p.open !== me) return; const a = o.act; if (a && !a.off && !me.more) { me.more = 1; return this.after(Math.max(0, a.hit - this.now()) + p.lag + 40, end); } p.open = null; p.calm = this.now(); then?.(); };

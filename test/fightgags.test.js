@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FLAWS, STICK, ENDS, still, clear, stick, under, through, newEcho, flawOf } from '../src/fightgags.js';
-import { VAIN, FLIGHT, STUCK, SPRAWL } from '../shared/bout.js';
-import { ORDER } from '../shared/rivals.js';
+import { FLIGHT, STUCK, SPRAWL } from '../shared/bout.js';
+import { ORDER, FIGHT } from '../shared/rivals.js';
 
 /** A stage without a picture: it only counts what happens on it. */
 function stage(calm = false, i = 1) {
@@ -19,7 +19,7 @@ function play(gag, d, { calm = false, i = 1, act = {} } = {}) {
 const WHO = ['', ...ORDER];
 
 test('every rival has his own way of leaving himself open, and it fits every length the referee may give', () => {
-  for (const id of WHO) for (const calm of [false, true]) { const F = flawOf(id); assert.equal(F, FLAWS[id]); for (const v of VAIN) { play(F.lure, v.lure / 1000, { calm }); play(F.enjoy, v.enjoy[1] / 1000, { calm }); } play(F.own, 1.7, { calm }); }
+  for (const id of WHO) for (const calm of [false, true]) { const F = flawOf(id); assert.equal(F, FLAWS[id]); for (const v of FIGHT) { play(F.lure, v.lure / 1000, { calm }); play(F.enjoy, v.enjoy[1] / 1000, { calm }); } play(F.own, 1.7, { calm }); }
   assert.equal(new Set(WHO.map((k) => FLAWS[k].lure)).size, WHO.length); assert.equal(flawOf('nobody'), FLAWS['']);
 });
 

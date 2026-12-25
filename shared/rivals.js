@@ -40,3 +40,17 @@ export const PRIDE = [
 ];
 export const isPride = (v) => Number.isInteger(v) && v >= 0 && v < PRIDE.length;
 export const climb = (step, won) => Math.max(0, Math.min(PRIDE.length - 1, (isPride(step) ? step : 0) + (won ? 1 : -2)));
+/**
+ * And in the ring (bout.js), where he leaves himself open. He fights well enough, but his flaw gets the better of him, and ANY hit while it does, the smallest too, throws him right through the scenery. Everybody in the ring hears of it when it begins ('open'), so the page can show it with his whole body.
+ * lure: at the first bell, and whenever nobody has hit him for `bored` ms, he offers himself for so long (ms). If nobody comes he trips over himself, and that costs him `trip`. enjoy: how likely a good hit of his own delights him so much that he forgets you, and for how long once you are on your feet again. own: how likely he drops his giant thing on his own head when he is well ahead.
+ * wait: ms after the first bell in which he only shows off. nerve: how brave he is at least. sharp: how much of the pause between two of his moves is left. hurt: what the scenery adds to the blow.
+ * Tried with the real referee and a hundred invented players of every kind, from a tap every three seconds to really good ones: 97 to 100 of them win their first match (all of those who do nothing at all, because he throws himself about), from the fourth on they win 63 to 77 out of a hundred, and nobody ever lost three in a row. He is on his back 0.7 to 3.2 s after the first bell and never later than 4. His first hit on a newcomer comes after 14 s, one time in twenty before 9.
+ */
+export const FIGHT = [
+  { lure: 2700, bored: 4000, trip: 13, enjoy: [0.95, 1500], own: 0.6, wait: 7700, nerve: 0, sharp: 1, hurt: 18, plain: true },
+  { lure: 2200, bored: 4800, trip: 10, enjoy: [0.65, 1200], own: 0.5, wait: 5000, nerve: 0.35, sharp: 0.9, hurt: 15 },
+  { lure: 1700, bored: 6500, trip: 8, enjoy: [0.38, 1000], own: 0.35, wait: 3500, nerve: 0.65, sharp: 0.78, hurt: 12 },
+  { lure: 1200, bored: 10000, trip: 6, enjoy: [0.16, 800], own: 0.2, wait: 2400, nerve: 0.9, sharp: 0.62, hurt: 9 },
+  { lure: 900, bored: 14000, trip: 5, enjoy: [0.08, 650], own: 0.12, wait: 2000, nerve: 1, sharp: 0.5, hurt: 8 },
+  { lure: 700, bored: 20000, trip: 5, enjoy: [0.04, 500], own: 0.08, wait: 1800, nerve: 1, sharp: 0.4, hurt: 8 },
+];

@@ -1,7 +1,7 @@
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { Bout, PUNCH, HP, KI, VAIN, AWAY, PAUSE, FLIGHT, STUCK, SPRAWL, AHEAD, FALL, SHORTER, ENDINGS, PLAIN, CLASH_MS, EASY } from '../shared/bout.js';
-import { PRIDE, climb } from '../shared/rivals.js';
+import { Bout, PUNCH, HP, KI, AWAY, PAUSE, FLIGHT, STUCK, SPRAWL, AHEAD, FALL, SHORTER, ENDINGS, PLAIN, CLASH_MS, EASY } from '../shared/bout.js';
+import { PRIDE, FIGHT, climb } from '../shared/rivals.js';
 
 /** You, and a rival who is as proud as we say. The clock only moves when we say so, and the dice always show the same. */
 function ring(t, pride = 0, { v = 2, go = true, rand = () => 0.5, bot = true, lead } = {}) {
@@ -14,34 +14,34 @@ function ring(t, pride = 0, { v = 2, go = true, rand = () => 0.5, bot = true, le
 }
 
 test('there is a row for every step of pride, and each is harder than the one before', () => {
-  assert.equal(VAIN.length, PRIDE.length); for (let i = 1; i < VAIN.length; i++) { const a = VAIN[i - 1], b = VAIN[i]; assert.ok(b.lure < a.lure && b.bored > a.bored && b.trip <= a.trip && b.enjoy[0] < a.enjoy[0] && b.enjoy[1] < a.enjoy[1] && b.own < a.own && b.wait < a.wait && b.nerve >= a.nerve && b.sharp < a.sharp && b.hurt <= a.hurt, `step ${i}`); }
-  assert.ok(VAIN.every((v) => v.enjoy[1] <= 1900 && v.lure >= 650)); assert.ok(VAIN[0].plain && !VAIN[1].plain);
+  assert.equal(FIGHT.length, PRIDE.length); for (let i = 1; i < FIGHT.length; i++) { const a = FIGHT[i - 1], b = FIGHT[i]; assert.ok(b.lure < a.lure && b.bored > a.bored && b.trip <= a.trip && b.enjoy[0] < a.enjoy[0] && b.enjoy[1] < a.enjoy[1] && b.own < a.own && b.wait < a.wait && b.nerve >= a.nerve && b.sharp < a.sharp && b.hurt <= a.hurt, `step ${i}`); }
+  assert.ok(FIGHT.every((v) => v.enjoy[1] <= 1900 && v.lure >= 650)); assert.ok(FIGHT[0].plain && !FIGHT[1].plain);
 });
 
 test('without pride nothing of this happens: exactly the robot of today, for old pages', (t) => {
   for (const p of [null, 7, -1, 1.5, '0']) { const r = ring(t, p, { v: 0 }); r.tick(40000); for (const k of ['open', 'trip']) assert.equal(r.all(k).length, 0, `${p} ${k}`); assert.equal(r.m.vain(r.m.p[1]), null); mock.timers.reset(); }
 });
 
-test('at the first bell he offers himself, and both hear it with its length', (t) => { for (let p = 0; p < VAIN.length; p++) { const r = ring(t, p), o = r.last('open'); assert.deepEqual([o.who, o.how, o.ms], [1, 'lure', VAIN[p].lure]); assert.ok(o.when - r.last('go').when < 20); mock.timers.reset(); } });
+test('at the first bell he offers himself, and both hear it with its length', (t) => { for (let p = 0; p < FIGHT.length; p++) { const r = ring(t, p), o = r.last('open'); assert.deepEqual([o.who, o.how, o.ms], [1, 'lure', FIGHT[p].lure]); assert.ok(o.when - r.last('go').when < 20); mock.timers.reset(); } });
 
 test('whatever hits him while he is open throws him through the scenery, the smallest punch too, and everybody knows for how long', (t) => {
-  for (const x of ['jab', 'cross', 'kick', 'upper', 'tired']) { const r = ring(t, 0); r.asleep(); r.m.p[0].x = -1; r.m.p[1].x = 1; if (x === 'tired') { r.m.p[0].breath = 0; r.m.p[0].puffed = true; } r.hit(x === 'tired' ? 'jab' : x); const l = r.till('land', 1600); assert.ok(l && ['hit', 'caught', 'counter'].includes(l.res), `${x} ${l?.res}`); assert.deepEqual([l.open, l.wall, l.stun >= FLIGHT], ['lure', 1, true], x); assert.ok(HP - r.m.p[1].hp >= VAIN[0].hurt); assert.equal(r.all('trip').length, 0); const hp = r.m.p[1].hp; r.hit('cross'); r.tick(800); assert.equal(r.m.p[1].hp, hp, 'nobody can hit him while he sticks to the stone'); r.tick(FLIGHT); assert.equal(r.all('trip').length, 0, 'and that was that'); mock.timers.reset(); }
+  for (const x of ['jab', 'cross', 'kick', 'upper', 'tired']) { const r = ring(t, 0); r.asleep(); r.m.p[0].x = -1; r.m.p[1].x = 1; if (x === 'tired') { r.m.p[0].breath = 0; r.m.p[0].puffed = true; } r.hit(x === 'tired' ? 'jab' : x); const l = r.till('land', 1600); assert.ok(l && ['hit', 'caught', 'counter'].includes(l.res), `${x} ${l?.res}`); assert.deepEqual([l.open, l.wall, l.stun >= FLIGHT], ['lure', 1, true], x); assert.ok(HP - r.m.p[1].hp >= FIGHT[0].hurt); assert.equal(r.all('trip').length, 0); const hp = r.m.p[1].hp; r.hit('cross'); r.tick(800); assert.equal(r.m.p[1].hp, hp, 'nobody can hit him while he sticks to the stone'); r.tick(FLIGHT); assert.equal(r.all('trip').length, 0, 'and that was that'); mock.timers.reset(); }
 });
 
 test('a guard or a dodge does not help him while he shows off, and a punch that left in time still counts', (t) => {
-  const r = ring(t, 0); r.asleep(); r.tick(VAIN[0].lure - 150); r.hit('cross'); const l = r.till('land', 1500); assert.equal(l.open, 'lure'); assert.equal(r.all('trip').length, 0);
+  const r = ring(t, 0); r.asleep(); r.tick(FIGHT[0].lure - 150); r.hit('cross'); const l = r.till('land', 1500); assert.equal(l.open, 'lure'); assert.equal(r.all('trip').length, 0);
 });
 
 test('nobody comes: he manages alone, and lying there he can still be thrown', (t) => {
-  const r = ring(t, 0); r.asleep(); const o = r.last('trip') || r.till('trip', 4000); assert.deepEqual([o.who, o.how, o.ms], [1, 'lure', SPRAWL]); assert.ok(o.when - r.last('open').when >= VAIN[0].lure); assert.equal(r.m.p[1].hp, HP - o.dmg); assert.ok(o.dmg >= VAIN[0].trip); r.hit('jab'); const l = r.till('land', 900); assert.deepEqual([l.open, l.wall], ['trip', 1]);
+  const r = ring(t, 0); r.asleep(); const o = r.last('trip') || r.till('trip', 4000); assert.deepEqual([o.who, o.how, o.ms], [1, 'lure', SPRAWL]); assert.ok(o.when - r.last('open').when >= FIGHT[0].lure); assert.equal(r.m.p[1].hp, HP - o.dmg); assert.ok(o.dmg >= FIGHT[0].trip); r.hit('jab'); const l = r.till('land', 900); assert.deepEqual([l.open, l.wall], ['trip', 1]);
 });
 
-test('he is on his back within four seconds after the first bell at every step, whether somebody taps or not', (t) => { for (let p = 0; p < VAIN.length; p++) { const r = ring(t, p), x = r.till('trip', 4000); assert.ok(x && x.when - r.last('go').when <= 4000, `step ${p}`); mock.timers.reset(); } });
+test('he is on his back within four seconds after the first bell at every step, whether somebody taps or not', (t) => { for (let p = 0; p < FIGHT.length; p++) { const r = ring(t, p), x = r.till('trip', 4000); assert.ok(x && x.when - r.last('go').when <= 4000, `step ${p}`); mock.timers.reset(); } });
 
-test('after a while without a hit he offers himself again, sooner the less proud he is', (t) => { const at = VAIN.map((V, p) => { const r = ring(t, p); r.m.think = () => {}; r.till('trip', 4000); const z = r.last('trip').when; r.m.p[0].did = 1e12; const o = r.till('open', 40000); mock.timers.reset(); return o.when - z; }); for (let i = 1; i < at.length; i++) assert.ok(at[i] > at[i - 1], String(at)); });
+test('after a while without a hit he offers himself again, sooner the less proud he is', (t) => { const at = FIGHT.map((V, p) => { const r = ring(t, p); r.m.think = () => {}; r.till('trip', 4000); const z = r.last('trip').when; r.m.p[0].did = 1e12; const o = r.till('open', 40000); mock.timers.reset(); return o.when - z; }); for (let i = 1; i < at.length; i++) assert.ok(at[i] > at[i - 1], String(at)); });
 
 test('after a good hit of his he forgets you over it, a little longer than you need to get up', (t) => {
-  const r = ring(t, 0, { rand: () => 0.3 }); r.asleep(); r.till('trip', 4000); r.tick(SPRAWL + 100); r.m.p[0].x = -1; r.m.p[1].x = 1; r.foe('hook'); r.till('land', 2000); assert.equal(r.last('land').res, 'hit'); const o = r.till('open', 1500); assert.deepEqual([o.how, o.who], ['enjoy', 1]); const up = r.m.p[0].stun; assert.ok(o.when + o.ms >= up + VAIN[0].enjoy[1] - 350, 'there is time to hit him'); r.tick(Math.max(0, up - Date.now()) + 60); r.hit('jab'); assert.equal(r.till('land', 1200).open, 'enjoy');
+  const r = ring(t, 0, { rand: () => 0.3 }); r.asleep(); r.till('trip', 4000); r.tick(SPRAWL + 100); r.m.p[0].x = -1; r.m.p[1].x = 1; r.foe('hook'); r.till('land', 2000); assert.equal(r.last('land').res, 'hit'); const o = r.till('open', 1500); assert.deepEqual([o.how, o.who], ['enjoy', 1]); const up = r.m.p[0].stun; assert.ok(o.when + o.ms >= up + FIGHT[0].enjoy[1] - 350, 'there is time to hit him'); r.tick(Math.max(0, up - Date.now()) + 60); r.hit('jab'); assert.equal(r.till('land', 1200).open, 'enjoy');
 });
 
 test('well ahead, his own giant thing falls on his own head', (t) => {
@@ -54,12 +54,12 @@ test('nobody who does nothing is hit: after four seconds he stops and does his o
 });
 
 test('the first blow of a match never comes in the first eight seconds for a newcomer, and sooner the prouder he is', (t) => {
-  for (const p of [0, 2, 5]) { let seed = 11; const r = ring(t, p, { rand: () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; } }); const go = r.last('go').when; r.m.strut = () => {}; for (let i = 0; i < 300 && !r.all('m').some((x) => x.who === 1); i++) { r.m.p[0].did = Date.now(); r.tick(100); } const a = r.all('m').find((x) => x.who === 1); assert.ok(a.when - go >= VAIN[p].wait, `${p}`); if (!p) assert.ok(a.when + a.T - go >= 8000); mock.timers.reset(); }
+  for (const p of [0, 2, 5]) { let seed = 11; const r = ring(t, p, { rand: () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; } }); const go = r.last('go').when; r.m.strut = () => {}; for (let i = 0; i < 300 && !r.all('m').some((x) => x.who === 1); i++) { r.m.p[0].did = Date.now(); r.tick(100); } const a = r.all('m').find((x) => x.who === 1); assert.ok(a.when - go >= FIGHT[p].wait, `${p}`); if (!p) assert.ok(a.when + a.T - go >= 8000); mock.timers.reset(); }
 });
 
 test('as long as he only shows off he does not strike back either, even when he has fended off a punch or sees a beam', (t) => {
   const r = ring(t, 0, { rand: () => 0.05 }), him = r.m.p[1]; r.m.think = () => {}; r.m.strut = () => {}; him.open = null; r.m.react(him, { t: 'ev', k: 'land', who: 0, m: 'jab', res: 'block' }); him.ki = KI; r.m.react(him, { t: 'ev', k: 'm', who: 0, m: 'blast', T: 700 }); r.tick(1500); assert.equal(r.all('m').filter((x) => x.who === 1).length, 0);
-  r.m.began = Date.now() - VAIN[0].wait; him.open = null; him.stun = 0; r.m.react(him, { t: 'ev', k: 'land', who: 0, m: 'jab', res: 'block' }); r.tick(700); assert.ok(r.all('m').some((x) => x.who === 1)); // after that he does
+  r.m.began = Date.now() - FIGHT[0].wait; him.open = null; him.stun = 0; r.m.react(him, { t: 'ev', k: 'land', who: 0, m: 'jab', res: 'block' }); r.tick(700); assert.ok(r.all('m').some((x) => x.who === 1)); // after that he does
 });
 
 test('for a beginner one step to the side is the answer to every big one', (t) => {
