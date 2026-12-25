@@ -95,7 +95,12 @@ test('the endings are dealt like cards, and only a K.O. has one', (t) => {
 });
 
 test('a rematch begins at once: fists may fly within three seconds after both are ready', (t) => {
-  const r = ring(t, 0, { go: false, lead: 2000 }), z = Date.now(), g = r.till('go', 6000); assert.ok(g.when - z <= 2050, String(g.when - z)); assert.equal(r.all('round').length, 1); r.hit('jab'); assert.ok(r.till('land', 1000).when - z < 3000); mock.timers.reset(); const s = ring(t, 0, { go: false }), y = Date.now(); assert.ok(s.till('go', 9000).when - y >= 6000, 'and the first one has its entrance');
+  const r = ring(t, 0, { go: false, lead: 2000 }), z = Date.now(), g = r.till('go', 6000); assert.ok(g.when - z <= 2050, String(g.when - z)); assert.equal(r.all('round').length, 1); r.hit('jab'); assert.ok(r.till('land', 1000).when - z < 3000); mock.timers.reset(); const s = ring(t, null, { go: false }), y = Date.now(); assert.ok(s.till('go', 9000).when - y >= 6000, 'and the first one has its entrance');
+});
+
+test('a vain robot cannot wait to show off: his first bell rings sooner, and the page hears the right moment beforehand', (t) => {
+  const r = ring(t, 0, { go: false }), z = Date.now(), bell = r.log.find((x) => x.t === 'start').go, g = r.till('go', 9000).when; assert.ok(Math.abs(g - bell) <= 20, `${g - bell}`); assert.ok(g - z > 4500 && g - z < 5200, String(g - z)); assert.equal(r.last('round').ms, 1200); assert.equal(r.last('open').how, 'lure');
+  r.m.p[1].hp = 1; for (let k = 0; k < 20 && !r.all('won').length; k++) { r.hit('jab'); r.tick(1000); } r.till('round'); assert.equal(r.last('round').n, 2); assert.equal(r.last('round').ms, 2600, 'the second round has its night'); // the lamps go out, the stars come up
 });
 
 /** A person in front of it: gap between two taps, how often the pause, how often they see that he is open. */

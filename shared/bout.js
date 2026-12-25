@@ -141,10 +141,10 @@ export class Bout extends Match {
   /** Every message carries where things stand, so a screen that missed something is right again at once. a: when the last thing they have begun will land, 0 for nothing: a warning on the screen lives exactly as long as this. */
   ev(m) { const P = this.p, r = (v) => Math.round(v * 10) / 10; this.all({ t: 'ev', ...m, s: { hp: P.map((p) => r(p.hp)), ki: P.map((p) => r(p.ki)), g: P.map((p) => r(p.g)), b: P.map((p) => Math.round(p.breath)), x: P.map((p) => Math.round(p.x * 100) / 100), a: P.map((p) => Math.round(Math.max(0, ...[p.late, p.act].map((a) => (a && !a.off && !a.done ? a.hit : 0))))) } }); }
   get gap() { return this.p[1].x - this.p[0].x; }
-  /** The same two again (a short lead, see match.js): no introductions, and the bell rings when the others would only just be coming in. go: when that is. */
-  start() { if (this.started) return; this.started = true; const lead = this.lead ?? 3800, fast = this.fast = lead < 3000, go = lead + (fast ? 0 : 2600); this.t0 = this.now() + lead; this.all({ t: 'start', at: this.t0, go: this.now() + go }); this.after(go - (fast ? 1200 : 2600), () => this.bell()); }
+  /** The same two again (a short lead, see match.js): no introductions, and the bell rings when the others would only just be coming in. go: when that is. A vain robot cannot wait to show off either: there the introduction of the first round is short. */
+  start() { if (this.started) return; this.started = true; const lead = this.lead ?? 3800, fast = lead < 3000, ms = this.intro = fast || this.p.some((p) => this.vain(p)) ? 1200 : 2600, go = lead + (fast ? 0 : ms); this.t0 = this.now() + lead; this.all({ t: 'start', at: this.t0, go: this.now() + go }); this.after(go - ms, () => this.bell()); }
   bell() {
-    const ms = this.fast && !this.round ? 1200 : 2600; this.round++; const g = ++this.gen; for (const p of this.p) { Object.assign(p, FRESH, { ki: Math.max(25, p.ki * 0.5), x: p.i ? 1.6 : -1.6 }); p.rh.off(); } this.clash = null;
+    const ms = this.round ? 2600 : this.intro ?? 2600; this.round++; const g = ++this.gen; for (const p of this.p) { Object.assign(p, FRESH, { ki: Math.max(25, p.ki * 0.5), x: p.i ? 1.6 : -1.6 }); p.rh.off(); } this.clash = null;
     this.ev({ k: 'round', n: this.round, wins: this.p.map((p) => p.score), last: this.p.every((p) => p.score === ROUNDS - 1) ? 1 : 0, ms });
     this.after(ms, () => { if (g !== this.gen) return; this.fight = true; this.hot = false; this.till = this.now() + ROUND_MS; this.began = this.now(); this.first ??= this.began; this.ev({ k: 'go', ms: ROUND_MS }); this.tick(g); for (const p of this.p) if (p.bot) { p.calm = this.now(); this.spar(p, g); if (this.round === 1 && this.vain(p)) this.lure(p); } this.recall(); });
   }
