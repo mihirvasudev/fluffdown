@@ -256,7 +256,7 @@ export class Show {
     }
     this.set(P, Q); av.root.visible = !w.hidden; av.look3 = w.look ? 0 : w.ex * s.side; av.eyeY = w.look ? 0 : w.ey; av.face = w.face; av.faceT = 0.3; this.rival.screen(w.screen, w.st);
     // the look: the head shoots up to twice its size, a little too far, and settles
-    const plain = av.fx === 'bighead' ? 2 : av.fx === 'tiny' ? 0.7 : 1, big = w.look ? (calm ? plain * 1.45 : Math.max(w.big, plain * 1.3)) : plain; if (calm) s.big = big; else for (let i = 0; i < 4; i++) { c.sv += ((big - s.big) * 430 - c.sv * 23) * dt / 4; s.big = cl(s.big + c.sv * dt / 4, 0.4, 3.4); } av.swell = s.big;
+    const plain = (1 + (av.fx === 'bighead' ? 1 : av.wear?.bighead || 0)) * (1 - 0.3 * (av.fx === 'tiny' ? 1 : av.wear?.tiny || 0)), big = w.look ? (calm ? plain * 1.45 : Math.max(w.big, plain * 1.3)) : plain; if (calm) s.big = big; else for (let i = 0; i < 4; i++) { c.sv += ((big - s.big) * 430 - c.sv * 23) * dt / 4; s.big = cl(s.big + c.sv * dt / 4, 0.4, 3.4); } av.swell = s.big;
     if (w.still && av.big) { av.head.scale.multiplyScalar(s.big / av.big); av.big = s.big; } else av.update(dt, u * 2);
     av.paint(); const to = w.look ? 1 : w.watch ? 0.9 : 0; c.k = calm ? to : c.k + (to - c.k) * soft(to ? 22 : 12); if (c.k > 0.01) { if (w.watch && !w.look) s.pos(w.watch, this.v2); else W.cam.getWorldPosition(this.v2); s.gaze(this.v2, c.k); av.head.updateMatrixWorld(true); }
     s.tidy(); this.carry(c, u, dt);
