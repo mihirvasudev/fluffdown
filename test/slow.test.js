@@ -8,6 +8,7 @@ test('the line home is opened by a tiny file that waits for nothing', () => { //
   let p = page(); assert.equal(p.all.length, 1); assert.equal(p.all[0].url, 'wss://fluff.test/play'); assert.equal(p.w.__early, p.all[0], 'src/net.js finds it here'); assert.ok(p.later[0][1] < 10000); p.later[0][0](); assert.ok(p.all[0].shut && !p.w.__early, 'nobody took it: it goes');
   p = page(); p.w.__early = null; p.later[0][0](); assert.ok(!p.all[0].shut, 'taken over: it stays'); assert.equal(page({ __app: {} }).all.length, 0, 'the game was quicker and has a line of its own');
   assert.doesNotThrow(() => vm.runInNewContext(src, { window: {}, location: {}, WebSocket: function () { throw new Error('forbidden here'); } }), 'no sockets at all');
+  const bare = []; assert.doesNotThrow(() => vm.runInNewContext(src, { window: { document: { querySelector: () => null } }, WebSocket: class { constructor(url) { bare.push(url); } }, location: { protocol: 'http:', host: 'x' }, setTimeout() {} }), 'a page that cannot carry the toy'); assert.deepEqual(bare, ['ws://x/play'], 'has its line all the same');
   assert.ok(src.length < 4500 && !/^\s*import\b/m.test(src)); assert.ok(src.indexOf('new WebSocket') < src.indexOf('(function (d) {'), 'the line comes before the toy on the loading picture'); assert.ok(html.indexOf('<script async fetchpriority="high" src="/line.js"></script>') > 0 && html.indexOf('/line.js') < html.indexOf('/src/boot.js'), 'and the page asks for it first'); assert.ok(!/new WebSocket/.test(read('src/boot.js')), 'one line is enough');
 });
 

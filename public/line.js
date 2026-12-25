@@ -4,7 +4,7 @@
 (function () { if (window.__app) return; try { var ws = window.__early = new WebSocket((location.protocol === 'https:' ? 'wss' : 'ws') + '://' + location.host + '/play'); setTimeout(function () { if (window.__early === ws) { window.__early = null; ws.close(); } }, 9000); } catch (e) {} })();
 // Then the loading picture (index.html) comes to life. Choosing a game works without this: here he only says so. The cat is a toy: his eyes follow you, a poke makes him flat, holding him blows him up.
 (function (d) {
-  if (!d) return; let B, pet, n, T, H, held = 0, up = 0; const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, WITH = ['a duck', 'a bucket', 'a cake', 'a plunger', 'a cactus', 'himself', 'the F'];
+  if (!d || !window.matchMedia) return; let B, pet, n, T, H, held = 0, up = 0; const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, WITH = ['a duck', 'a bucket', 'a cake', 'a plunger', 'a cactus', 'himself', 'the F'];
   const say = () => { const g = B.dataset.g; B.querySelector('p').textContent = (g ? `${g[0].toUpperCase() + g.slice(1)}, coming up!` : 'Waking up the town…') + (B.dataset.n ? ` With ${WITH[n - 1]}.` : ''); };
   /** One movement after the other. */
   const act = (s, ms, then) => { clearTimeout(T); delete B.dataset.s; if (!s) return; void B.offsetWidth; B.dataset.s = s; T = setTimeout(then || act, ms); };
