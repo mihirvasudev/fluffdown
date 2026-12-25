@@ -50,7 +50,7 @@ for (const who of ORDER) for (const pride of [0, 3]) test(`${RIVALS[who].name}, 
   await C.go(420000, { each: () => {
     const s = g.shot; if (g.phase === 'serve' && !g.server && !g.served && serve !== g.serveAt && T > g.serveAt + g.lead + TOSS.top + 20 + (dice() < 0.02 ? 0 : 20)) { serve = g.serveAt; g.swing({ x: 0.4, y: 0.1, f: 0.6, c: 0, side: 1 }, T); }
     if (g.phase === 'rally' && s?.who === 1 && hit !== s.end && T > s.end - 12) { hit = s.end; if (dice() < 0.7) g.swing({ x: dice() - 0.5, y: 0.1, f: 0.5, c: 0, side: 1 }, T); }
-    if (g.phase === 'serve' && seen !== g.serveAt && T > g.serveAt + 600) { seen = g.serveAt; checked++; C.stands(`serve ${checked}, ${g.score.join(':')}`); }
+    if (g.phase === 'serve' && seen !== g.serveAt && T > g.serveAt + g.lead + 100) { seen = g.serveAt; /* the ball is on its way up */ checked++; C.stands(`serve ${checked}, ${g.score.join(':')}`); }
     if (show.now !== was) { was = show.now; if (was) { ids.add(was); const h = show.cur.hit; if (h !== undefined) when.push(h); } } if (g.joke) assert.ok(!him.tum, 'he falls the way his gag wants it, and not on top of that'); return !C.over;
   } });
   assert.ok(C.over, 'the match came to an end'); const points = C.log.filter(([, m]) => m.k === 'point').map(([, m]) => m), gags = C.log.filter(([t, m]) => m.k === 'gag' && m.at - 1.8e12 - t > 300).map(([, m]) => m.at - 1.8e12); assert.equal(Math.max(...points.at(-1).scores), WIN_POINTS); assert.deepEqual(g.score, points.at(-1).scores); assert.equal(checked, points.length, 'every point began with him on his feet');
