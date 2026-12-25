@@ -38,6 +38,20 @@ const antlers = {
     if (s.once('flung')) { s.toy('boing'); s.knock(-1.6); } const k = ease(seg(u, 1.02, 1.3)); s.over(0.98 * (1 - up)); s.p[NOD] = 0.5 * (1 - k); s.p[PITCH] = -0.1; s.p[TILT] = 0.3 * hump(k); const o = ease(seg(u, 0.88, 1.16)); s.arms(mix(84, 40, k), mix(88, 100, k), 40, mix(-120, 100, o)); s.p[11] = 0.7 + hump(o); s.face(u < 1.12 ? 'wow' : 'happy');
   },
 };
+/** Down on one knee, like one who brings flowers: you may have his racket, he insists. Your ball accepts it. */
+const offer = {
+  id: 'offer', hit: 0.64, len: 2.1, play(s, u) {
+    const down = ease(seg(u, 0.02, 0.26)), rise = ease(seg(u, 1.68, 1.94)), k = down * (1 - rise), low = 0.4 * k, sees = ease(seg(u, 1, 1.1)), t = (u - 0.64) / 0.76, back = ease(seg(u, 1.8, 2.04)), gift = s.at(0.82, 0.72, 0.9), top = s.on('prop', 0, 0.2, 0.14), wob = 0.3 * Math.sin((u - 1.4) * 30) * Math.exp((1.4 - u) * 7);
+    s.go(-0.2 * k, 0.1 * k, -low); s.turn(0.85 * k * (1 - sees)); s.over(0.3 * k * (1 - sees)); s.foot(0, 0.2, 0.08 + low, 0.04 + 0.46 * k); s.foot(1, -0.18, 0.1 + low, 0.04 - 0.5 * k); s.groove = 0; s.p[NOD] = -0.35 * k * (1 - sees);
+    s.arms(mix(40, 30, k), mix(100, 130, k), mix(40, 30, k), mix(100, 130, k)); s.p[2] = s.p[8] = 0.9 * k; s.p[5] = s.p[11] = mix(0.8, 1.6, k);
+    s.put(s.racket(1), s.fly(s.on('far'), s.at(-1.15, 0.06, 0.5), k, 0.2), 1, mix(-1.6, -0.5, k), 0, -1.571 * k); // the other one lies beside him
+    if (t < 0) { s.put(s.racket(0), s.fly(s.on('hand'), gift, down, 0.2), mix(1, 1.2, down), mix(1.6, 0.35, down)); s.meet(s.at(1.05, 1.4, 1.1)); s.face('happy'); if (u > 0.05 && s.once('swish')) s.toy('dive', { semi: -5, vol: 0.6 }); return; }
+    if (s.once('taken')) { s.toy('boing'); s.stars(s.at(1.05, 1.4, 1.2), 0.6); }
+    if (t < 1) s.put(s.racket(0), s.at(mix(0.82, -0.2, t), 0.72 + 12.9 * t - 11.5 * t * t, mix(0.9, 0.2, t)), 1.2, mix(0.35, 0, t) + (s.calm ? 0 : 12.566 * t)); else s.put(s.racket(0), s.fly(top, s.on('hand'), back, 0.2), mix(1.2, 1, back), mix(wob, 1.6, back));
+    if (u < 1) { s.face('happy'); s.freeze(); return; } if (u < 1.4) { s.look('happy', 1.5); if (s.once('look')) s.toy('ooh', { semi: 4 }); return; }
+    if (s.once('landed')) { s.snd('bonk'); s.knock(1); s.jolt(1.6); s.stars(s.on('prop', 0, 0.5, 0.3), 0.5); } s.face(u < 1.8 ? 'wow' : 'happy'); if (u < 1.7) s.eyes(0, -1);
+  },
+};
 /** "After you!" He steps aside and shows your ball the way. It goes, it finds the wall, it comes back, and he is just bowing to you. */
 const please = {
   id: 'please', hit: 0.6, len: 3, play(s, u) {
@@ -171,4 +185,4 @@ const eggcup = {
     if (u > 2.36 && s.once('out')) s.toy('pop!'); if (u > 2.5 && u < 3.05) { s.look('wow', 1.75); if (s.once('look')) s.toy('boop'); } else s.face(u < 2.5 ? 'wow' : 'happy');
   },
 };
-export default { trip: [flip, please, corridor], save: [antlers], cheer: [bravo, ghost], enter: [knock], again: [again], wait: [tea], lose: [faint], win: [eggcup] };
+export default { trip: [flip, please, corridor], save: [antlers, offer], cheer: [bravo, ghost], enter: [knock], again: [again], wait: [tea], lose: [faint], win: [eggcup] };

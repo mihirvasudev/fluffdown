@@ -7,6 +7,8 @@ import { seg, ease, mix, hump, spring, lump, ball, tor, PAPER, INK, LEAN, PITCH,
 const box = (x, y, z, r = 0.03) => new RoundedBoxGeometry(x, y, z, 1, r);
 /** Arms back, for the stroke of his life. k: how far. */
 const wind = (s, k) => { s.arms(mix(40, 118, k), mix(100, 150, k), mix(40, 64, k), mix(100, 120, k)); s.p[2] = -0.7 * k; s.p[5] = mix(0.8, -0.9, k); s.p[11] = mix(0.8, 0.4, k); s.p[TWIST] = -0.6 * k; s.p[HIGH] = -0.16 - 0.3 * k; };
+/** And the stroke itself, always too late. k: how far. */
+const stroke = (s, k) => { s.arms(mix(118, 6, k), mix(150, 24, k), 62, 118); s.p[2] = mix(-0.7, 0.9, k); s.p[5] = mix(-0.9, 1.2, k); s.p[11] = 0.4; s.p[TWIST] = mix(-0.6, 0.6, k); };
 const BOTH = [0, 1];
 /** Whoever needs both hands puts his rackets away. */
 const away = (s) => { s.put(s.racket(0), s.at(0, -9)); s.put(s.racket(1), s.at(0, -9)); };
@@ -25,7 +27,7 @@ const where = {
   id: 'where', hit: 0.55, len: 3, play(s, u) {
     if (u < 0.55) { const k = ease(seg(u, 0.02, 0.26)); wind(s, k); s.p[LEAN] = -0.2 * k; s.face('happy'); s.meet(s.next('ball')); if (u > 0.05 && s.once('swish')) s.toy('dive', { semi: 2, vol: 0.6 }); if (u > 0.25) s.knock(0.02 * Math.sin(u * 90)); return; }
     if (s.once('clonk')) { s.snd('bonk'); s.stars(s.next('ball')); if (!s.wear('ball')) s.once('full'); s.jolt(2.2); s.shake(0.5); } s.gone(); if (s.did.has('full')) s.put(s.thing('one', one), s.on('prop', 0, 1.3, 0.12));
-    const sw = ease(seg(u, 0.94, 1.04)); if (u < 1.2) { s.arms(mix(118, 6, sw), mix(150, 24, sw), 62, 118); s.p[2] = mix(-0.7, 0.9, sw); s.p[5] = mix(-0.9, 1.2, sw); s.p[11] = 0.4; s.p[TWIST] = mix(-0.6, 0.6, sw); s.face('wow'); if (u > 0.58 && u < 0.94) s.freeze(); if (u > 0.94 && s.once('air')) s.snd('whoosh'); return; }
+    const sw = ease(seg(u, 0.94, 1.04)); if (u < 1.2) { stroke(s, sw); s.face('wow'); if (u > 0.58 && u < 0.94) s.freeze(); if (u > 0.94 && s.once('air')) s.snd('whoosh'); return; }
     const l = u < 1.42 ? 1 : u < 1.66 ? -1 : 0, k = ease(seg(u, 1.2, 1.28)); s.arms(mix(40, 58, k), mix(100, 150, k), mix(40, 58, k), mix(100, 150, k)); s.p[YAW] = 0.7 * l; s.p[TWIST] = 0.35 * l; s.eyes(l, 0.3); s.face('oops'); if (s.once('here')) s.toy('sniff'); if (u > 1.42 && s.once('there')) s.toy('sniff');
     const back = ease(seg(u, 2.62, 2.82)); if (back < 1) for (const i of BOTH) { // his own rackets, one after the other: two big round ears
       const d = i ? -1 : 1, k = ease(seg(u, 1.72 + 0.18 * i, 1.84 + 0.18 * i)), h = s.on(i ? 'far' : 'hand', 0, 0, 0); if (k <= 0) continue; s.put(s.racket(i), s.fly(s.fly(h, s.on('head', d * 0.17, 0.12, 0.05), k, 0.3), h, back), mix(mix(1, 0.8 * s.big, k), 1, back), d * (mix(mix(0.5, 1.3, k), 1.6, back) + 6.283 * (k + back)));
@@ -77,6 +79,17 @@ const ballet = {
     const t = seg(u, 0.5, 1.2), up = ease(seg(u, 0.86, 1.14)), ends = ease(seg(u, 1.6, 1.74)), tip = u > 1.6 ? 0.42 * Math.sin((u - 1.6) * 13) * Math.exp((1.6 - u) * 2.6) : 0; s.spin(25.133 * (1 - (1 - t) ** 1.7)); s.p[TWIST] = -0.6 * (1 - t);
     const l = up * (1 - ends); s.arms(mix(92, 98, l), mix(92, 128, l), mix(92, 116, l), mix(92, 188, l)); s.p[HIGH] = 0.3 * l; s.p[TILT] = 0.2 * l; s.foot(0, mix(0.16, 0.8, l), mix(0.08, 0.72, l), 0.05, -0.5 * l); s.foot(1, mix(-0.16, -0.02, l), 0.08 + 0.1 * l, 0.04, 0.7 * l); s.board(tip - 0.1 * l, 1.57);
     if (u > 1.2 && u < 1.6) { s.face('sleep'); if (u > 1.24) s.freeze(); if (s.once('grace')) s.toy('note', { semi: 9 }); return; } if (u > 1.6) { s.put(s.thing('dizzy', dizzy), s.on('prop', 0, 0.55, 0), ease(seg(u, 1.6, 1.7)), 0, u * (s.calm ? 1 : 7)); s.face('oops'); s.eyes(Math.sin(u * 19), Math.cos(u * 19)); if (s.once('round')) s.toy('cuckoo'); } else s.face('wow');
+  },
+};
+/** A frying pan is just flying past his face, to his magnet, when your ball arrives. He is sure it was his racket. */
+const skillet = {
+  id: 'skillet', hit: 0.62, len: 2, play(s, u) {
+    const near = ease(seg(u, 0.02, 0.2)), k = seg(u, 0.48, 0.62) ** 2, up = ease(seg(u, 1, 1.14)), sw = ease(seg(u, 1.06, 1.16)), e = ease(seg(u, 1.68, 1.9)), d = s.side, face = s.on('head', 0, 0.02, 0.62), a = d > 0 ? 0 : Math.PI, ring = u < 0.62 ? 0.16 * Math.sin(u * 46) * near * (1 - k) : 0.16 * Math.sin((u - 0.62) * 75) * (1 - seg(u, 0.62, 0.92)) * (s.calm ? 0 : 1);
+    if (u < 1.14) s.put(s.thing('pan'), up > 0 ? s.fly(face, s.next('pan'), up, 0.3) : s.fly(s.fly(out(s, 1, 0.8, 1.1, 0.6), s.at(2, 1.3, 0.6), near), face, k), mix(mix(1.4, 1.9, k), 1, up), -d * (a + ring) * (1 - up), 0, -1.571 * (1 - up));
+    if (u < 0.62) { wind(s, ease(seg(u, 0.06, 0.36))); s.face('happy'); s.meet(s.on('head', 0, 0.02, 0.9)); if (u > 0.46 && s.once('coming')) s.toy('dive', { semi: 6, vol: 0.7 }); return; }
+    if (s.once('gong')) { s.snd('bonk'); s.toy('bell', { semi: -14 }); s.stars(s.on('head', 0, 0.02, 0.95), 0.6); s.shake(0.6); } if (u < 1.2) { stroke(s, sw); s.p[HIGH] = -0.46; s.face('happy'); if (u < 1) s.freeze(); }
+    if (u > 1.06 && s.once('air')) s.snd('whoosh'); if (u > 1.14 && s.once('clonk')) { s.snd('bonk', 0.6); if (!s.wear('pan')) s.once('full'); s.jolt(1.2); } if (u > 1.14 && s.did.has('full')) s.put(s.thing('pan'), s.on('prop', 0, 1.3, 0.1), 1 - e);
+    if (u > 1.2) { s.arms(mix(98, 40, e), mix(150, 100, e), mix(46, 40, e), mix(20, 100, e)); s.p[5] = s.p[11] = 0.8 * e; if (u < 1.66) { s.look('smile', 1.5); if (s.once('look')) s.toy('yip'); } else s.face('happy'); }
   },
 };
 /** Two legs of cloth, r: how wide at the top and at the hem, h: how long, c: the colour. The middle of the waist is at 0. */
@@ -185,4 +198,4 @@ const blindcup = {
     const up = seg(t, 2.8, 2.96) * (1 - seg(t, 3.74, 3.86)); s.arms(mix(60, 128, up), mix(70, 196, up), mix(60, 128, up), mix(70, 196, up)); s.p[5] = s.p[11] = 0.4 * up; s.face(t < 3.4 ? 'wow' : 'happy'); if (lift > 0) s.watch(s.you(0, 1.4)); if (loud && t > 2.96 && s.once('peep' + n)) s.toy('boop'); if (loud && t > 3.98 && s.once('under' + n)) { s.snd('bonk', 0.7); s.jolt(1.6); }
   },
 };
-export default { trip: [where, heaps, yoga], save: [ballet], cheer: [belt, teeth], enter: [statues], again: [statues2], wait: [stuck], lose: [leftovers], win: [blindcup] };
+export default { trip: [where, heaps, yoga], save: [ballet, skillet], cheer: [belt, teeth], enter: [statues], again: [statues2], wait: [stuck], lose: [leftovers], win: [blindcup] };
