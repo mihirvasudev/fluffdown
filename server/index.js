@@ -13,7 +13,7 @@ import { Square, ROOM } from '../shared/square.js';
 import { earned, seedOf } from '../shared/ring.js';
 import { Board } from './board.js';
 import { Store, Blocks } from './store.js';
-import { files } from './files.js';
+import { files, lineNames } from './files.js';
 import { Rooms, tidy } from './rooms.js';
 import { Friends } from './friends.js';
 import { Homes } from './homes.js';
@@ -21,7 +21,7 @@ import { Isles } from './isles.js';
 import { Far } from './far.js';
 import { Stats, hush } from './stats.js';
 import { Queue, Asks } from './queue.js';
-import { post, acted, Lag, Meter, Nets, refuse, relayList, moan, PAYLOAD, KEEP, Tape, broke, played, settle } from './wire.js';
+import { post, acted, Lag, Meter, Nets, refuse, relayList, moan, ours, PAYLOAD, KEEP, Tape, broke, played, settle } from './wire.js';
 import { randomProfile, cleanProfile, season, EMOTES, REPORTS } from '../shared/catalog.js';
 
 if (process.env.ROLE === 'relay') { await import('./relay.js'); await new Promise(() => {}); } // the same package can run as a match server: then nothing below this line ever happens
@@ -39,7 +39,7 @@ const blocks = new Blocks(store, { most: +process.env.MAX_NEW_BLOCKS || undefine
 const block = (a, id) => { friends.part(a.id, id); blocks.add(a.id, id, a.net); isles.part(a.id, id); };
 const DAY = 864e5;
 const homes = new Homes({ dir: DATA.replace(/(\.json)?$/, '-homes'), most: +process.env.MAX_HOMES || undefined, fresh: +process.env.MAX_NEW_HOMES || undefined }); // the floating islands, each under a scrambled secret
-const stats = new Stats({ file: DATA.replace(/(\.json)?$/, '-stats.json'), dist: process.env.DIST_DIR || path.join(root, 'dist'), key: process.env.STATS_KEY, proxy: PROXY, clients: () => clients }); // daily totals for the owner, never who
+const stats = new Stats({ file: DATA.replace(/(\.json)?$/, '-stats.json'), dist: process.env.DIST_DIR || path.join(root, 'dist'), key: process.env.STATS_KEY, proxy: PROXY, host: HOST, clients: () => clients }); // daily totals for the owner, never who
 const reporters = (id) => new Set((store.d.reports[id] || []).filter((r) => Date.now() - r.at < 7 * DAY).map((r) => r.net || r.by)).size; // several reports from one connection count once, so nobody can gang up alone
 const timedOut = (id) => reporters(id) >= 5; // five different people in a week = friends-only for now
 
@@ -167,7 +167,7 @@ const on = {
     c.id = id;
     if (m.n === 1) c.news = true; // this page understands bundled news and the ring (c.n is something else: the tally of its address)
     c.profile = cleanProfile(m.profile); people.set(c.id, c); stats.hello(c, m.s); rooms.profile(c); friends.seen(c); isles.hello(c, m);
-    tell(c, { t: 'hello', v: send.version, ...(far.list.length ? { relays: far.list } : {}) }); far.time(c); if (store.d.people?.[c.id]?.q.length) friends.push(c, true); if (m.back === true) resume(c, m.got);
+    tell(c, { t: 'hello', v: send.version, js: send.entry, ...(far.list.length ? { relays: far.list } : {}) }); far.time(c); if (store.d.people?.[c.id]?.q.length) friends.push(c, true); if (m.back === true) resume(c, m.got);
   },
   ping(c, m) { tell(c, { t: 'pong', c: m.c, s: Date.now() }); },
   near(c, m) { far.near(c, m.ms); },
@@ -246,10 +246,11 @@ const on = {
 };
 
 // ---------- http ----------
-let vite, closing = false; const send = files(process.env.DIST_DIR || path.join(root, 'dist'), HOST, far.list.map((r) => r.url)), json = (res, code, o) => res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(JSON.stringify(o));
+// The page and its files may come from a machine near the visitor, and only the line, the ranking and the counting from here, under a name of their own: LINE_HOST="live.fluffdown.com fluffdown.azurewebsites.net", the same as for the build (vite.config.js, src/line.js). Any page may read /healthz and /ranks, because the page has another address then, and because nothing in them is about anybody.
+let vite, closing = false; const send = files(process.env.DIST_DIR || path.join(root, 'dist'), HOST, far.list.map((r) => r.url), lineNames(process.env.LINE_HOST)), json = (res, code, o) => res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*', 'x-content-type-options': 'nosniff' }).end(JSON.stringify(o));
 const server = http.createServer((req, res) => {
   let p; try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return res.writeHead(400).end(); }
-  if (p === '/healthz') return json(res, closing ? 503 : 200, { ok: !closing, homes: homes.well }); // a disk in trouble is said, but a restart would not help it, and the matches go on without
+  if (p === '/healthz') return json(res, closing ? 503 : 200, { ok: !closing, homes: homes.well, v: send.version }); // a disk in trouble is said, but a restart would not help it, and the matches go on without. v: which page belongs to this home
   if (stats.http(req, res, p)) return;
   if (p === '/ranks') return json(res, 200, { now: board.list('now').slice(0, 250), all: board.list('all').slice(0, 250), ends: board.ends() });
   if (vite) return /[\u017f\u212a]/.test(p) ? res.writeHead(404).end() : vite.middlewares(req, res); // a Mac's disk takes these two letters for s and k, the list of private folders does not
@@ -270,7 +271,7 @@ function spare(who, still) { let old = null; const t = Date.now() - 5000; for (c
 const wss = new WebSocketServer({ noServer: true, maxPayload: PAYLOAD });
 server.on('upgrade', (req, sock, head) => {
   let p = ''; try { p = new URL(req.url, 'http://x').pathname; } catch {} if (p === '/relay') return closing ? refuse(sock, '503 Busy') : far.upgrade(req, sock, head); if (p !== '/play') { if (!dev || !p) refuse(sock, '404 Not Found'); return; }
-  const o = req.headers.origin; let same = !o; try { same ||= new URL(o).host === req.headers.host; } catch {}
+  const o = req.headers.origin; let same = !o || ours(o, HOST); try { same ||= new URL(o).host === req.headers.host; } catch {}
   if (!same) return refuse(sock, '403 Forbidden');
   const n = closing || (clients.size >= MAX_ALL && !spare(() => true)) ? null : nets.let(req); if (!n) return refuse(sock, '503 Busy');
   wss.handleUpgrade(req, sock, head, (ws) => {

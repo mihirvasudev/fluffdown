@@ -1,5 +1,5 @@
 // A match server: a small referee close to the players. It knows a match number, two seats and a game, and nothing about who is sitting there. It stores nothing.
-// Started with ROLE=relay (node server/index.js or node server/relay.js). Needs RELAY_ID (us), RELAY_SECRET (the same as at home) and HOME_URL (https://fluffdown.com).
+// Started with ROLE=relay (node server/index.js or node server/relay.js). Needs RELAY_ID (us), RELAY_SECRET (the same as at home) and HOME_URL, the address of the page (https://fluffdown.com). LINE_URL is where home itself can be reached, if that is somewhere else (https://live.fluffdown.com).
 //
 // How a page uses it. Home sends { t:'match', ..., at: { url: 'https://us.example', ticket } }. url is the plain address, the same as in hello's relays: [{ id, url }].
 //   measure    GET url/healthz (any page may read it), or open wss url/match and send { t:'ping', c } before any ticket: { t:'pong', c, s } comes back.
@@ -22,14 +22,14 @@ import { validMove } from '../shared/pose.js';
 import { Robot } from '../shared/robot.js';
 import { EMOTES } from '../shared/catalog.js';
 import { sign, open, Once, newId, goodSecret } from './ticket.js';
-import { post, moan, acted, Lag, Meter, Nets, refuse, rules, nameOk, PAYLOAD, KEEP, Tape, broke, settle } from './wire.js';
+import { post, moan, acted, Lag, Meter, Nets, refuse, rules, nameOk, near, ours, PAYLOAD, KEEP, Tape, broke, settle } from './wire.js';
 
 export const DONE = 4000, BAD = 4001, HOME = 4002; // why a page's line was closed
 const LONGEST = 45 * 60000, ALONE = 12000; // no match goes on for ever; and when home cannot be reached this long, matches that have not begun are given up
 const ORPHAN = 5000, TALK = 12, SURE = 6; // a caller without a ticket gets this long and this many pings; and this many answers make a delay we may tell home about
 
-export function relay({ id, secret, home, port, proxy = false, max = 300, maxNet = 300, newNet = 240, log = console.log }) {
-  const boot = newId(), same = rules(), used = new Once(), dead = new Once(), nets = new Nets({ proxy, open: maxNet, fresh: newNet }), courts = new Map(), lines = new Set(), H = new URL(home), local = (h) => ['localhost', '127.0.0.1'].includes(h);
+export function relay({ id, secret, home, line = home, port, proxy = false, max = 300, maxNet = 300, newNet = 240, log = console.log }) {
+  const boot = newId(), same = rules(), used = new Once(), dead = new Once(), nets = new Nets({ proxy, open: maxNet, fresh: newNet }), courts = new Map(), lines = new Set(), H = new URL(home), local = (h) => h === '127.0.0.1' || near(h);
   let closing = false;
 
   // ---------- the matches ----------
@@ -94,7 +94,7 @@ export function relay({ id, secret, home, port, proxy = false, max = 300, maxNet
   const tellHome = (m) => { if (link.up) link.ws.send(JSON.stringify(m)); else if (queue.push(m) > 2000) queue.shift(); };
   const sendResult = (x) => { if (link.up) link.ws.send(JSON.stringify({ t: 'result', r: sign(secret, 'result', { ...x, r: id }) })); }; // sent again on every new line until home says it has it
   function dial() {
-    if (closing) return; const ws = link.ws = new WebSocket(`${home.replace(/^http/, 'ws')}/relay`, { headers: { authorization: `Bearer ${sign(secret, 'link', { r: id, boot, v: same })}` }, handshakeTimeout: 8000, maxPayload: 4096, perMessageDeflate: false }); let heard = Date.now(), beat;
+    if (closing) return; const ws = link.ws = new WebSocket(`${line.replace(/^http/, 'ws')}/relay`, { headers: { authorization: `Bearer ${sign(secret, 'link', { r: id, boot, v: same })}` }, handshakeTimeout: 8000, maxPayload: 4096, perMessageDeflate: false }); let heard = Date.now(), beat;
     ws.on('error', () => {}); ws.on('ping', () => { heard = Date.now(); });
     ws.on('open', () => { beat = setInterval(() => { if (Date.now() - heard > 12000) return ws.terminate(); ws.ping(); }, 3000); });
     ws.on('pong', () => { heard = Date.now(); });
@@ -111,7 +111,7 @@ export function relay({ id, secret, home, port, proxy = false, max = 300, maxNet
   }
 
   // ---------- who is calling ----------
-  const okOrigin = (o) => { if (!o) return true; try { const u = new URL(o); return u.host === H.host || (local(H.hostname) && local(u.hostname) && u.port === H.port); } catch { return false; } };
+  const okOrigin = (o) => { if (!o) return true; try { const u = new URL(o); return u.host === H.host || ours(o, H.host) || (local(H.hostname) && local(u.hostname) && u.port === H.port); } catch { return false; } };
   const server = http.createServer((req, res) => {
     const h = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*', 'timing-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin', 'content-security-policy': "default-src 'none'; frame-ancestors 'none'", ...(proxy ? { 'strict-transport-security': 'max-age=31536000' } : {}) };
     if (req.url.split('?')[0] === '/healthz' && ['GET', 'HEAD'].includes(req.method)) return res.writeHead(closing ? 503 : 200, { ...h, 'content-type': 'application/json' }).end(req.method === 'HEAD' ? undefined : JSON.stringify({ ok: !closing }));
@@ -143,8 +143,8 @@ export function relay({ id, secret, home, port, proxy = false, max = 300, maxNet
 }
 
 if (process.env.ROLE === 'relay' || path.resolve(process.argv[1] || '') === fileURLToPath(import.meta.url)) {
-  const { RELAY_ID: id, RELAY_SECRET: secret, HOME_URL: home = '' } = process.env; let u; try { u = new URL(home); } catch {}
-  if (!nameOk(id) || !goodSecret(secret) || !u || !(u.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(u.hostname))) { console.error('A match server needs RELAY_ID, RELAY_SECRET (32 characters or more) and HOME_URL (https://...).'); process.exit(1); }
-  const r = relay({ id, secret, home: u.origin, port: +process.env.PORT || 5191, proxy: !!(process.env.WEBSITE_SITE_NAME || process.env.TRUST_PROXY), max: +process.env.MAX_MATCHES || 300, maxNet: +process.env.MAX_PER_NET || 300, newNet: +process.env.MAX_NEW_PER_NET || 240 });
+  const { RELAY_ID: id, RELAY_SECRET: secret, HOME_URL, LINE_URL } = process.env, place = (x) => { try { const u = new URL(x); return u.protocol === 'https:' || u.hostname === '127.0.0.1' || near(u.host) ? u.origin : ''; } catch { return ''; } }, home = place(HOME_URL), line = place(LINE_URL || HOME_URL);
+  if (!nameOk(id) || !goodSecret(secret) || !home || !line) { console.error('A match server needs RELAY_ID, RELAY_SECRET (32 characters or more) and HOME_URL (https://...). LINE_URL, if there is one, is such an address, too.'); process.exit(1); }
+  const r = relay({ id, secret, home, line, port: +process.env.PORT || 5191, proxy: !!(process.env.WEBSITE_SITE_NAME || process.env.TRUST_PROXY), max: +process.env.MAX_MATCHES || 300, maxNet: +process.env.MAX_PER_NET || 300, newNet: +process.env.MAX_NEW_PER_NET || 240 });
   const bye = (code) => r.stop().then(() => process.exit(code)); for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => bye(0)); for (const bad of ['uncaughtException', 'unhandledRejection']) process.on(bad, (e) => { console.error(bad, e); bye(1); });
 }

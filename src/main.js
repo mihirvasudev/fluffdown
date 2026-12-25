@@ -6,7 +6,7 @@ import { Tracker } from './tracking.js';
 import './camcard.css'; import { CamCard, WAYS, letGo, question } from './camcard.js';
 import { CamRest, idle, resting } from './camrest.js';
 import { Net, LocalLink } from './net.js';
-import { watch } from './stats.js'; import { oops, safe } from './oops.js';
+import { atHome } from './line.js'; import { twoSteps } from './newer.js'; import { watch } from './stats.js'; import { oops, safe } from './oops.js';
 import { groove } from './groove.js';
 import { Ribbon } from './fx.js';
 import { finale } from './drama.js';
@@ -243,13 +243,16 @@ async function robot(offline, who) {
 }
 /** The world table: this week and all time. */
 async function ranking() {
-  let data; try { data = await (await fetch('/ranks', { cache: 'no-store' })).json(); } catch { return toast('The ranking isn’t answering. Try again in a moment.'); }
+  let data; try { data = await (await fetch(atHome('/ranks'), { cache: 'no-store' })).json(); } catch { return toast('The ranking isn’t answering. Try again in a moment.'); }
   const days = Math.max(1, Math.ceil((data.ends - Date.now()) / 864e5)), d = dialog(`<h2>World ranking</h2><div class="seg"><button data-w="now">This week</button><button data-w="all">All time</button></div><ol class="table"></ol><p>Beat a person: 3 points for your flag. Lose to one: 1. Beat a robot: 1.<br>New week in ${days} day${days > 1 ? 's' : ''}.</p><button class="btn go" id="n">Done</button>`); d.classList.add('ranks');
   const show = (w) => { const l = data[w], top = l[0]?.[1] || 1, mine = l.findIndex(([c]) => c === profile.country), row = ([c, p], i) => `<li class="${c === profile.country ? 'me' : ''}"><b>${i + 1}</b><img class="flag" src="${flag(c)}" alt=""><span>${land(c)}<i style="width:${Math.max(4, p / top * 100)}%"></i></span><b>${p.toLocaleString()}</b></li>`; d.querySelectorAll('[data-w]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.w === w)); $('.table', d).innerHTML = l.slice(0, 20).map(row).join('') + (mine >= 20 ? row(l[mine], mine) : '') + (mine < 0 ? `<li class="me none"><img class="flag" src="${flag(profile.country)}" alt=""><span>${l.length ? `No points for ${the(profile.country)} yet. Go and win some!` : `Nobody has scored yet. Be the first, for ${the(profile.country)}!`}</span></li>` : ''); };
   d.querySelectorAll('[data-w]').forEach((b) => { b.onclick = () => show(b.dataset.w); }); $('#n', d).onclick = closeDialog; show('now');
 }
 
+/** A new version of the page, if page and home are changed one after the other. There it can be found at any moment and not only when a line opens, so it also waits for whoever is in a room, on an island or on the way into a game. */
+const fresh = twoSteps(() => !app.game && !app.wait && app.mode !== 'guide' && !$('.modal') && !app.room && !app.isle && !app.sailing && !(performance.now() < app.going));
 function onNet(m) {
+  if (m.t === 'hello' && fresh) return m.v && fresh(m.v, m.js);
   if (m.t === 'hello') { if (m.v && app.build && m.v !== app.build && !app.game && !app.wait && app.mode !== 'guide' && !$('.modal')) return location.reload(); app.build ||= m.v; return; } // a newer version went live: pick it up while nobody is mid-match
   if (pals.msg(m)) return; if (homeSet.msg(m, { toast })) return;
   if (m.t === 'isle') { if (busy() || app.guide) { letOut(); return net.send({ t: 'untown' }); } app.code = m.mine ? '' : app.bound; if (app.isle) { const same = app.isle.lost && app.isle.renew(m); app.isle.lost = false; if (same) return app.visit?.msg(m, true); closeDialog(); app.landings++; app.isle.msg(m); app.visit?.msg(m); return letOut(); } return landed(m, (x) => net.send(x)); }

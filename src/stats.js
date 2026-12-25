@@ -75,7 +75,7 @@ export class Stats {
   /** A match is over or was left: which ways of playing were used, whether anything ever went right, and how smooth it was. */
   leave() { const m = this.match; this.match = null; if (!m) return; this.add(`play:${m.game}`); if (!m.luck) this.add(`first:${m.game}:none`); for (const u of m.used) if (['body', 'arm', 'hand', 'touch', 'keys'].includes(u)) this.add(`ctl:${m.game}:${u}`); if (m.n > 6) this.add(`fps:${m.game}:${step(m.fps / m.n, FPS)}`); }
   /** A beacon, because it also gets through when the page is closed or never reached the game server, and it never waits in line with the moves of a match. */
-  send() { if (quiet()) { this.q.clear(); this.x = []; return; } if (!this.q.size && !this.x.length) return; const e = [...this.q].slice(0, 40), body = JSON.stringify({ c: this.app.profile.country, d: kind(), e, ...(this.x.length ? { x: this.x.splice(0, 5) } : {}) }); for (const k of e) this.q.delete(k); if (!nav.sendBeacon?.('/tally', body)) fetch('/tally', { method: 'POST', body, keepalive: true, credentials: 'omit' }).catch(() => {}); }
+  send() { if (quiet()) { this.q.clear(); this.x = []; return; } if (!this.q.size && !this.x.length) return; const e = [...this.q].slice(0, 40), body = JSON.stringify({ c: this.app.profile.country, d: kind(), e, ...(this.x.length ? { x: this.x.splice(0, 5) } : {}) }); for (const k of e) this.q.delete(k); const to = atHome('/tally'); if (!nav.sendBeacon?.(to, body)) fetch(to, { method: 'POST', mode: 'no-cors', body, keepalive: true, credentials: 'omit' }).catch(() => {}); }
 }
 /** Start looking. If even that fails, the game does not notice. */
 export const watch = (app) => { try { return new Stats(app); } catch { return null; } };

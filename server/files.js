@@ -27,10 +27,10 @@ export const keep = (url) => (/^\/(assets|mp\/\d[\w.-]*)\//.test(url) ? 'public,
 /** The version of a file: the first 20 letters of its sha1. That of index.html is the version of the whole game, because every other file is named in there. The page works it out in the same way (src/newer.js). */
 export const versionOf = (body) => createHash('sha1').update(body).digest('base64url').slice(0, 20);
 export function files(dist, host, relays = [], lines = []) {
-  const page = path.join(dist, 'index.html'), own = fs.existsSync(page) ? lineOf(fs.readFileSync(page, 'utf8')) : []; // what the page is going to call is allowed in any case, also when LINE_HOST was forgotten here: otherwise nobody would find anybody
-  const list = new Map(), safe = guard(host, relays, [...new Set([...lines, ...own])]), walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else if (!f.endsWith('.br')) add(f); } };
-  const add = (f) => { const url = `/${path.relative(dist, f).split(path.sep).join('/')}`, body = fs.readFileSync(f), tag = versionOf(body), br = fs.existsSync(`${f}.br`), ext = f.split('.').pop(), small = body.length < 65536; list.set(url, { f, br, tag, size: body.length, brSize: br && fs.statSync(`${f}.br`).size, type: TYPES[ext] || 'application/octet-stream', cache: keep(url), head: ext === 'html' || ext === 'js' || ext === 'svg' ? safe : PLAIN, raw: small ? body : null, sq: br && small ? fs.readFileSync(`${f}.br`) : null }); }; // scripts carry the policy too, because a worker obeys its own
-  if (fs.existsSync(page)) walk(dist);
+  const page = path.join(dist, 'index.html'), html = fs.existsSync(page) ? fs.readFileSync(page, 'utf8') : '';
+  const list = new Map(), safe = guard(host, relays, [...new Set([...lines, ...lineOf(html)])]), walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else if (!f.endsWith('.br')) add(f); } };
+  const add = (f) => { const url = `/${path.relative(dist, f).split(path.sep).join('/')}`, body = fs.readFileSync(f), tag = versionOf(body), br = fs.existsSync(`${f}.br`), ext = f.split('.').pop(), small = body.length < 65536; list.set(url, { f, br, tag, size: body.length, brSize: br && fs.statSync(`${f}.br`).size, type: TYPES[ext] || 'application/octet-stream', cache: keep(url), head: ext === 'html' || ext === 'js' || ext === 'svg' ? safe : PLAIN, raw: small ? body : null, sq: br && small ? fs.readFileSync(`${f}.br`) : null }); }; // scripts carry the policy too, because a worker obeys its own. And what the page is going to call is allowed even if LINE_HOST was forgotten here: otherwise nobody would find anybody
+  if (html) walk(dist);
   const send = (req, res, p) => {
     if (!list.size) return res.writeHead(503).end('Run "npm run build" first');
     const x = list.get(p === '/' ? '/index.html' : p) || list.get(`${p}.html`) || (/\.[a-z0-9]+$/i.test(p) ? null : list.get('/index.html')); if (!x) return res.writeHead(404, { ...safe, 'content-type': 'text/plain', 'cache-control': 'no-store' }).end('Not found');
@@ -38,5 +38,5 @@ export function files(dist, host, relays = [], lines = []) {
     if ((req.headers['if-none-match'] || '').includes(x.tag)) return res.writeHead(304, h).end(); // a CDN may have repacked its copy; same content is same content
     res.writeHead(200, { ...h, 'content-length': br ? x.brSize : x.size, ...(br ? { 'content-encoding': 'br' } : {}) }); if (req.method === 'HEAD') return res.end(); const b = br ? x.sq : x.raw; if (b) return res.end(b); pipeline(fs.createReadStream(br ? `${x.f}.br` : x.f), res, () => {});
   };
-  send.version = list.get('/index.html')?.tag; return send;
+  send.version = list.get('/index.html')?.tag; send.entry = /<script type="module"[^>]* src="([^"]+)"/.exec(html)?.[1]; return send; // the fingerprint of the page, and its first script: every hello says both (src/newer.js)
 }
