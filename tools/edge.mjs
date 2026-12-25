@@ -87,7 +87,7 @@ async function main(args) {
   /** Out of the packages of tools/azure.mjs, the versions that were live before this folder knew this tool: pages of those are still open somewhere, and ask for their pieces. */
   const fill = (but) => {
     for (const zip of ['previous.zip', 'live.zip'].map((f) => path.join('.azure-last', f)).filter((f) => fs.existsSync(f))) {
-      const t = path.join(OLD, 'unpack'); try { const v = versionOf(execFileSync('unzip', ['-p', zip, 'dist/index.html'], { stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1e8 })); if (v === but || note.versions.some((x) => x.v === v)) continue; fs.rmSync(t, { recursive: true, force: true }); execFileSync('unzip', ['-q', zip, 'dist/*', '-x', '*.br', '-d', t], { stdio: 'ignore' }); hold(v, path.join(t, 'dist'), fs.statSync(zip).mtime); }
+      const t = path.join(OLD, 'unpack'); try { const v = versionOf(execFileSync('unzip', ['-p', zip, 'dist/index.html'], { stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1e8 })); if (v === but || note.versions.some((x) => x.v === v)) continue; fs.rmSync(t, { recursive: true, force: true }); fs.mkdirSync(t, { recursive: true }); execFileSync('unzip', ['-q', zip, 'dist/*', '-x', '*.br', '-d', t], { stdio: 'ignore' }); hold(v, path.join(t, 'dist'), fs.statSync(zip).mtime); }
       catch { console.error(`I could not take the older files out of ${zip}. Whoever has that version open may have to load the page again.`); } finally { fs.rmSync(t, { recursive: true, force: true }); }
     }
   };

@@ -24,6 +24,31 @@ Needs `az login`. Creates resource group `rg-fluffdown` with one small always-on
 
 Cameras need `https` (or localhost), so host it behind TLS. The server needs WebSockets and a single long-running instance (lobby state is in memory; blocks and reports are saved to `DATA_FILE`).
 
+## The page next door (optional)
+The page and its files can come from Cloudflare instead, near every visitor, while the town, the matches and the ranking stay on your own server, which we call home. The free plan is enough, because there are only files there and no script. Leave this out and nothing changes: everything comes from one address.
+
+You need your address at Cloudflare, leading to your Azure app, and a second name for home, the line: `live.your-site.com`, "DNS only", added to the app with a certificate of its own. `npm run azure` finds that name by itself and builds a page that calls home there. (`AZ_LINE` says other names, or `none`.)
+
+Once, in this order:
+1. `npx cf@1.3.0 auth login`, then `npm run edge -- --try`: the page at `try.your-site.com`, hidden from search engines. Look at it, play from there.
+2. `npm run edge` sends the page and its files. Nobody sees them yet.
+3. At dash.cloudflare.com, Workers Routes: six routes without a Worker, so that Cloudflare hands these on to home: `your-site.com/play*`, `/ranks*`, `/tally*`, `/healthz*`, `/relay*` and `/stats*`.
+4. SSL/TLS on "Full (strict)", "Always Use HTTPS" on. Web Analytics, Rocket Loader, Email Obfuscation and Bot Fight Mode off: they put something into the page, or stop a visitor with a question.
+5. DNS: the record of `your-site.com` from "DNS only" to "Proxied". Five minutes later: `npm run edge -- --check`.
+
+Every new version goes home, match servers, page. Back goes the other way round:
+
+    npm run azure                 # with AZ_NAME and AZ_HOST, as always
+    npm run azure -- --relays     # only if you have match servers
+    npm run edge
+
+    npm run edge -- --back
+    npm run azure -- --back
+
+`npm run edge` takes the very files that home has. It first sends the new files along with the old page, waits until they answer, and only then shows the new page. So nobody gets a page whose files are not there yet. The files of the last five versions stay, because open tabs still ask for them; they are kept in `.edge-keep/` of the folder you send from. `npm run edge -- --off` gives the page back to home altogether, within seconds.
+
+One thing to know: Azure can only renew its own certificate for `your-site.com` while that name leads straight to it. `npm run check` tells you three weeks before it ends. Then set the DNS record to "DNS only" until Azure has renewed it, and back.
+
 ## How it fits together
 - `shared/` rules used by both sides: `games.js` lists every game with its referee and all the words the screens use for it. Referees: `match.js` (dance, tennis), `arena.js` with its map `fair.js` (zombies, blaster duel), `bout.js` (super fight). Also move charts, poses and the list of moves others can see (`pose.js`), town map, walking and phrases (`town.js`), one town square with its robot locals (`square.js`), name/outfit catalogue.
 - Your own floating island: `shared/garden.js` (rules), `shared/isle.js` (an island with people on it), `server/homes.js` (the disk), `server/isles.js` (whose home is whose). On screen: `src/door.js` the purple door, `src/crossing.js` the way through it (it hides the loading), `src/islandplay.js` and `src/garden.js` the island, `src/things.js` the twelve things, `src/book.js` the book, `src/visit.js` friends' islands. The islands are open all year. Only the planting ring round the fountain rests from 1 December to 6 January, when the Christmas tree stands there: the server goes by its own date, a page by the date on which it was loaded.
