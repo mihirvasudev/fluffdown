@@ -1,5 +1,6 @@
 // Copycat does what you do. Only he does it at his own time, and he thinks nobody notices.
-import { seg, ease, mix, hump, fall, spring, lump, box, PAPER, LEAN, PITCH, TWIST, TILT, NOD, HIGH } from '../gags.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { seg, ease, mix, hump, fall, spring, lump, PAPER, LEAN, PITCH, TWIST, TILT, NOD, HIGH } from '../gags.js';
 
 /** His golden frame as a thing of its own. The one he carries is not there meanwhile. near: it hangs in front of his face, and then it throws no shadow. */
 const frame = (s, near = false) => { s.less(s.rival.prop); const f = s.thing('mirror', () => { const m = s.rival.prop.clone(); m.traverse((o) => { o.userData.shared = true; }); return m; }); f.castShadow = !near; return f; };
@@ -57,14 +58,15 @@ const crooked = {
   },
 };
 /** There is no glass in his frame. Your ball thinks there is, and then it is even broken. */
+const sliver = (x, y, z, r) => new RoundedBoxGeometry(x, y, z, 1, r); // simple ones: they are made in the very moment of the crack
 const CRACK = [0.1, -0.25], RAYS = [[0.12, 0.44], [0.92, 0.6], [1.86, 0.66], [2.72, 0.58], [3.6, 0.52], [4.55, 0.42], [5.5, 0.46]]; // where the ball hits, and how the cracks run from there: round his eyes
 const pane = {
   id: 'pane', hit: 0.6, len: 2.1, play(s, u) {
     s.rival.front = true; s.groove = 0; if (u < 0.6) { s.echo(0.3); s.face('smile'); s.meet(s.on('prop', CRACK[0], CRACK[1], 0.1)); return; }
     if (s.once('crack')) { s.toy('bell', { semi: 7 }); s.knock(1); } // your ball is on its way back to you by now, so nobody touches it here
     const b = seg(u, 1.5, 1.72) ** 2, k = ease(seg(u, 1.36, 1.47)) * (1 - ease(seg(u, 1.64, 1.76)));
-    if (u < 1.5) s.put(s.thing('star', () => lump(RAYS.flatMap(([a, l], i) => { const x = CRACK[0], y = CRACK[1], c = a + (i % 2 ? 0.5 : -0.5), to = (m) => [x + Math.cos(a) * l * m, y + Math.sin(a) * l * m], [p, q] = to(0.42), [v, w] = to(0.55); return [[box(l * 0.84, 0.03, 0.012, 0.004).rotateZ(a), PAPER, p, q, 0], [box(0.2, 0.024, 0.012, 0.004).rotateZ(c), PAPER, v + Math.cos(c) * 0.1, w + Math.sin(c) * 0.1, 0]]; }), 0)), s.on('prop', 0, 0, 0.05), s.rival.prop.scale.x);
-    else s.put(s.thing('bits', () => lump([[-0.3, 0.3, 0.4], [0.1, 0.46, 1.2], [0.32, 0.2, 0.2], [-0.12, 0.04, 0.9], [0.24, -0.16, 1.9], [-0.28, -0.24, 2.4], [0.04, -0.44, 0.6]].map(([x, y, a]) => [box(0.22, 0.13, 0.025, 0.008).rotateZ(a), '#d5f2f7', x, y, 0]), 0.014)), s.at(0, mix(1.75, 0.06, b), mix(0.66, 0.9, b)), 1 + 0.35 * b, 0, 0, 1.5 * b);
+    if (u < 1.5) s.put(s.thing('star', () => lump(RAYS.flatMap(([a, l], i) => { const x = CRACK[0], y = CRACK[1], c = a + (i % 2 ? 0.5 : -0.5), to = (m) => [x + Math.cos(a) * l * m, y + Math.sin(a) * l * m], [p, q] = to(0.42), [v, w] = to(0.55); return [[sliver(l * 0.84, 0.03, 0.012, 0.004).rotateZ(a), PAPER, p, q, 0], [sliver(0.2, 0.024, 0.012, 0.004).rotateZ(c), PAPER, v + Math.cos(c) * 0.1, w + Math.sin(c) * 0.1, 0]]; }), 0)), s.on('prop', 0, 0, 0.05), s.rival.prop.scale.x);
+    else s.put(s.thing('bits', () => lump([[-0.3, 0.3, 0.4], [0.1, 0.46, 1.2], [0.32, 0.2, 0.2], [-0.12, 0.04, 0.9], [0.24, -0.16, 1.9], [-0.28, -0.24, 2.4], [0.04, -0.44, 0.6]].map(([x, y, a]) => [sliver(0.22, 0.13, 0.025, 0.008).rotateZ(a), '#d5f2f7', x, y, 0]), 0.014)), s.at(0, mix(1.75, 0.06, b), mix(0.66, 0.9, b)), 1 + 0.35 * b, 0, 0, 1.5 * b);
     s.arms(mix(50, 84, k), mix(95, -108, k), 50, 95); s.p[2] = 1.3 * k; s.p[5] = mix(0.3, 2.4, k); s.p[11] = 0.3; if (u > 1.34) drop(s, down(u, 1.34, 2.1), 0.8, 1.1, 1);
     if (u < 1.34) { s.face('wow'); if (u > 0.68) s.freeze(); if (u > 0.92) { s.look('wow', 1.5); if (s.once('oh')) s.toy('ooh'); } return; } s.face(u < 1.78 ? 'wow' : 'happy'); if (b > 0 && s.once('tick')) s.toy('plip'); if (b === 1 && s.once('down')) s.toy('bell', { semi: 12 });
   },
