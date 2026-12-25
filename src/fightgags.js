@@ -169,15 +169,16 @@ function nothing(q, t, d, f, G) {
   plank(q, -1.52 * u ** 3); if (u >= 1) { q.toes = t < TOUCH + 1.5 ? 2 : 0; q.face = 'sleep'; if (once(f, 2, t)) { G.thud(f, 1.8); A.toy('thump'); A.fx('cheer', 0.7); G.W.hype = 1; } }
 }
 /** ... and this is you: on tiptoe up to him, one finger, and quickly back. */
-const POINT = [put({ r: [0.35, -0.3, 0.6], l: [0.5, -1.5, 0.2], c: -0.05 }), put({ r: [-0.35, 0.35, 1.97], l: [0.5, -1.4, -0.3], c: 0, f: 0.18 })];
-function poking(q, t, d, f, G) { const gap = Math.abs(f.foe.z - f.z), go = ease((t - 0.35) / 0.75), back = ease((t - TOUCH - 0.5) / 0.5), on = t > TOUCH - 0.14 && t < TOUCH + 0.4; q.p.set(POINT[on ? 1 : 0]); q.sharp = on ? 50 : 16; q.z = (gap - 1.42) * go * (1 - back); q.x = -0.25 * go * (1 - back); if (!G.W.calm && t > 0.35 && t < 1.1) q.y = 0.09 * Math.abs(sin((t - 0.35) * 16.75)); q.face = on ? 'wow' : 'smile'; }
+const POINT = [-1, 1].map((s) => [put({ r: [0.35, -0.3, 0.6], l: [0.5, -1.5, 0.2], c: -0.05 }, s), put({ r: [0.1, 0.12, 1.97], l: [0.5, -1.4, -0.5], c: 0, f: 0.1, t: -0.35 }, s)]); // with the arm that one can see
+function poking(q, t, d, f, G) { const gap = Math.abs(f.foe.z - f.z), go = ease((t - 0.35) / 0.75), back = ease((t - TOUCH - 0.5) / 0.5), on = t > TOUCH - 0.14 && t < TOUCH + 0.4; q.p.set(POINT[G.cam?.az > 0 ? 1 : 0][on ? 1 : 0]); q.sharp = on ? 50 : 16; q.z = (gap - 1.22) * go * (1 - back); q.x = -0.25 * go * (1 - back); if (!G.W.calm && t > 0.35 && t < 1.1) q.y = 0.09 * Math.abs(sin((t - 0.35) * 16.75)); q.face = on ? 'wow' : 'smile'; }
 /** How a round ends with a K.O. d: seconds. cut: the first picture. word: when it says so. win: when the winner has the stage. me: what the winner does meanwhile. */
 export const ENDS = [{ f: glass, d: 2.95, cut: 'chase', word: 380, win: 2850 }, { f: balloon, d: 2.75, cut: 'solo', word: 2450, win: 2700 }, { f: nothing, d: 3, cut: 'poke', word: 2150, win: 2900, me: poking }];
 /** You lost? He is so pleased with himself that the floor gives way. One hop, one bigger hop, and he is through it, both arms still up. */
 export function through(q, t, d, f, G) {
-  const L = [0.4, 0.88, 1.4], n = L.findIndex((x) => t < x), i = n < 0 ? 3 : n, from = i ? L[i - 1] : 0, u = i < 3 ? (t - from) / (L[i] - from) : 0, A = G.app.audio; q.face = 'happy'; q.sharp = 26;
+  const L = [0.34, 0.76, 1.2], n = L.findIndex((x) => t < x), i = n < 0 ? 3 : n, from = i ? L[i - 1] : 0, u = i < 3 ? (t - from) / (L[i] - from) : 0, A = G.app.audio; q.face = 'happy'; q.sharp = 26;
   if (i < 3) { q.p.set(i % 2 ? SKY : HERO[i]); q.y = (G.W.calm ? 0.12 : 0.35 + i * 0.4) * sin(PI * u); q.spin = 0; for (const k of [0, 1]) if (once(f, k, t, L[k])) { G.thud(f, 0.9 + k * 0.7); G.R.crack.value = Math.min(1, G.R.crack.value + 0.35); G.R.want = Math.max(G.R.want, G.R.crack.value); } return; }
-  const e = t - L[2]; if (once(f, 2, t)) { A.fx('quake'); A.fx('cakeboom'); G.hole(f); } q.p.set(SKY); const s = 0.62, y = e < 0.75 ? -s * ease(e / 0.12) : -s - 16 * (e - 0.75) ** 2; q.y = y; if (e > 0.12) { q.face = e < 0.75 ? 'wow' : 'oops'; if (e < 0.75 && e > 0.3) look(q, f); } if (e > 0.75 && once(f, 3, t)) A.toy('dive'); if (y < -5) { f.gone = true; if (once(f, 4, t)) { A.toy('thump', { vol: 0.6 }); G.puff(f.at, 10); } }
+  const e = t - L[2]; if (once(f, 2, t)) { A.fx('quake'); A.fx('cakeboom'); G.hole(f); } q.p.set(e < 0.1 ? SKY : SPLAT); const s = 0.62, h = 0.66, y = e < h ? -s * ease(e / 0.12) : -s - 16 * (e - h) ** 2; q.y = y; if (e > 0.12) { q.face = e < h ? 'wow' : 'oops'; if (e < h && e > 0.22) look(q, f); } if (e > h && once(f, 3, t)) A.toy('dive'); if (y < -3) { f.gone = e < 1.3; if (!f.gone) f.rig.visible = true; if (once(f, 4, t)) { A.toy('thump', { vol: 0.6 }); G.puff(f.at, 10); } }
+  if (e >= 1.3) { q.y = -2.7 + 1.36 * ease((e - 1.3) / 0.22) - 1.5 * ease((e - 2.6) / 0.16); q.face = 'wow'; q.eye = 1; if (once(f, 5, t)) A.toy('pop!', { vol: 0.5 }); if (e > 1.45) look(q, f); } // and has another look at you over the edge
 }
 
 // ---------- faces ----------

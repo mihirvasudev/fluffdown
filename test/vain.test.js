@@ -57,6 +57,11 @@ test('the first blow of a match never comes in the first eight seconds for a new
   for (const p of [0, 2, 5]) { let seed = 11; const r = ring(t, p, { rand: () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; } }); const go = r.last('go').when; r.m.strut = () => {}; for (let i = 0; i < 300 && !r.all('m').some((x) => x.who === 1); i++) { r.m.p[0].did = Date.now(); r.tick(100); } const a = r.all('m').find((x) => x.who === 1); assert.ok(a.when - go >= VAIN[p].wait, `${p}`); if (!p) assert.ok(a.when + a.T - go >= 8000); mock.timers.reset(); }
 });
 
+test('as long as he only shows off he does not strike back either, even when he has fended off a punch or sees a beam', (t) => {
+  const r = ring(t, 0, { rand: () => 0.05 }), him = r.m.p[1]; r.m.think = () => {}; r.m.strut = () => {}; him.open = null; r.m.react(him, { t: 'ev', k: 'land', who: 0, m: 'jab', res: 'block' }); him.ki = KI; r.m.react(him, { t: 'ev', k: 'm', who: 0, m: 'blast', T: 700 }); r.tick(1500); assert.equal(r.all('m').filter((x) => x.who === 1).length, 0);
+  r.m.began = Date.now() - VAIN[0].wait; him.open = null; him.stun = 0; r.m.react(him, { t: 'ev', k: 'land', who: 0, m: 'jab', res: 'block' }); r.tick(700); assert.ok(r.all('m').some((x) => x.who === 1)); // after that he does
+});
+
 test('for a beginner one step to the side is the answer to every big one', (t) => {
   for (const [a, b] of Object.entries(PLAIN)) assert.ok(!PUNCH[a].beat.includes('step') && PUNCH[b].beat.includes('step')); let seed = 5; const r = ring(t, 0, { rand: () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; } }); r.m.strut = () => {}; for (let i = 0; i < 900 && !r.end; i++) { r.m.p[0].did = Date.now(); r.m.p[0].hp = HP; r.m.p[1].hp = HP; r.tick(100); } const l = r.all('m').filter((x) => x.who === 1); assert.ok(l.length > 12); assert.ok(l.every((x) => PUNCH[x.m].beat.includes('step')), [...new Set(l.map((x) => x.m))].join(' '));
 });
