@@ -120,7 +120,7 @@ const star = {
 const again = {
   id: 'star2', len: 1.2, cut: true, play(s, u) {
     const k = 1 - (1 - seg(u, 0, 0.42)) ** 1.6, z = mix(-1.7, 0.6, k), o = seg(u, 0.42, 0.8) ** 2, h = s.cut(1 - ease(seg(u, 0.42, 0.54))); if (o < 1) carpet(s, z + 2.4 * o - 2.3 * k * (1 - o), z + 2.4 * o, z + 2.4 * o, mix(0.5, 0.36, k) * (1 - o)); wrapped(s, h, z * h, s.calm ? 0 : -2 * Math.PI * (1 - k)); if (s.once('in')) s.toy('rumble'); s.face('happy'); if (u < 0.42) return;
-    if (s.once('tadah')) { s.toy('pop!'); s.snd('cheer', 0.5); s.hop(2.8); } const w = ease(seg(u, 0.46, 0.58)) * (1 - ease(seg(u, 0.92, 1.14))); if (u < 0.92) tadah(s, u - 0.5, w); else s.arms(mix(40, 140, w), mix(100, 164, w), mix(40, 140, w), mix(100, 164, w));
+    if (s.once('tadah')) { s.toy('pop!'); s.snd('cheer', 0.5); s.hop(2.8); } const w = (1 - h) * ease(seg(u, 0.46, 0.58)) * (1 - ease(seg(u, 0.92, 1.14))); if (u < 0.92) tadah(s, u - 0.5, w); else s.arms(mix(40, 140, w), mix(100, 164, w), mix(40, 140, w), mix(100, 164, w));
   },
 };
 

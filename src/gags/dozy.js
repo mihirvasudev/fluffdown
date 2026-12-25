@@ -47,8 +47,8 @@ const globe = {
   id: 'globe', hit: 0.95, len: 3, play(s, u) {
     const k = ease(seg(u, 0, 0.24)), q = ease(seg(u, 0.26, 0.8)), r = 1 - (1 - seg(u, 0.95, 1.5)) ** 2, y = 0.24 * q, a = s.calm ? (r > 0 ? Math.PI : 0) : 3 * Math.PI * r, x = 0.9 * r; for (let i = 0; i < 2; i++) lay(s, i, i ? -1 : 1, -0.5, seg(u, 0.1, 0.28));
     if (u < 2.3) {
-      nod(s, u, k); s.doze(k, 0.2 * (1 - q) * k); s.roll(a, 1.57); s.go(x, 0, y); if (q > 0) { s.arms(mix(18, 44, q), mix(72, 78, q), mix(18, 44, q), mix(66, 74, q)); s.p[HIGH] = -0.1; s.foot(0, 0.2, 0.02, 0.05, 0.6 * q); s.foot(1, -0.2, 0.05, 0.02, 0.5 * q); } const b = mix(0.2, 1.24, q);
-      if (q > 0) { const g = s.thing('globe', glass); g.material.uniforms.w.value = Math.sqrt(1 - (1 - 0.03 / b) ** 2); s.put(g, s.fly(s.on('head', 0.1, -0.23, 0.56), s.at(x, 1.1 + y, 0), q), b); }
+      nod(s, u, k); s.doze(k, q > 0 ? 0 : 0.2 * k); s.roll(a, 1.57); s.go(x, 0, y); if (q > 0) { s.arms(mix(18, 44, q), mix(72, 78, q), mix(18, 44, q), mix(66, 74, q)); s.p[HIGH] = -0.1; s.foot(0, 0.2, 0.02, 0.05, 0.6 * q); s.foot(1, -0.2, 0.05, 0.02, 0.5 * q); } const b = mix(0.2, 1.24, q);
+      if (q > 0) { const g = s.thing('globe', glass); g.material.uniforms.w.value = Math.sqrt(1 - (1 - 0.03 / b) ** 2); g.material.uniforms.a.value = mix(0.38, 0.13, q); s.put(g, s.fly(s.on('head', 0.1, -0.23, 0.56), s.at(x, 1.1 + y, 0), q), b); }
       if (u > 0.1 && s.once('zzz')) s.toy('snore'); if (u < 0.95) return s.meet(s.at(0, 1.3, 1.24)); if (s.once('bump')) { s.toy('boing', { semi: -5 }); s.toss(0.4, 3.2, 2.4); } if (u > 1.5 && u < 1.86) s.freeze(); if (u > 1.86) { s.look('wow', 1.5); s.doze(-1); if (s.once('look')) s.toy('ooh'); } return;
     }
     if (s.once('burst')) { s.toy('pop!'); s.stars(s.at(0.9, 1.2, 0.8)); } const f = seg(u, 2.3, 2.37) ** 2, o = s.cut(ease(seg(u, 2.62, 2.86))); s.roll(Math.PI * (1 + o), 1.57); s.go(0.9 * (1 - o), 0, mix(0.24, -0.07, f) * (1 - o) + 0.5 * hump(o)); s.face('wow'); s.doze(-1); s.arms(44, 78, 44, 74); s.p[HIGH] = 0;

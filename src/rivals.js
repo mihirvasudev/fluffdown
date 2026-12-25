@@ -43,10 +43,10 @@ const PROP = {
 };
 /** Little moons on his pyjamas. They also have the shader for everything that may stick to him ready from the start. */
 const moons = () => lump([[-0.15, 0.42, 0.181], [0.14, 0.3, 0.166], [-0.07, 0.17, 0.176], [0.185, 0.46, 0.14]].map(([x, y, z]) => [ball(0.036, 10, 8).scale(1, 1, 0.5), YELLOW, x, y, z]), 0);
-/** Thin glass: one shape, one draw call. Ink only at the rim (w says how far in), a white spot, and through the rest one sees his face. */
+/** Thin glass: one shape, one draw call. Ink only at the rim (w says how far in), a white spot, and through the rest one sees his face (a: how milky it is). */
 function bubble() {
-  const m = new THREE.Mesh(ball(1, 30, 20), new THREE.ShaderMaterial({ name: 'bubble', transparent: true, depthWrite: false, uniforms: { uInk: G.uInk, c: { value: new THREE.Color('#c4eefa') }, w: { value: 0.3 } }, vertexShader: 'varying vec3 n;void main(){n=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: 'uniform vec3 uInk,c;uniform float w;varying vec3 n;void main(){vec3 q=normalize(n);float s=step(.95,dot(q,vec3(-.51,.61,.61)));gl_FragColor=q.z<w?vec4(uInk,1.):vec4(mix(c,vec3(1.),s),mix(.38,1.,s));}' }));
+  const m = new THREE.Mesh(ball(1, 30, 20), new THREE.ShaderMaterial({ name: 'bubble', transparent: true, depthWrite: false, uniforms: { uInk: G.uInk, c: { value: new THREE.Color('#c4eefa') }, w: { value: 0.3 }, a: { value: 0.38 } }, vertexShader: 'varying vec3 n;void main(){n=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: 'uniform vec3 uInk,c;uniform float w,a;varying vec3 n;void main(){vec3 q=normalize(n);float s=step(.95,dot(q,vec3(-.51,.61,.61)));gl_FragColor=q.z<w?vec4(uInk,1.):vec4(mix(c,vec3(1.),s),mix(a,1.,s));}' }));
   m.userData.noInk = m.userData.own = true; m.visible = false; m.renderOrder = 6; return m;
 }
 const plug = () => lump([[box(0.2, 0.2, 0.24, 0.05), PAPER], ...[-0.05, 0.05].map((x) => [cyl(0.022, 0.022, 0.16, 10).rotateX(HALF), STEEL, x, 0, -0.18])]);
