@@ -37,3 +37,12 @@
 .tg:has(.cine.on) :is(.top,.meter,.rally,.tip,.bigmsg,.now){visibility:hidden}
 /* held sideways: it ends before the round buttons */
 @media (max-height:560px){#pops .splash b.theirs{font-size:min(8.6vw,26vh)}}
+/* ---- against a rival ---- the upper half is his. Every word stays on the free floor on your side, and while something happens to him nothing at all lies over it */
+.tg.riv .sect{display:none}.tg.riv .bigmsg,.tg.riv .bigmsg.small,.tg.riv .bigmsg.small.wild{top:auto;left:3vw;right:auto;bottom:19vh;padding:0;text-align:left;font-size:clamp(2.6rem,6vw,5.4rem);transform-origin:0 100%}.tg.riv:has(.bigmsg.show) .shot.me{visibility:hidden}.tg.riv .rally{left:3vw;right:auto;text-align:left}
+.tg.busy .rally,.tg.busy .shot.them{visibility:hidden}
+#pops .splash.low{inset:auto auto 19vh 3vw;align-items:flex-start}#pops .splash.low p{font-size:clamp(4rem,8vw,7rem);margin:0}#pops .splash.low small{margin-top:.2em;font-size:clamp(1.1rem,2.2vw,1.6rem)}
+body:has(.tg.riv) .finale.lose{--r:#7f6bff;background:#1a122066}body:has(.tg.riv) .finale.lose b{color:var(--sun)}
+@media (max-width:980px),(max-height:560px){.gbar,#selfie,.camsign{transition:opacity .2s}body:has(.tg.busy) :is(.gbar,#selfie,.camsign){opacity:.22}}
+@media (max-width:980px) and (min-height:561px){.tg.riv .bigmsg,.tg.riv .bigmsg.small,.tg.riv .bigmsg.small.wild{left:0;right:0;bottom:calc(122px + var(--sb));padding:0 14px;text-align:center;font-size:12.5vw;transform-origin:50% 100%}.tg.riv .rally{left:16px}.tg.riv .shot.them{top:41vh}.tg.riv .shot.them b{font-size:min(9vw,4.6vh)}#pops .splash.low{inset:auto 0 calc(116px + var(--sb));align-items:center;padding:0 12px}#pops .splash.low p{font-size:min(17vw,9vh)}#pops .splash.low small{font-size:min(5vw,1.5rem)}
+/* the round buttons one below the other at the edge: in a row they would lie on his ears */body:not(.camslot):has(.tg.riv) .gbar{flex-direction:column;top:calc(90px + var(--st));right:8px;gap:6px}body:not(.camslot):has(.tg.riv) .gbar .btn{width:44px;height:44px}}
+@media (max-height:560px){.tg.riv .bigmsg,.tg.riv .bigmsg.small,.tg.riv .bigmsg.small.wild,body.camslot .tg.riv .bigmsg{left:3vw;right:auto;bottom:22vh;padding:0;font-size:14vh}#pops .splash.low{bottom:22vh}#pops .splash.low p{font-size:17vh}#pops .splash.low small{font-size:1rem}.tg.riv:has(.bigmsg.wild.show) .rally{visibility:visible}}
