@@ -46,8 +46,9 @@ export function headers(names, { host, relays = [], lines = [], hidden = false }
 export function union(shown, others = []) { const all = new Map(); for (const [i, d] of [shown, ...others].entries()) for (const n of list(d)) if (!all.has(n) && (!i || !n.endsWith('.html'))) all.set(n, path.join(d, n)); return all; }
 /** Where --back leads: the newest version before this one that was really shown there, and that nobody has gone back from. */
 export const before = (versions, v) => { const i = versions.findIndex((x) => x.v === v); return versions.slice(i + 1).find((x) => x.v !== v && x.sent && !x.left); };
-/** What cf says, without what is nobody's business: account numbers, keys, mail addresses. It is asked without a terminal, and then the reason of a failure is one line of JSON. */
-export function plain(text) { let t = text.replace(/\u001b\[[\d;]*m/g, ''); const j = t.trim().split('\n').pop(); try { const e = JSON.parse(j).error; t = [e.message, ...(e.errors || []).map((x) => x.message), e.hint].filter(Boolean).join('\n'); } catch {} return [...new Set(t.split('\n').map((l) => l.trim()).filter(Boolean))].join('\n  ').replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '(address)').replace(/\b[0-9a-f]{32}\b/gi, '(number)').replace(/[\w-]{40,}/g, '(hidden)').slice(0, 1500); }
+const bare = (text) => text.replace(/\u001b\[[\d;]*m/g, '').trim(), why = (text) => { try { return JSON.parse(bare(text).split('\n').pop()).error; } catch { return null; } }; // cf is asked without a terminal, and then the reason of a failure is one line of JSON at the end
+/** What cf says, without what is nobody's business: account numbers, keys, mail addresses. */
+export function plain(text) { const e = why(text), t = e ? [e.message, ...(e.errors || []).map((x) => x.message), e.hint].filter(Boolean).join('\n') : bare(text); return [...new Set(t.split('\n').map((l) => l.trim()).filter(Boolean))].join('\n  ').replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '(address)').replace(/\b[0-9a-f]{32}\b/gi, '(number)').replace(/[\w-]{40,}/g, '(hidden)').slice(0, 1500); }
 
 const EDGE = '.edge', SITE = path.join(EDGE, 'site'), DIST = path.join('.azure-pack', 'app', 'dist'), OLD = '.edge-keep', NOTE = path.join(OLD, 'list.json');
 const die = (m) => { console.error(m); process.exit(1); }, read = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } }, page0 = (dir) => fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
@@ -63,15 +64,22 @@ async function main(args) {
   /** The program cf. What it says is caught, because there are account numbers and mail addresses in it. It is never told a zone: the address of the page says which one it is. */
   const cf = (...a) => {
     const env = { ...process.env, DO_NOT_TRACK: '1', CF_SEND_TELEMETRY: 'false', NO_COLOR: '1' }, [bin, ...pre] = CF_BIN ? [CF_BIN.includes('/') ? path.resolve(CF_BIN) : CF_BIN] : ['npx', '--yes', 'cf@1.3.0']; delete env.CLOUDFLARE_ZONE_ID; fs.mkdirSync(EDGE, { recursive: true });
-    const r = spawnSync(bin, [...pre, ...a], { cwd: EDGE, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1e8, timeout: 20 * 60000 }); let json = null; try { json = JSON.parse(r.stdout); } catch {} return { ok: r.status === 0, json, says: r.error ? r.error.message : plain(r.stderr || r.stdout || '') };
+    const r = spawnSync(bin, [...pre, ...a], { cwd: EDGE, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1e8, timeout: 20 * 60000 }); let json = null; try { json = JSON.parse(r.stdout); } catch {} return { ok: r.status === 0, json, none: !!why(r.stderr || '')?.errors?.some((e) => e.code === 10007 || e.code === 10090), says: r.error ? r.error.message : plain(r.stderr || r.stdout || '') }; // none: there is no such Worker
   };
-  /** Is somebody signed in, and are the Worker and the name ours to change? cf would write over others of the same name without a word. */
+  /** Is somebody signed in, and are the Worker and the name ours to change? cf would write over others of the same name without a word. What was free when we looked is ours from then on, and we write that down. */
   const mayI = async () => {
-    if (cf('auth', 'whoami').json?.authenticated !== true) die('Nobody is signed in at Cloudflare on this computer. Do this once: npx cf@1.3.0 auth login. Nothing was changed.');
-    const r = cf('workers', 'deployments', 'list', '--worker', name), all = r.json?.deployments; if (Array.isArray(all) && all.length && !all.some((d) => /^page /.test(d.annotations?.['workers/message']))) die(`There is a Worker called ${name} already, and it was not made by this tool. Choose another name with EDGE_NAME. Nothing was changed.`);
-    if (!Array.isArray(all) && !/does not exist/i.test(r.says)) die(`Cloudflare does not say whether there is a Worker called ${name}:\n  ${r.says}\nNothing was changed.`); if (!trying || note.tries.includes(at)) return;
+    const mine = (x) => { note.ours.push(x); save(); }; if (cf('auth', 'whoami').json?.authenticated !== true) die('Nobody is signed in at Cloudflare on this computer. Do this once: npx cf@1.3.0 auth login. Nothing was changed.');
+    if (!note.ours.includes(name)) { // made from another folder? Then one of its versions carries our message
+      const said = (what) => { const r = cf('workers', what, 'list', '--worker', name); return { ...r, ours: /"workers\/message":"page /.test(JSON.stringify(r.json)) }; }, r = said('deployments'); if (!r.ok && !r.none) die(`Cloudflare does not say whether there is a Worker called ${name}:\n  ${r.says}\nNothing was changed.`);
+      if (r.ok && !r.ours && !said('versions').ours) die(`There is a Worker called ${name} already, and it was not made by this tool. Choose another name with EDGE_NAME. Nothing was changed.`); mine(name);
+    }
+    if (!trying || note.ours.includes(at)) return;
     // Ask Cloudflare, and not the internet, whether the name is taken: a name that was asked for before it exists stays unknown to this computer for half an hour.
-    for (let z = host; ; z = z.slice(z.indexOf('.') + 1)) { if (!z.includes('.')) die(`Cloudflare does not know the zone of ${host}. Nothing was changed.`); const l = cf('dns', 'records', 'list', '--zone', z, '--name', at); if (!l.ok && /zone not found/i.test(l.says)) continue; if (!l.ok || !Array.isArray(l.json)) die(`Cloudflare does not say whether ${at} is taken:\n  ${l.says}\nNothing was changed.`); if (!l.json.length) return; const p = await page(at); if (p.next && p.headers['x-robots-tag'] === 'noindex' && p.html.includes('<title>Fluffdown')) return; return die(`There is a name ${at} already, and it was not made by this tool. Nothing was changed.`); }
+    for (let z = host; z.includes('.'); z = z.slice(z.indexOf('.') + 1)) {
+      const l = cf('dns', 'records', 'list', '--zone', z, '--name', at); if (!l.ok && /zone not found/i.test(l.says)) continue; if (!Array.isArray(l.json)) die(`Cloudflare does not say whether ${at} is taken:\n  ${l.says}\nNothing was changed.`);
+      if (l.json.length) { const p = await page(at); if (!(p.next && p.headers['x-robots-tag'] === 'noindex' && p.html.includes('<title>Fluffdown'))) die(`There is a name ${at} already, and it was not made by this tool. Nothing was changed.`); } return mine(at);
+    }
+    die(`Cloudflare does not know the zone of ${host}. Nothing was changed.`);
   };
   /** Send .edge/site. --force: this Worker belongs to this tool alone, so what somebody changed there by hand is no reason to stop. If it breaks off, nothing has changed for anybody: Cloudflare shows a version only when all of it has arrived. */
   const send = (v, route = `${host}/*`) => {
@@ -81,7 +89,7 @@ async function main(args) {
   };
 
   // ---------- versions on this computer ----------
-  const note = { versions: [], tries: [], ...read(NOTE) }, save = () => { fs.mkdirSync(OLD, { recursive: true }); fs.writeFileSync(NOTE, `${JSON.stringify(note, null, 1)}\n`); }, dirOf = (v) => path.join(OLD, v), kept = () => note.versions.filter((x) => fs.existsSync(path.join(dirOf(x.v), 'index.html')));
+  const note = { versions: [], ours: [], ...read(NOTE) }, save = () => { fs.mkdirSync(OLD, { recursive: true }); fs.writeFileSync(NOTE, `${JSON.stringify(note, null, 1)}\n`); }, dirOf = (v) => path.join(OLD, v), kept = () => note.versions.filter((x) => fs.existsSync(path.join(dirOf(x.v), 'index.html')));
   /** Keep a copy of a version. */
   const hold = (v, dir, when = new Date()) => { if (!fs.existsSync(path.join(dirOf(v), 'index.html'))) { const t = `${dirOf(v)}.part`; for (const d of [t, dirOf(v)]) fs.rmSync(d, { recursive: true, force: true }); for (const n of list(dir)) copy(path.join(dir, n), path.join(t, n)); fs.renameSync(t, dirOf(v)); } if (!note.versions.some((x) => x.v === v)) note.versions.unshift({ v, when: when.toISOString(), sent: false }); save(); };
   /** Out of the packages of tools/azure.mjs, the versions that were live before this folder knew this tool: pages of those are still open somewhere, and ask for their pieces. */
@@ -154,10 +162,10 @@ async function main(args) {
   const shown = trying ? {} : await page(at); if (!trying && shown.status !== 200) die(`https://${at}/ does not answer as it should (${shown.why || shown.status}), so I cannot see which page is there now. Nothing was changed.`);
   await mayI(); hold(v, DIST); const x = note.versions.find((y) => y.v === v), was = shown.next && kept().find((y) => y.v === shown.v), again = `${shown.next ? `The page is still version ${shown.v}` : 'The page still comes from your own server'}, and nobody has noticed anything. What has arrived already stays there: the same command goes on from here.`;
   if (trying) {
-    console.log(`Sending it to https://${at}/ ...`); const r = send(v); if (!r.ok) die(`cf says:\n  ${r.says}\nNothing has changed for anybody. The same command goes on from here.`); note.tries = [...new Set([...note.tries, at])]; note.tried = v; save(); await nap(20000); // the name is only being made: whoever asks too early is told for half an hour that there is none
+    console.log(`Sending it to https://${at}/ ...`); const r = send(v); if (!r.ok) die(`cf says:\n  ${r.says}\nNothing has changed for anybody. The same command goes on from here.`); note.tried = v; save(); await nap(20000); // the name is only being made: whoever asks too early is told for half an hour that there is none
     if (!(await turned(v))) die(`https://${at}/ does not show it yet. A new name and its certificate can take some minutes: npm run edge -- --try --check`); return finish(v, DIST);
   }
-  if (shown.next && !was && !flag('no-way-back')) die(`The page at https://${at}/ is version ${shown.v}, and this folder does not know it. Whoever has it open now would lose its pieces. Copy .edge-keep here from the folder that sent it, or add --no-way-back. Nothing was changed.`);
+  if (shown.next && !was && !flag('no-way-back')) die(`The page at https://${at}/ is version ${shown.v}, and this folder does not know it. Whoever has it open now would lose its pieces. Copy .edge-keep here from the folder that sent it, or add --no-way-back. (Or does something change the page on its way? npm run edge -- --check.) Nothing was changed.`);
   if (was && was.v !== v) {
     const had = new Set(list(dirOf(was.v))), news = list(DIST).filter((n) => !had.has(n) && !n.endsWith('.html')); if (news.length) {
       console.log(`1 of 2: the page stays as it is, and ${news.length} new files go there ...`); lay(dirOf(was.v), [DIST, ...others(v, was.v)]); const r = send(was.v); if (!r.ok) die(`cf says:\n  ${r.says}\n${again}`);

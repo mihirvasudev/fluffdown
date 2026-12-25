@@ -25,10 +25,10 @@ export const open = (r) => { const f = { br: zlib.brotliDecompressSync, gzip: zl
 const json = async (url) => { const r = await ask(url); try { return (r.status === 200 && JSON.parse(r.body)) || {}; } catch { return {}; } };
 /** What home says about itself: { ok, homes, v }, and the ranking. An empty answer is {}. */
 export const health = (host) => json(`https://${host}/healthz`), ranks = (host) => json(`https://${host}/ranks`);
-/** The page at an address: html, its version v, and who hands it out. cloud: Cloudflare stands in between. next: it lies at Cloudflare itself, "next door", because our own server writes the version of a file into its etag, and Cloudflare knows nothing of that. */
+/** The page at an address: html, its version v, and who hands it out. cloud: Cloudflare stands in between. next: it lies at Cloudflare itself, "next door", because our own server writes the version of a file into its etag, and Cloudflare knows nothing of that. (A page that was changed on its way counts as next door, too: then its version is one that nobody knows, and the tools stop.) */
 export async function page(host) {
   const r = await ask(`https://${host}/`), v = versionOf(r.body), tag = r.headers.etag || '', cloud = !!r.headers['cf-ray'] || /cloudflare/i.test(r.headers.server || '');
-  return { ...r, html: r.body.toString(), v, cloud, next: cloud && r.status === 200 && !!tag && !tag.includes(v) };
+  return { ...r, html: r.body.toString(), v, cloud, next: cloud && r.status === 200 && !tag.includes(v) };
 }
 /** Which address a page calls when it lies at `host`: the rule of the page itself (src/line.js). */
 export const lineAt = (html, host) => hosts(lineOf(html).join(' '), { hostname: host.replace(/:\d+$/, ''), host })[0];
