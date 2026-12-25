@@ -51,7 +51,7 @@ const please = {
     const at = net - 1.15, go = s.cut(seg(u, 1.04, 1.2)), back = s.cut(ease(seg(u, 2.06, 2.4))); s.arms(90, 90, 90, 90); if (s.once('ouch')) { s.snd('bonk'); s.stars(s.on('body', 0, -0.2, -0.4)); s.shake(0.6); }
     if (u < 2.68) s.ball(s.fly(s.mark('b', s.on('body', 0, -0.3, -0.4)), s.next('ball'), seg(u, 1.04, 2.68), 3.4)); else { if (s.once('stick')) { s.wear('ball'); s.toy('plip'); } s.gone(); } // up it goes, and it comes down once more
     if (u < 2.06) { // through the air, and over the net like a plank
-      s.go(mix(-0.62, 0, go), mix(0, at, go), 0.85 * go); s.board(mix(0.86, 1.5, go), 0); s.face('wow'); if (u > 1.56) { s.look('wow', 1.75); if (s.once('look')) s.toy('boop'); } else if (u > 1.2) { if (s.once('net')) s.toy('boing', { semi: -7 }); s.freeze(); } return;
+      s.go(mix(-0.62, 0, go), mix(0, at, go), 0.85 * go); s.board(mix(0.86, 1.5, go), 0); s.p[PITCH] = -0.25 * go; s.face('wow'); if (u > 1.56) { s.look('wow', 1.75); if (s.once('look')) s.toy('boop'); } else if (u > 1.2) { if (s.once('net')) s.toy('boing', { semi: -7 }); s.freeze(); } return;
     }
     if (s.once('fling')) s.toy('boing', { semi: 5 }); s.go(0, at * (1 - back), 0.85 * (1 - back) + 0.9 * hump(back)); s.board(1.5 * (1 - back), 0); s.face('wow'); if (u > 2.4) { if (s.once('floor')) s.thud(); bow(s, 0.5 * hump(seg(u, 2.44, 2.96))); }
   },

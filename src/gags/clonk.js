@@ -69,7 +69,7 @@ const ballet = {
     if (u < 0.5) { const k = ease(seg(u, 0.1, 0.4)); wind(s, k); s.meet(s.on('prop', 0.34, 0.7, 0.2)); s.face('smile'); return; }
     if (s.once('clonk')) { s.snd('bonk'); s.stars(s.on('prop', 0.2, 0.7, 0.3), 0.9); s.toy('whistle', { semi: 3 }); s.jolt(1); } if (u < 0.64) s.ball(s.on('prop', 0.34, 0.7, 0.1));
     const t = seg(u, 0.5, 1.2), up = ease(seg(u, 0.86, 1.14)), ends = ease(seg(u, 1.6, 1.74)), tip = u > 1.6 ? 0.42 * Math.sin((u - 1.6) * 13) * Math.exp((1.6 - u) * 2.6) : 0; s.spin(25.133 * (1 - (1 - t) ** 1.7)); s.p[TWIST] = -0.6 * (1 - t);
-    const l = up * (1 - ends); s.arms(mix(92, 98, l), mix(92, 128, l), mix(92, 158, l), mix(92, 172, l)); s.p[HIGH] = 0.3 * l; s.p[TILT] = -0.22 * l; s.foot(0, mix(0.16, 0.8, l), mix(0.08, 0.72, l), 0.05, -0.5 * l); s.foot(1, mix(-0.16, -0.02, l), 0.08 + 0.1 * l, 0.04, 0.7 * l); s.board(tip - 0.1 * l, 1.57);
+    const l = up * (1 - ends); s.arms(mix(92, 98, l), mix(92, 128, l), mix(92, 116, l), mix(92, 188, l)); s.p[HIGH] = 0.3 * l; s.p[TILT] = 0.2 * l; s.foot(0, mix(0.16, 0.8, l), mix(0.08, 0.72, l), 0.05, -0.5 * l); s.foot(1, mix(-0.16, -0.02, l), 0.08 + 0.1 * l, 0.04, 0.7 * l); s.board(tip - 0.1 * l, 1.57);
     if (u > 1.2 && u < 1.6) { s.face('sleep'); if (u > 1.24) s.freeze(); if (s.once('grace')) s.toy('note', { semi: 9 }); return; } if (u > 1.6) { s.put(s.thing('dizzy', dizzy), s.on('prop', 0, 0.55, 0), 1, 0, u * (s.calm ? 1 : 7)); s.face('oops'); s.eyes(Math.sin(u * 19), Math.cos(u * 19)); if (s.once('round')) s.toy('cuckoo'); } else s.face('wow');
   },
 };
