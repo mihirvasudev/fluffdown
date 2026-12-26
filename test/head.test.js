@@ -118,3 +118,19 @@ test('both open palms pushed forward together are one spell and never one jab; h
   }
   const no = crowd((q) => { const U = upOf(q), H = U2(U), n = (keys) => { const l = handDoes(q, () => keys, { two: true, start: H }); return edges(l.log.slice(1), 60); }, T = thrust(q, U, 24); return [n([[500, H], [450, { ...H, z: 11 }], [600, { ...H, z: 11 }]]), n([[500, H], [180, { ...H, ...T }], [80, { ...H, ...T }], [300, H]]), n([[500, H], [260, { hy: -55, jy: -55, jx: U.hx, jz: U.hz }], [400, { hy: -55, jy: -55, jx: U.hx, jz: U.hz }]])]; }, { Z: 80, X: 0, a: 4 / 3, fps: 24 }); for (let i = 0; i < 3; i++) assert.ok(sum(no.map((e) => e[i])) <= 3, `${['leaning in', 'one hand', 'putting down'][i]}: ${sum(no.map((e) => e[i]))}`);
 });
+test('zombies with something in the pocket: pushed forward is always magic, held up is always the pocket, and neither ever does the work of the other', async () => {
+  const pen = new Proxy({}, { get: (o, k) => o[k] ?? (() => {}), set: () => true }); globalThis.document ??= { createElement: () => ({ getContext: () => pen }), createElementNS: () => ({ getContext: () => pen }) }; const { hooks } = await import('../src/arenatoys.js');
+  const hands = (potion, pushOnly) => { const H = new PlayHands(), did = [], g = { T: 0, pushOnly, me: { state: 0, potion }, wasBoth: false, app: { tracker: { hands: H } }, toys_: {}, magicNext: () => did.push('magic'), drink: () => { did.push('pocket'); g.me.potion = 0; } }, see = H.see.bind(H); H.see = (l, t, x) => { const o = see(l, t, x); g.T = t / 1000; const both = H.both; if (!hooks.both(g, both, true) && both && !g.wasBoth) g.magicNext(); g.wasBoth = both; return o; }; return { H, did }; };
+  for (const [Z, fps] of [[80, 30], [80, 15], [120, 24]]) {
+    const run = (potion, keys, only) => crowd((q) => { const U = upOf(q), a = thrust(q, U, 24), up = { jx: U.hx, jy: U.hy, jz: U.hz }, lo = { hy: -60, jx: U.hx, jy: -60, jz: U.hz }, out = { ...a, jx: a.hx, jy: a.hy, jz: a.hz }, k = hands(potion, only); handDoes(q, () => keys({ up, lo, out }), { two: true, start: lo, H: k.H }); return k.did.join(' '); }, { Z, fps, X: 0, a: 4 / 3 });
+    const say = (l) => `${Z} cm, ${fps} a second: ${JSON.stringify(l)}`, all = (l, want, k) => { most(l.map((e) => e === want), `${want || 'nothing'}, ${say(l)}`, k); if (process.env.SHOW) console.log(want || 'nothing', Z, fps, l.filter((e) => e !== want)); };
+    const push = run(11, ({ up, lo, out }) => [[300, lo], [300, up], [190, out], [100, out], [1200, out], [300, lo], [500, lo]]); all(push, 'magic', 0.85); assert.ok(!push.some((e) => e.includes('pocket')), say(push));
+    const late = run(11, ({ up, lo, out }) => [[300, lo], [300, up], [350, up], [190, out], [1200, out], [300, lo], [500, lo]]); all(late, 'magic', 0.85); assert.ok(!late.some((e) => e.includes('pocket')), say(late));
+    const hold = run(11, ({ up, lo }) => [[300, lo], [350, up], [2600, up], [300, lo], [500, lo]]); all(hold, 'pocket', 0.95); assert.ok(!hold.some((e) => e.includes('magic')), say(hold));
+    const lap = run(11, ({ up, lo }) => [[300, { ...lo, hz: 6, jz: 6 }], [350, up], [1500, up], [300, { ...lo, hz: 6, jz: 6 }], [500, { ...lo, hz: 6, jz: 6 }]]); all(lap, 'pocket', 0.85); assert.ok(lap.filter((e) => e.includes('magic')).length <= 1, say(lap)); // out of the lap they come nearer, too
+    const short = run(11, ({ up, lo }) => [[300, lo], [350, up], [350, up], [300, lo], [900, lo]]); all(short, '', 0.95);
+    const taught = run(0, ({ up, lo, out }) => [[300, lo], [300, up], [190, out], [100, out], [1200, out], [300, lo], [500, lo]], true); all(taught, 'magic', 0.85); // the lesson
+    const still = run(0, ({ up, lo }) => [[300, lo], [350, up], [2600, up], [300, lo], [500, lo]], true); all(still, '', 0.95); // holding them up is not what it teaches
+    const free = run(0, ({ up, lo }) => [[300, lo], [350, up], [900, up], [300, lo], [500, lo]]); all(free, 'magic', 0.85); // an empty pocket: both signs are magic, as before
+  }
+});

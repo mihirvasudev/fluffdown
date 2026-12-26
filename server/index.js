@@ -77,7 +77,8 @@ function finish(d, m) {
   if (room) { if (d.game === 'dance') room.song = fresh(ps[0], ps[1]); rooms.won(room, ps[m.win] || null); } // a new song is already waiting for the rematch; nobody beats anybody in a team game
   ps.forEach((p, i) => { const f = p.after; p.after = null; f?.(); if (i === gone) { if (p.away || p.ws.readyState !== 1) bye(p); else { if (!m.quit) tell(p, { t: 'left' }); leave(p); } } else if (p.away) setTimeout(() => p.away && p.play === d && bye(p), KEEP); }); // whoever did not make it back to the match server has lost it
 }
-const far = new Far({ list: relayList(process.env.RELAYS), secret: process.env.RELAY_SECRET, done: finish, home: (d, m) => { const g = d.ps.find((p) => p.real); if (g) return leave(g); /* one of them has walked out already: nobody begins again with an empty seat */ play(d, m.began ? { moved: true, by: m.by } : { quiet: true, ready: m.ready }); for (const p of d.ps) if (p.away) bye(p); }, quit: (c, m, cut) => { if (c?.match !== m) return; if (cut) tell(c, { t: 'left' }); (c.away ? bye : leave)(c); } });
+const far = new Far({ list: relayList(process.env.RELAYS), secret: process.env.RELAY_SECRET, done: finish, home: (d, m) => { const g = d.ps.find((p) => p.real); if (g) return leave(g); /* one of them has walked out already: nobody begins again with an empty seat */ play(d, m.began ? { moved: true, by: m.by } : { quiet: true, ready: m.ready }); for (const p of d.ps) if (p.away) bye(p); }, quit: (c, m, cut) => { if (c?.match !== m) return; if (cut) tell(c, { t: 'left' }); (c.away ? bye : leave)(c); },
+  sub: (m, s, cut) => { const p = m.d.ps[s]; if (!p) return; if (p.real) { p.stays = true; return gave(m, p); } if (p.match !== m) return; const g = ghost(p); g.stays = true; gave(m, g); if (p.away || p.ws.readyState !== 1) return bye(p); if (cut) tell(p, { t: 'left' }); leave(p); if (p.room) rooms.show(p.room); } });
 /** On a match server the last word may take a moment to get here. Whatever someone taps on the results screen meanwhile waits for it. */
 const later = (c, fn) => { if (!c.match?.far || c.match.over || !c.match.began) return false; c.after = fn; return true; };
 /** The last argument is what the page asked for (wanted in robot.js): which rival, his step, and how soon it begins. */
@@ -105,13 +106,20 @@ function leave(c) {
   }
 }
 const GONE = { readyState: 3, send() {}, ping() {}, close() {}, terminate() {} };
+/** A stand-in keeps the seat of c, who is free from now on: whoever stays goes on playing, and in the end everything is counted as if c still sat there. */
+function ghost(c) { const g = { ...c, ws: GONE, real: c, away: true, room: null, square: null, me: null, land: null, lander: null, after: null, robot: null }; c.play.ps[c.seat] = g; if (c.rival) c.rival.rival = g; if (c.robot) c.robot = null; c.match = c.rival = c.run = null; c.met = 0; return g; }
+/** A robot sits there now and the match goes on: the one who has gone has left now, not when it ends. */
+function gave(m, g) { const { at, did } = g.play, r = g.rival; if (r) line.left(g, r, { at, did: [did[g.seat], did[1 - g.seat]], free: m.far ? m.out[r.seat] : r.away }); }
+/** Free at once, and back in their room if they came from one. */
+const freed = (c) => { leave(c); if (c.room) rooms.show(c.room); };
 /** Somebody taps Leave, or goes off to do something else, in the middle of a match with a person: the same as closing the page. Whoever stays has won if they really played and are not behind; a team gets its result.
     Free, with nothing for anybody: before the start, a robot, and a rival whose line is broken. A block or a report never comes through here but takes the plain leave(): the one it is about gets nothing for it, and hears just what everybody hears whose rival had to go.
     They are free at once. A stand-in keeps their seat until the result is known, because on a match server that takes a moment. */
 function walkOut(c) {
-  const m = c.match, r = c.rival; if (!r || m.over || !(m.far ? m.began : m.started) || (m.far ? m.out[r.seat] : r.away)) return leave(c);
-  const g = { ...c, ws: GONE, real: c, room: null, square: null, me: null, land: null, lander: null, after: null }; c.play.ps[c.seat] = r.rival = g; c.match = c.rival = c.run = null; c.met = 0; leave(c);
-  if (m.far) { g.away = true; far.leave(m, g.seat); setTimeout(() => g.match === m && !m.over && leave(g), 20000).unref(); } else { m.gone = g.seat; if (!settle(m, g.seat, GAMES[m.game].team)) { m.gone = undefined; leave(g); } }
+  const m = c.match, r = c.rival; if (m && !m.over && !m.far && r && !r.real && m.takes?.(c.seat)) { const g = ghost(c); m.gone = g.seat; gave(m, g); return freed(c); } if (m?.banked && !m.over && (!m.far || !r || r.real)) { if (!m.far) { m.end(); return leave(c); } const g = ghost(c); far.leave(m, g.seat); setTimeout(() => g.match === m && !m.over && leave(g), 20000).unref(); return freed(c); } // the result is settled already
+  if (!r || m.over || !(m.far ? m.began : m.started) || (m.far ? m.out[r.seat] && !GAMES[m.game].team : r.away)) return leave(c);
+  const g = ghost(c); leave(c);
+  if (m.far) { far.leave(m, g.seat); setTimeout(() => g.match === m && !m.over && !g.stays && leave(g), 20000).unref(); } else { m.gone = g.seat; if (!settle(m, g.seat, GAMES[m.game].team)) { m.gone = undefined; leave(g); } }
   if (c.room) rooms.show(c.room);
 }
 // ---------- away ----------
@@ -123,7 +131,8 @@ const plays = (c, ms = 3000) => (c.match && !c.match.over ? !c.match.far && !!c.
 /** The line of somebody who plays here has closed. If it broke, their seat is kept for a while and the match goes on. If not, or if they do not come back, they have gone: whoever stayed and is not behind has won. */
 function lost(c, code) {
   const m = c.match; if (broke(code)) { c.away = true; away.add(c); if (c.rival && !m.over) tell(c.rival, { t: 'hang', on: true }); setTimeout(() => c.away && c.match === m && lost(c), KEEP); return; }
-  if (c.rival && !m.over) { m.gone = c.seat; if (!settle(m, c.seat, GAMES[m.game].team)) m.gone = undefined; } bye(c);
+  if (c.rival && !c.rival.real && !m.over && !m.far && m.takes?.(c.seat)) { const g = ghost(c); m.gone = g.seat; gave(m, g); return bye(c); } if (m && !m.over && m.banked) { if (!m.far) m.end(); else { const g = ghost(c); setTimeout(() => g.match === m && !m.over && leave(g), 20000).unref(); } return bye(c); }
+  if (c.rival && !c.rival.real && !m.over) { m.gone = c.seat; if (!settle(m, c.seat, GAMES[m.game].team)) m.gone = undefined; } bye(c);
 }
 /** Their page has found its way back, on a new line: it takes over from the old one. A second tab never says `back`, so it never does. */
 function resume(c, got) {

@@ -3,8 +3,9 @@
 import { Match } from './match.js';
 import { GUNS, PERKS, SPOTS, RIDES, RAIL, LAND, WARPS, HOLES, STARTS, RESPAWN, DUEL, BODY, areas, blocked, slide, clear, field, steps, downhill } from './fair.js';
 import { POST, leads, QUEUE, behind, follow, lap, lost, meets, mind, post, run } from './arenafriend.js';
-import { danger, tough } from './arenarun.js';
+import { danger, many, tough } from './arenarun.js';
 import { all, first, gather } from './arenahooks.js';
+import { AGAIN, MORE, sip, yours } from './arenatoys.js';
 
 /** weak: the glowing spot on a boss, [across, up, out in front, how big] in its own metres. */
 export const KINDS = [
@@ -20,6 +21,22 @@ export const KINDS = [
   { id: 'frosthead', name: 'Grumpy Frost’s head', hp: 1, speed: 3.4, r: 0.8, h: 1.7, dmg: 14, reach: 1.5, wind: 0.6, pay: 0, part: true, weak: [0, 0.85, 0.95, 0.4] },
   { id: 'bigball', name: 'Giant snowball', hp: 0.5, speed: 5.2, r: 0.9, h: 1.8, dmg: 26, reach: 1.3, wind: 0, pay: 30, part: true },
   { id: 'glob', name: 'Glob', hp: 1, speed: 1.9, r: 0.75, h: 2.2, dmg: 18, reach: 1.4, wind: 0.5, pay: 80 },
+  { id: 'pusher', name: 'After You', hp: 1.2, speed: 1.9, r: 0.45, h: 1.6, dmg: 12, reach: 1.2, wind: 0.5, pay: 100 },
+  { id: 'catcher', name: 'Butterfingers', hp: 1.5, speed: 1.5, r: 0.55, h: 2, dmg: 16, reach: 1.35, wind: 0.5, pay: 100 },
+  { id: 'sneezer', name: 'Sniffles', hp: 2, speed: 1.35, r: 0.55, h: 2.1, dmg: 16, reach: 1.35, wind: 0.5, pay: 110 },
+  { id: 'thief', name: 'Mister Swipe', hp: 1, speed: 3, r: 0.5, h: 1.6, dmg: 0, reach: 0, wind: 0.5, pay: 120 },
+  // the mini bosses, 16 to 23 (shared/arenamini.js)
+  { id: 'kev', name: 'Big Kev', hp: 5, speed: 1.5, r: 0.95, h: 3.1, dmg: 38, reach: 2, wind: 0.9, pay: 500 },
+  { id: 'auntie', name: 'Auntie Splat', hp: 5, speed: 1.5, r: 0.85, h: 2.6, dmg: 40, reach: 2, wind: 0.7, pay: 500 },
+  { id: 'pie', name: 'Pie', hp: 1, speed: 3, r: 0.5, h: 0.6, dmg: 30, reach: 1, wind: 0, pay: 0, part: true },
+  { id: 'bites', name: 'Sir Bites-a-Lot', hp: 5, speed: 1.5, r: 0.8, h: 2.7, dmg: 38, reach: 2, wind: 0.9, pay: 500 },
+  { id: 'tim', name: 'Tiny Tim', hp: 5, speed: 3, r: 0.55, h: 1, dmg: 34, reach: 2, wind: 0.9, pay: 500 },
+  { id: 'grandma', name: 'Grandma Doom', hp: 5, speed: 4, r: 0.8, h: 2.1, dmg: 40, reach: 2, wind: 0.9, pay: 500 },
+  { id: 'soggy', name: 'Captain Soggy', hp: 5, speed: 1.5, r: 0.8, h: 2.6, dmg: 15, reach: 2, wind: 0.9, pay: 500 },
+  { id: 'drool', name: 'DJ Drool', hp: 5, speed: 1.2, r: 1, h: 2.8, dmg: 34, reach: 2, wind: 0.9, pay: 500, weak: [-1.25, 1.35, 0.55, 0.5] },
+  { id: 'giant', name: 'Little Bob', hp: 28, speed: 3, r: 1.5, h: 2.2, dmg: 20, reach: 3, wind: 1, pay: 6000, boss: true, weak: [0, 0.95, 0, 0.9] },
+  { id: 'jackbox', name: 'Box', hp: 1, speed: 0, r: 1.3, h: 2.2, dmg: 0, reach: 0, wind: 0, pay: 40, part: true },
+  ...['King Gloop', 'Count Cluck'].map((name, i) => ({ id: `act${i}`, name, hp: 1, speed: 1, r: 1.5, h: 4.4, dmg: 0, reach: 0, wind: 0, pay: 0, boss: true })), // 26, 27: further looks of numbers that are there already
 ];
 /**
  * Grumpy Frost, and what the page hears about him. His head (once it is off) and his giant snowballs are ordinary entries in the list of monsters, so aiming, punching and spells work on them like on anybody else; `of` in their 'new' message is his number.
@@ -115,7 +132,8 @@ export const POTIONS = [
  * A page that was opened before a new version came out goes on playing with the new referee, and falls over things it has never heard of. So the page says what it knows (`v` with its first step), and OLD is all that a page knows which says nothing: the first so many blasters and kinds of monsters, and no blasters in presents.
  * If one of the two plays with such a page, the rest is held back in that match, for both. Whoever adds something that an open page could not draw: add 1 to KNOWS and hold it back from everybody below.
  */
-export const KNOWS = 2, OLD = { guns: 6, kinds: 8 };
+export const PUSHER = 12, CATCHER = 13, SNEEZER = 14, THIEF = 15;
+export const KNOWS = 4, OLD = { guns: 6, kinds: 8 };
 export const POTION = 10, GIFT = 20; // things on the ground from number 10 up are potions, from 20 up they are blasters
 /** The first ones of all, each a different little joke. [kind, metres away, radians to the side]: weak, slow, and right in front of you. */
 const PACKS = [[[0, 6, -0.16], [0, 6.6, 0.2], [5, 7.2, 0.02]], [[5, 6.6, 0], [1, 7.4, -0.24], [1, 7.4, 0.24]], [[2, 6.6, 0], [0, 7.4, 0.26], [0, 7.4, -0.26]], [[5, 6.4, -0.12], [5, 7.2, 0.14], [0, 7.6, 0]]];
@@ -127,7 +145,7 @@ const TICK = 100, PAST = 8, SLAM = { r: 6.5, secs: 1.8 }, CROWD = 18, num = (v) 
 export const waveSize = (w) => (BOSS_WAVES.includes(w) ? 3 + w : Math.min(44, 4 + Math.round(w * 2.3)));
 export const waveHp = (w) => Math.round((48 + 20 * (w - 1)) * 1.1 ** Math.max(0, w - 6));
 
-const big = (m) => KINDS[m.kind].boss || KINDS[m.kind].part; // too heavy to throw about
+const big = (m) => KINDS[m.kind].boss || KINDS[m.kind].part || m.star; // too heavy to throw about
 
 export class Arena extends Match {
   constructor(o) {
@@ -169,8 +187,8 @@ export class Arena extends Match {
   stop() { clearInterval(this.loop); super.stop(); }
   ev(m) { this.all({ t: 'ev', ...m }); }
   /** What only this player needs to know: their tickets, blasters and drinks. */
-  me(i) { const p = this.p[i]; if (!p.bot) this.send(i, { t: 'ev', k: 'me', cash: p.cash, guns: p.guns.map((g) => [g.g, g.up ? 1 : 0]), cur: p.cur, perks: p.perks, max: p.max }); }
-  pay(p, n) { if (this.duel) return 0; n *= (this.dbl > this.T ? 2 : 1) * DIMS[this.dim].pay * (this.on(3) ? 3 : 1); p.cash += n; p.score += n; p.dirty = true; return n; }
+  me(i) { const p = this.p[i]; if (!p.bot) this.send(i, { t: 'ev', k: 'me', cash: p.cash, guns: p.guns.map((g) => [g.g, +g.up || 0]), cur: p.cur, perks: p.perks, max: p.max }); }
+  pay(p, n) { if (this.duel) return 0; n *= (this.dbl > this.T ? 2 : 1) * DIMS[this.dim].pay * (this.on(3) ? 3 : 1); p.score += n; n = first('pay', this, p, n) ?? n; p.cash += n; p.dirty = true; return n; }
   on(c) { return this.chaos === c && this.T < this.chaosEnd; }
   /** Only while practising: keep count of what the player has managed. */
   note(p, k, n = 1) { if (this.train) p.did[k] = (p.did[k] || 0) + n; }
@@ -181,12 +199,13 @@ export class Arena extends Match {
   event(i, e) {
     if (e?.k === 'm' && this.started && Number.isInteger(e.v)) this.p[i].v = e.v; if (e?.k === 'm' && this.started && !this.live) all('says', this, this.p[i], e); if (e?.k === 'm' && this.started && !this.over && Number.isInteger(e.n)) this.tells(this.p[i], e.n);
     if (e?.k === 'm' && Array.isArray(e.had) && this.started && !this.live) { (this.had ||= [])[i] = Object.fromEntries(DEALT.map((k, n) => [k, Number.isInteger(e.had[n]) ? e.had[n] : -1])); return; }
-    if (!this.live || this.over || !e || typeof e !== 'object') return; const p = this.p[i], now = this.now();
+    if (e?.k === 'art') return all('art', this, this.p[i], e.v === 1);
+    if (!this.live || this.over || !e || typeof e !== 'object') return; const p = this.p[i], now = this.now(); p.asked = e.k === 'd';
     if (e.k === 'm') {
       if (!num(e.x) || !num(e.z) || !num(e.y)) return; p.lean = e.c === 1; this.rests(p, e.l === 1, now); p.yaw = e.y % (Math.PI * 2); if (!this.tread(p, e.x, e.z, now)) this.send(i, { t: 'ev', k: 'fix', x: r2(p.x), z: r2(p.z) });
     } else if (e.k === 'f') this.fire(p, e, now);
     else if (e.k === 'r') this.reload(p, now, e.q === 1); else if (e.k === 'w') { if (Number.isInteger(e.i) && p.guns[e.i] && e.i !== p.cur) { this.hold(p, e.i); this.me(i); } }
-    else if (e.k === 'go') all('ready', this, p); else if (e.k === 'u') this.use(p, e.i); else if (e.k === 'p') this.punch(p, e, now); else if (e.k === 'c') { if (Number.isInteger(e.i)) this.cast(p, e.i, e.a, now); } else if (e.k === 'd') this.drink(p);
+    else if (e.k === 'go') all('ready', this, p); else if (e.k === 'u') this.use(p, e.i); else if (e.k === 'p') this.punch(p, e, now); else if (e.k === 'c') { if (Number.isInteger(e.i)) this.cast(p, e.i, e.a, now); } else if (e.k === 'd') this.drink(p); else all('told', this, p, e);
   }
   /** The hand goes to rest, or comes up again (see REST). */
   rests(p, on, now) { if (this.train || p.low === on) return; if (!on && p.told && !p.state && now >= this.due(p) - 120) p.ripe = true; /* lifted right when it was ready, between two of our steps: the page has shown it, so it counts */ p.low = on; p.told = false; if (on) p.lowAt = now; }
@@ -207,7 +226,7 @@ export class Arena extends Match {
   feels(x, z, m, r = 0.4) { const d = Math.hypot(m.x - x, m.z - z); if (d <= r || clear(x, z, m.x, m.z, this.open)) return true; const k = (d - r) / d; return clear(x, z, x + (m.x - x) * k, z + (m.z - z) * k, this.open); }
   /** One step. False if nobody could have got there: too far, or through a wall. */
   tread(p, x, z, now) {
-    if (p.state || now < (p.iced || 0)) return true; const fast = (p.perks.includes(1) ? FEET : RUN) * 1.25; p.room = Math.min(3.2, p.room + fast * Math.max(0, now - p.seen) / 1000); p.seen = now; const d = Math.hypot(x - p.x, z - p.z);
+    if (p.state || now < (p.iced || 0)) return true; const fast = (p.perks.includes(1) ? FEET : RUN) * (p.perks.includes(1 + AGAIN) ? MORE.feet : 1) * 1.25; p.room = Math.min(3.2, p.room + fast * Math.max(0, now - p.seen) / 1000); p.seen = now; const d = Math.hypot(x - p.x, z - p.z);
     if (d > p.room + 0.05 || blocked(x, z, BODY - 0.1, this.open) || !this.path(p.x, p.z, x, z)) return false; p.room -= d; p.x = x; p.z = z; this.note(p, 'walked', d); return true;
   }
   /** Take the other blaster. A reload belongs to its blaster: it goes on in your pocket, and it is not over before its time. */
@@ -216,7 +235,7 @@ export class Arena extends Match {
   /** q: a slap while it is still reloading. In the perfect moment that finishes it at once and turns the load golden. One try each time. */
   reload(p, now, q = false) {
     const s = p.guns[p.cur], g = this.gun(p); if (now < p.loaded) { if (!q || p.tried) return; p.tried = true; const L = p.loaded - p.lo, u = (now - p.lo) / L, slack = 170 / L; if (u < SWEET[0] - slack || u > SWEET[1] + slack) return; p.loaded = now; s.gold = g.mag; this.note(p, 'perfect'); return this.ev({ k: 'sweet', who: p.i }); }
-    if (s.mag === g.mag) return; s.mag = g.mag; s.gold = 0; p.lo = now; p.tried = false; const quick = this.idle(p, now) >= REST.calm - 0.05, ms = Math.round(g.load * 1000 * (p.perks.includes(2) ? 0.5 : 1) * (quick ? REST.load : 1)); p.loaded = now + ms; if (quick) this.send(p.i, { t: 'ev', k: 'pocket', ms }); this.note(p, 'reloads');
+    if (s.mag === g.mag) return; s.mag = g.mag; s.gold = 0; p.lo = now; p.tried = false; const quick = this.idle(p, now) >= REST.calm - 0.05, ms = Math.round(g.load * 1000 * (p.perks.includes(2) ? 0.5 : 1) * (p.perks.includes(2 + AGAIN) ? MORE.quick : 1) * (quick ? REST.load : 1)); p.loaded = now + ms; if (quick) this.send(p.i, { t: 'ev', k: 'pocket', ms }); this.note(p, 'reloads');
   }
   /** As far as a shot from here to there really gets before a wall stops it. */
   upto(p, x, z) { if (clear(p.x, p.z, x, z, this.open)) return [x, z]; let u = 1; while (u > 0 && !clear(p.x, p.z, p.x + (x - p.x) * u, p.z + (z - p.z) * u, this.open)) u -= 0.05; u = Math.max(0, u); return [p.x + (x - p.x) * u, p.z + (z - p.z) * u]; }
@@ -227,20 +246,20 @@ export class Arena extends Match {
   fire(p, e, now) {
     if (now < (p.iced || 0)) return; const s = p.guns[p.cur], g = this.gun(p), T = this.T; if (Array.isArray(e.p) && num(e.p[0]) && num(e.p[1])) this.tread(p, e.p[0], e.p[1], now);
     if (p.state === 2 || !num(e.a) || !Array.isArray(e.h) || now < p.loaded - 260 || (s.mag <= 0 && !(p.fx[4] && T - p.fx[4] < 1))) return; p.shot = Math.max(p.shot, now - 420); if (p.shot > now + 60) return; p.shot += 1000 / g.rate; if (!this.has(p, 4)) s.mag--; p.fire = T; this.how = 0; p.yaw = e.a; this.rests(p, e.l === 1, now); const low = p.low, wow = !low && e.b === 1 && p.ripe && !this.duel && !this.train; if (!low) p.busyT = T;
-    const gold = s.gold > 0 ? GOLD : 1, pow = g.dmg * (s.up ? 2.4 : 1) * (this.has(p, 4) ? 1.6 : 1) * gold * FLOW[flowOf(p.flow)] * (low ? lazily(g, this.idle(p, now), this.duel) : 1) * (wow ? surprise(g) : 1); if (s.gold > 0) s.gold--; this.note(p, 'shots'); let got = 0, late = 0, spot = null;
+    const gold = s.gold > 0 ? GOLD : 1, pow = g.dmg * (s.up ? 2.4 : 1) * (MORE.bake[+s.up] || 1) * (this.has(p, 4) ? 1.6 : 1) * gold * FLOW[flowOf(p.flow)] * (low ? lazily(g, this.idle(p, now), this.duel) : 1) * (wow ? surprise(g) : 1); if (s.gold > 0) s.gold--; this.note(p, 'shots'); let got = 0, late = 0, spot = null, one = null; const load = !s.mag && !this.has(p, 4);
     if (wow) { p.ripe = false; p.told = false; p.wowAt = now; const m = Array.isArray(e.h[0]) && this.mon.get(e.h[0][0]), at = m || { x: p.x - Math.sin(e.a) * 5, z: p.z - Math.cos(e.a) * 5 }; this.ev({ k: 'surprise', who: p.i, x: r2(at.x), z: r2(at.z) }); }
-    if (g.splash || g.boom) { if (!num(e.x) || !num(e.z) || Math.hypot(e.x - p.x, e.z - p.z) > g.far + 2) return; spot = this.upto(p, e.x, e.z); if (g.splash) { this.ev({ k: 'bang', who: p.i, x: r2(spot[0]), z: r2(spot[1]) }); got = this.splash(p, spot[0], spot[1], g.splash, pow); return this.keep(p, g, got); } }
+    if (g.splash || g.boom) { if (!num(e.x) || !num(e.z) || Math.hypot(e.x - p.x, e.z - p.z) > g.far + 2) return; spot = this.upto(p, e.x, e.z); if (g.splash) { this.ev({ k: 'bang', who: p.i, x: r2(spot[0]), z: r2(spot[1]) }); got = this.splash(p, spot[0], spot[1], g.splash, pow); all('shot', this, p, { g, up: s.up, pow, spot, load }); return this.keep(p, g, got); } }
     const seen = new Set(), dirx = -Math.sin(e.a), dirz = -Math.cos(e.a); for (const h of e.h.slice(0, g.pierce || 1)) {
       if (!Array.isArray(h) || seen.has(h[0])) continue; seen.add(h[0]); const foe = h[0] === 'p', m = foe ? this.duel && this.p[1 - p.i] : this.mon.get(h[0]); if (!m || (foe && m.state)) { if (!m && this.ghost(p, h[0], e.a)) late++; continue; }
       const k = foe ? { r: 0.5 } : KINDS[m.kind], d = Math.hypot(m.x - p.x, m.z - p.z); if (d > g.far * 1.5 + 2) continue;
       if (!this.past(m, (x, z) => { const q = Math.hypot(x - p.x, z - p.z); return turn(Math.atan2(-(x - p.x), -(z - p.z)), e.a) <= Math.atan2(k.r * (m.mini ? 1.45 : m.size || 1) + (g.wide || 0.5) + AIM.slack, Math.max(0.6, q)) + 0.1 && clear(p.x, p.z, x, z, this.open); })) continue;
-      if (m.calm > T) { got++; continue; } const part = h[1] === 1 || h[1] === 2 || (h[1] === 3 && k.weak) ? h[1] : 0, dmg = pow * (part === 3 ? (low ? REST.weak : 2.4) : (part === 1 && !low) || this.on(1) ? g.head : 1) * (d > g.far ? Math.max(0.25, 1 - (d - g.far) / g.far) : 1); got++; if (part === 1 || part === 3) this.note(p, 'heads');
+      if (m.calm > T) { got++; continue; } const part = h[1] === 1 || h[1] === 2 || (h[1] === 3 && k.weak) ? h[1] : 0, dmg = pow * (part === 3 ? (low ? REST.weak : 2.4) : (part === 1 && !low) || this.on(1) ? g.head : 1) * (d > g.far ? Math.max(0.25, 1 - (d - g.far) / g.far) : 1) * (foe ? 1 : first('sharp', this, p, d) ?? 1); got++; one ||= m; if (part === 1 || part === 3) this.note(p, 'heads');
       if (foe) { if (g.trick === 'snow' && this.T >= (m.duck || 0) && this.T >= (m.safe || 0)) this.freeze(m, now); this.wound(m, dmg * g.duel, p); if (g.boom) this.wobble(p, m, spot, pow / g.dmg, g); continue; }
       m.dir = [dirx, dirz]; const share = dmg / m.max, white = g.trick === 'snow' && !big(m) && !(m.snowed > this.T); if (g.trick) this.trick(p, g, m, dmg, d); this.hit(m, white ? Math.max(0.01, Math.min(dmg, m.hp - 1)) : dmg, p, low && part === 1 ? 0 : part, g.trick === 'charge' || wow ? 2 : 0); this.reel(m, part, share); if (g.boom) this.wobble(p, m, spot, pow / g.dmg, g);
     }
     if (g.boom && !got) this.wobble(p, null, spot, pow / g.dmg, g);
     if (g.trick === 'back') this.after(560, () => { if (this.over) return; this.how = 0; const near = (o, r) => { const dx = o.x - x0, dz = o.z - z0, q = dx * dirx + dz * dirz; return q > -0.5 && q < g.far && Math.abs(dx * dirz - dz * dirx) < r && clear(x0, z0, o.x, o.z, this.open); }; for (const m of [...this.mon.values()]) if (m.wait <= 0 && near(m, KINDS[m.kind].r + 0.9)) this.hit(m, pow * 0.8, p, 0); if (this.duel) { const o = this.p[1 - p.i]; if (!o.state && near(o, 1.2)) this.wound(o, pow * 0.8 * g.duel, p); } }); const x0 = p.x, z0 = p.z;
-    this.keep(p, g, got || late);
+    if (!this.duel) all('shot', this, p, { g, up: s.up, pow, m: one, load }); this.keep(p, g, got || late);
   }
   /** It popped a moment ago, but on a slow line you still saw it standing. That shot hurts nobody and pays nothing, it only does not count as a miss. */
   ghost(p, id, a) { const q = this.splats.get(id); return !!q && this.T - q[0] < 0.6 && turn(Math.atan2(-(q[1] - p.x), -(q[2] - p.z)), a) <= Math.atan2(1.6, Math.max(0.6, Math.hypot(q[1] - p.x, q[2] - p.z))); }
@@ -260,7 +279,7 @@ export class Arena extends Match {
   }
   /** One more layer of snow. Three quick ones and it is a snowman, five for somebody big. */
   cover(m) {
-    const T = this.T; if (KINDS[m.kind].part || T_(m.snowed) > T) return; m.slow = T + 1.2; if (KINDS[m.kind].boss) return; const of = m.mini || m.kind === 2 ? 5 : 3; m.snow = T - (m.snowAt ?? -9) > 1.6 ? 1 : (m.snow || 0) + 1; m.snowAt = T;
+    const T = this.T; if (KINDS[m.kind].part || T_(m.snowed) > T) return; m.slow = T + 1.2; if (KINDS[m.kind].boss || m.star) return; const of = m.mini || m.kind === 2 ? 5 : 3; m.snow = T - (m.snowAt ?? -9) > 1.6 ? 1 : (m.snow || 0) + 1; m.snowAt = T;
     if (m.snow < of) return this.ev({ k: 'snow', id: m.id, n: m.snow, of }); m.snow = 0; m.snowed = T + 3; m.snowT = T; m.hold = 0; m.lob = null; this.ev({ k: 'snowman', id: m.id, secs: 3 });
   }
   /** Somebody hits a snowman: pop, flakes everywhere, and whoever stands next to it gets a layer too. Returns how much that hurts it on top. */
@@ -287,7 +306,7 @@ export class Arena extends Match {
     p.fist = Math.max(p.fist, now - 130); if (p.fist > now + 40) return; p.fist += k.rest * 1000; p.yaw = e.a; const T = this.T, ids = [], ups = []; this.how = 1; p.busyT = T;
     let safe = 0; if (e.m === 'duck' && T >= (p.nod || 0)) { safe = 1; p.nod = T + k.again; p.duck = T + k.safe; if (p.ow && T - p.hurtAt < 0.35 && T > (p.late || 0)) { p.hp = Math.min(p.max, p.hp + p.ow); p.ow = 0; p.late = T + 4; this.dodge(p); } } // a duck that arrived a blink too late over a long line still counts
     if (k.reach) {
-      const big = this.has(p, 0), w = waveHp(this.wave || 1), push = k.push * (big ? 2 : 1), hits = this.front(p, e.a, k.reach * (big ? 1.6 : 1), k.wide * (big ? 1.2 : 1), k.most * (big ? 3 : 1)); if (T - p.strAt > STRING_GAP) p.str = 0;
+      const big = this.has(p, 0), w = waveHp(this.wave || 1), push = k.push * (big ? 2 : 1), hits = this.front(p, e.a, k.reach * (big ? 1.6 : 1) * (first('arm', this, p) ?? 1), k.wide * (big ? 1.2 : 1), k.most * (big ? 3 : 1)); if (T - p.strAt > STRING_GAP) p.str = 0;
       for (const m of hits) {
         const dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz) || 0.01, ux = dx / d, uz = dz / d; ids.push(m.id); if (m.kind === BALL) { this.bounce(p, m); continue; } m.dir = [ux, uz]; if (e.m === 'hook') { this.shoveOff(m, ux * 0.5 + uz * side * 0.8, uz * 0.5 - ux * side * 0.8, push); if (!KINDS[m.kind].boss) m.dizzy = T + k.dizzy; } else this.shoveOff(m, ux, uz, push);
         if (e.m === 'upper' && this.launch(m, k.air)) { ups.push(m.id); m.by = p; } this.hit(m, (k.dmg + w * k.hp) * (big ? 3 : 1) * (T_(m.ice) > T ? 2.2 : 1), p, false);
@@ -309,7 +328,7 @@ export class Arena extends Match {
   /** The end of a good string of punches: a hand the size of a bus. */
   slap(p, a, side) { const w = waveHp(this.wave || 1), l = this.front(p, a, 7, 1.15); this.how = 1; this.ev({ k: 'slap', who: p.i, a: r2(a), s: side, n: l.length }); for (const m of l) { const dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz) || 0.01; m.dir = [dx / d, dz / d]; this.shoveOff(m, dx / d, dz / d, 4); m.dizzy = this.T + 2.2; this.hit(m, 70 + w * 0.9, p, false); } if (this.duel) this.zapFoe(p, a, 6.5, 1.1, 34); }
   zapFoe(p, a, reach, wide, dmg) { const o = this.p[1 - p.i]; if (o.state) return false; const d = Math.hypot(o.x - p.x, o.z - p.z); if (d > reach || (d > 1 && turn(Math.atan2(-(o.x - p.x), -(o.z - p.z)), a) > wide) || !clear(p.x, p.z, o.x, o.z, this.open)) return false; this.wound(o, dmg, p); return true; }
-  dodge(p, by) { this.ev({ k: 'dodge', who: p.i }); p.mana = Math.min(MANA, p.mana + 14); if (by && this.mon.has(by.id) && !KINDS[by.kind].boss) by.dizzy = this.T + 1.6; }
+  dodge(p, by) { this.ev({ k: 'dodge', who: p.i }); all('dodged', this, p); p.mana = Math.min(MANA, p.mana + 14); if (by && this.mon.has(by.id) && !KINDS[by.kind].boss) by.dizzy = this.T + 1.6; }
   /** Magic. It costs mana, however it was asked for: with the hands, a button or a key. */
   cast(p, i, a, now, price = 1) {
     const s = SPELLS[i]; if (!s || p.state || !num(a) || now < p.cd || now < (p.iced || 0)) return false; const free = p.wild > this.T, cost = s.cost * price; if (!free && p.mana < cost) { if (!p.bot) this.send(p.i, { t: 'ev', k: 'nomana', i }); return false; }
@@ -323,8 +342,8 @@ export class Arena extends Match {
     if (i === 3) { const l = [...this.mon.values()].map((m) => [Math.hypot(m.x - p.x, m.z - p.z), m]).filter(([d, m]) => d < 14 && clear(p.x, p.z, m.x, m.z, this.open)).sort((q, r) => q[0] - r[0]).slice(0, 7).map((q) => q[1]); this.ev({ ...out, ids: l.map((m) => m.id) }); for (const m of l) { m.dizzy = T + 1; this.hit(m, 80 + w * 1.25, p, false); } if (this.duel) this.zapFoe(p, a, 11, 3.2, 30); }
     return true;
   }
-  drink(p) { if (p.potion < 0 || p.state) return; this.note(p, 'drunk'); const k = p.potion; p.potion = -1; if (k === 1) this.p.forEach((q) => { q.fx[1] = this.T + POTIONS[1].secs; }); else p.fx[k] = this.T + POTIONS[k].secs; this.ev({ k: 'gulp', who: p.i, type: k, secs: POTIONS[k].secs }); }
-  pocket(p, k) { if (p.potion >= 0) this.drink(p); p.potion = k; p.sip = this.T + 4; }
+  drink(p) { if (p.potion < 0 || p.state || first('drink', this, p)) return; this.note(p, 'drunk'); const k = p.potion; p.potion = -1; if (k === 1) this.p.forEach((q) => { q.fx[1] = this.T + POTIONS[1].secs; }); else p.fx[k] = this.T + POTIONS[k].secs; this.ev({ k: 'gulp', who: p.i, type: k, secs: POTIONS[k].secs }); }
+  pocket(p, k) { if (first('pocket', this, p, k)) return; if (p.potion >= 0) this.drink(p); p.potion = k; p.sip = this.T + 4; }
   /** Everything that keeps going by itself: the tornado, and people who bounce. */
   magic(dt) {
     const T = this.T, w = this.twist, h = waveHp(this.wave || 1); this.how = 2;
@@ -354,6 +373,7 @@ export class Arena extends Match {
   }
   /** How much of a hit a boss of the waves really feels (see BOSS_SECS). A robot friend only helps out, and the last hit is yours. */
   paced(m, dmg, p) {
+    const own = first('pace', this, m, dmg, p); if (own !== undefined) return own;
     const T = this.T, t = T - m.t0, act = T - (m.actT ?? m.t0) < ACT, us = p.bot && this.p.some((q) => !q.bot), ahead = 1 - t / m.long - m.hp / m.max; if (us) dmg *= 1 - 0.65 * this.good(this.p[1 - p.i]); if (t > m.long) dmg *= 1 + (t - m.long) / m.long * (this.short ? 10 : 3); if (ahead > 0) dmg *= Math.max(T_(m.flat) > T ? 0.2 : 0.06, 1 - ahead * 8);
     const low = KINDS[m.kind].frost ? (m.n === 1 ? (act ? 0.67 : 0) : m.n === 2 ? (act ? 0.34 : 0) : act ? 0.02 : 0) : m.mad ? (act ? 0.02 : 0) : act ? 0.51 : 0.49; return Math.max(0, Math.min(dmg, m.max * 0.12, m.hp - m.max * Math.max(low, us && t < 90 ? 0.04 : 0)));
   }
@@ -365,6 +385,7 @@ export class Arena extends Match {
   /** Doors to elsewhere, and whatever the fair feels like doing next. */
   weird(dt) {
     const T = this.T; for (const p of this.p) { if (p.wild < T) p.heat = Math.max(0, p.heat - dt * 0.35); if (p.state) continue;
+      if (T <= p.warp && WARPS.some((w) => Math.hypot(p.x - w[0], p.z - w[1]) < 1.4)) p.warp = Math.max(p.warp, T + 0.5); // whoever stays on it stays here: first step off, then it takes you again
       if (this.open[1] && T > p.warp) for (const i of [0, 1]) if (Math.hypot(p.x - WARPS[i][0], p.z - WARPS[i][1]) < 0.95) { const o = WARPS[1 - i]; p.warp = T + 4; p.x = o[0]; p.z = o[1]; p.room = 1.5; p.safe = T + 1; this.ev({ k: 'back', who: p.i, x: p.x, z: p.z, warp: 1 }); break; }
       if (this.portal && Math.hypot(p.x - this.portal.x, p.z - this.portal.z) < 1.4) this.shift(this.portal.d, 1); }
     if (this.train || first('still', this)) return; if (this.portal && T > this.portal.till) { const q = this.portal; this.rand() < 0.5 ? this.shift(q.d, 2) : ((this.portal = null), this.ev({ k: 'shut' })); }
@@ -380,16 +401,16 @@ export class Arena extends Match {
   take(p, id, d) {
     if (this.mate(p)) { if (this.T < d.till - 20.4) return; if (!this.p[1 - p.i].state) p = this.p[1 - p.i]; } this.drops.delete(id); this.ev({ k: 'got', id, who: p.i, type: d.type }); const T = this.T; this.note(p, 'gifts'); if (d.type >= GIFT) { for (const q of this.duel ? [p] : this.p) if (!q.bot && q.state < 2) this.gain(q, d.type - GIFT); return; } if (d.type >= POTION) return this.pocket(p, d.type - POTION); this.how = 3;
     if (d.type === 0) this.dbl = T + 25; if (d.type === 1) this.insta = T + 18; if (d.type === 3) for (const q of this.duel ? [p] : this.p) { if (q.state === 1) this.stand(q); if (!q.state) q.hp = q.max; }
-    if (d.type === 2) for (const m of [...this.mon.values()]) if (KINDS[m.kind].boss) this.hit(m, m.max * 0.2, p, false); else if (m.kind !== HEAD) { this.mon.delete(m.id); this.ev({ k: 'die', id: m.id, who: p.i, head: 0, pay: 0 }); for (const q of this.p) this.pay(q, 25); }
+    if (d.type === 2) for (const m of [...this.mon.values()]) if (KINDS[m.kind].boss || m.star) this.hit(m, m.max * 0.2, p, false); else if (m.kind !== HEAD) { this.mon.delete(m.id); this.ev({ k: 'die', id: m.id, who: p.i, head: 0, pay: 0 }); for (const q of this.p) this.pay(q, 25); }
   }
   /** Shops, gates and machines. In a duel the blasters on the walls are free, but take a while to come back. */
   use(p, i) {
     const s = Number.isInteger(i) && SPOTS[i]; if (!s || p.state || Math.hypot(p.x - s.x, p.z - s.z) > 3.2) return;
     if (s.k === 'ride') { if (this.pads['r' + s.r] > this.T || (!this.duel && p.cash < s.cost)) return; if (!this.duel) p.cash -= s.cost; this.ride(p, s.r); return this.me(p.i); }
     if (this.duel) { if (s.k !== 'gun' || this.pads[i] > this.T) return; this.pads[i] = this.T + 20; this.arm(p, s.g); return this.ev({ k: 'use', i, who: p.i, for: 20 }); }
-    const own = p.guns.find((g) => g.g === s.g), cur = p.guns[p.cur]; if (p.cash < s.cost || (s.k === 'gun' && own) || (s.k === 'perk' && p.perks.includes(s.p)) || (s.k === 'gate' && this.open[s.i]) || (s.k === 'oven' && cur.up)) return;
-    p.cash -= s.cost; let won; if (s.k === 'gun') this.arm(p, s.g); if (s.k === 'perk') { p.perks.push(s.p); if (s.p === 0) p.max = p.hp = 200; } if (s.k === 'gate') { this.open[s.i] = true; this.fields = []; } if (s.k === 'oven') cur.up = true;
-    if (s.k === 'box') { const l = [...GUNS.keys()].slice(1, this.old() ? OLD.guns : undefined).filter((g) => !p.guns.some((x) => x.g === g)); won = l[Math.floor(this.rand() * l.length)]; this.arm(p, won); } if (s.k === 'potion') { won = Math.floor(this.rand() * POTIONS.length); this.pocket(p, won); } this.note(p, 'used'); this.ev({ k: 'use', i, who: p.i, won }); this.me(p.i);
+    const own = p.guns.find((g) => g.g === s.g), cur = p.guns[p.cur], cost = first('price', this, p, s) ?? s.cost; if (p.cash < cost || (s.k === 'gun' && own) || yours(p, s, this.full) || (s.k === 'gate' && this.open[s.i])) return;
+    p.cash -= cost; let won; if (s.k === 'gun') this.arm(p, s.g); if (s.k === 'perk') sip(p, s.p); if (s.k === 'gate') { this.open[s.i] = true; this.fields = []; } if (s.k === 'oven') cur.up = cur.up ? +cur.up + 1 : true;
+    if (s.k === 'box') { const l = [...GUNS.keys()].slice(1, this.old() ? OLD.guns : undefined).filter((g) => !p.guns.some((x) => x.g === g)); won = l[Math.floor(this.rand() * l.length)]; this.arm(p, won); } if (s.k === 'potion') { won = first('stall', this, p) ?? Math.floor(this.rand() * POTIONS.length); this.pocket(p, won); } p.bought = true; this.note(p, 'used'); this.ev({ k: 'use', i, who: p.i, won }); this.me(p.i);
   }
   /** Which of your two blasters you would miss the least: the plain old one goes first, a super-sized one last. */
   worst(p) { let i = 0, w = 1e9; p.guns.forEach((q, k) => { const v = GUNS[q.g].tier + (q.up ? 10 : 0) - (k === p.cur ? 0.1 : 0); if (v < w) { w = v; i = k; } }); return i; }
@@ -406,7 +427,7 @@ export class Arena extends Match {
   wound(p, dmg, by) {
     if (p.state || this.T < (p.safe || 0)) return; dmg = first('ouch', this, p, dmg, by) ?? dmg; if (this.chief && !this.full && !p.bot && this.mon.has(this.chief.id) && this.mate(this.p[1 - p.i])) dmg *= 0.6; if (this.mate(p) && this.wave <= leads(this)) { p.hp = Math.max(30, p.hp - 5); p.hurtAt = this.T; return this.ev({ k: 'ouch', who: p.i, x: r2(by?.x ?? p.x), z: r2(by?.z ?? p.z) }); } if (this.mate(p)) dmg *= this.p[1 - p.i].state === 1 ? 0.3 : 0.75; if (this.T < p.duck) { if (this.T > (p.dod || 0)) { p.dod = this.T + 0.5; this.dodge(p, by); } return; } const was = p.hp; p.hp -= dmg * (this.duel || p.wild > this.T ? (p.wild > this.T ? 0.5 : 1) * (this.duel && this.dim === 3 ? 1.3 : 1) : this.kind(p) * DIMS[this.dim].hurt * (this.short ? 0.45 : this.full ? danger(this.wave) : this.wave < 6 ? 0.7 : 1 + Math.max(0, this.wave - 8) * 0.05)); if (this.train && !this.duel) p.hp = Math.max(p.hp, 30); if (this.T < (p.trip || 0) - RIVAL.land) p.hp = Math.max(p.hp, 1); this.note(p, 'hurt'); p.hurtAt = this.T; p.ow = p.hp > 0 ? was - p.hp : 0; if (p.potion >= 0 && p.hp > 0 && p.hp < 38) this.drink(p); this.ev({ k: 'ouch', who: p.i, x: r2(by?.x ?? p.x), z: r2(by?.z ?? p.z) }); if (p.hp > 0) return; p.hp = 0;
     if (this.duel) { p.state = 2; p.back = this.T + 2.6; const o = by && this.p.includes(by) ? by : null; p.proud = false; if (o) { o.score++; o.best++; o.tripAt = 0; o.proud = o.bot && (!o.fell || this.rand() < RIVAL.vain); } this.ev({ k: 'splat', who: p.i, by: o ? o.i : -1, scores: this.p.map((q) => q.score), ...(o && o.score >= SPLATS ? { last: 1 } : {}) }); if (o && o.score === SPLATS - 1) this.ev({ k: 'point', who: this.p[1 - o.i].score === SPLATS - 1 ? -1 : o.i }); if (o && o.score >= SPLATS) this.after(1500, () => this.end()); return; }
-    p.state = 1; p.bleed = BLEED; p.help = 0; p.falls++; p.str = 0; p.fx.fill(0, 0, 1); p.fx.fill(0, 2); this.ev({ k: 'down', who: p.i }); if (!this.up().length) this.after(1800, () => { if (this.up().length) return; if (!this.short && !first('rise', this)) return this.end(); for (const q of this.p) this.stand(q); /* the first evening always gets to its end */ });
+    p.state = 1; p.bleed = BLEED; p.help = 0; p.falls++; p.str = 0; p.fx.fill(0, 0, 1); p.fx.fill(0, 2); this.ev({ k: 'down', who: p.i, ...gather('felled', this, p, by) }); if (!this.up().length) this.after(1800, () => { if (this.up().length) return; if (!this.short && !first('rise', this)) return this.end(); for (const q of this.p) this.stand(q); /* the first evening always gets to its end */ });
   }
   stand(p, by) { p.state = 0; p.hp = p.max; p.safe = this.T + 2.5; p.help = 0; if (by) { by.saves++; this.pay(by, 100); this.note(by, 'saved'); } this.ev({ k: 'stand', who: p.i }); }
 
@@ -446,12 +467,13 @@ export class Arena extends Match {
   /** The very first ones climb out of the ground right in front of you, and everybody far away is in a hurry: nobody waits for the fun to start. */
   waves(T) {
     if (this.next && T >= this.next) {
-      this.next = 0; this.wave++; this.left = this.short ? SHORT.many[this.wave] || 7 : waveSize(this.wave); this.pace = 0; this.waveT = T; for (const p of this.p) if (p.state) { p.state = 0; p.hp = p.max; p.safe = T + 3; const s = STARTS[p.i]; p.x = s[0]; p.z = s[1]; p.room = 1.5; this.ev({ k: 'back', who: p.i, x: p.x, z: p.z }); }
-      if (this.wave === 1) this.left += 3 * (this.real().length - 1); const how = this.plan[Math.min(LAST_WAVE, this.wave)], t = how === 'party' ? this.card('theme') : -1, B = how === 'boss' ? first('boss', this, this.wave) ?? this.bosses[BOSS_WAVES.indexOf(this.wave)] : 0; this.boss = B; if (B) this.pace = T + (this.short ? 0.6 : 1.5); this.theme = THEMES[t] || null; this.party = !!this.theme; this.mini = how === 'mini'; const hello = this.wave === 1 || (this.short && !B) || (this.late && this.wave === LATE.wave); if (this.theme) this.left = Math.round(this.left * this.theme.many); this.ev({ k: 'wave', n: this.wave, boss: B, party: t === 0 ? 1 : 0, of: this.left + (hello ? this.real().length * 3 : 0), ...(t >= 0 ? { theme: t, say: this.theme.say } : {}) }); if (hello) this.greet(); all('begin', this, this.wave); this.sent = this.left + this.mon.size;
+      this.next = 0; this.wave++; this.left = this.short ? SHORT.many[this.wave] || 7 : many(this, waveSize(this.wave)); this.pace = 0; this.waveT = T; for (const p of this.p) if (p.state) { p.state = 0; p.hp = p.max; p.safe = T + 3; const s = STARTS[p.i]; p.x = s[0]; p.z = s[1]; p.room = 1.5; this.ev({ k: 'back', who: p.i, x: p.x, z: p.z }); }
+      if (this.wave === 1) this.left += 3 * (this.real().length - 1); const how = this.plan[this.wave] ?? this.plan[LAST_WAVE], t = how === 'party' ? this.card('theme') : -1, B = how === 'boss' ? first('boss', this, this.wave) ?? this.bosses[BOSS_WAVES.indexOf(this.wave)] : 0; this.boss = B; if (B) this.pace = T + (this.short ? 0.6 : 1.5); this.theme = THEMES[t] || null; this.party = !!this.theme; this.mini = how === 'mini'; const hello = this.wave === 1 || (this.short && !B) || (this.late && this.wave === LATE.wave); if (this.theme) this.left = Math.round(this.left * this.theme.many); this.ev({ k: 'wave', n: this.wave, boss: B, party: t === 0 ? 1 : 0, of: this.left + (hello ? this.real().length * 3 : 0), ...(t >= 0 ? { theme: t, say: this.theme.say } : {}) }); if (hello) this.greet(); all('begin', this, this.wave); this.sent = this.left + this.mon.size;
     }
-    const w = this.wave, duo = BOSS_WAVES.includes(w), crowd = duo ? 3 + (w >> 1) : w < 3 ? 7 : CROWD; if (this.left > 0 && this.mon.size < crowd && T >= (this.pace || 0)) {
+    const w = this.wave, duo = this.plan[w] === 'boss', crowd = duo ? 3 + (w >> 1) : w < 3 ? 7 : CROWD; if (this.left > 0 && this.mon.size < crowd && T >= (this.pace || 0)) {
       this.pace = T + (w <= leads(this) && !duo && this.mon.size < 3 ? 0.6 : Math.max(0.35, 1.7 - w * 0.13) * (this.party ? 0.6 : duo ? 1.9 : 1)); this.left--; const r = this.rand(), l = this.real(), p = l[Math.floor(this.rand() * l.length)]; let k = 0;
-      if (this.boss) { k = this.boss; this.boss = 0; this.pace = T + 6; return void (this.chief = this.spawn(k, first('place', this, p, k, 'boss') || (p && this.sight(p, 8, 13, 1.7)), undefined, { hp: BOSS_HP[BOSS_WAVES.indexOf(w)] * (k === BOSS ? 1.45 : 1), long: this.short ? SHORT.secs : BOSS_SECS[BOSS_WAVES.indexOf(w)], wait: NAME })); } // in plain sight, and he waits while his name is up
+      if (this.boss) { k = this.boss; this.boss = 0; this.pace = T + 6; return void (this.chief = this.spawn(k, first('place', this, p, k, 'boss') || (p && this.sight(p, 8, 13, 1.7)), undefined, { hp: BOSS_HP[BOSS_WAVES.indexOf(w)] * (k === BOSS ? 1.45 : 1), long: this.short ? SHORT.secs : BOSS_SECS[BOSS_WAVES.indexOf(w)], ...first('chief', this, k, w), wait: NAME })); } // in plain sight, and he waits while his name is up
+      if (this.mini && (T - this.waveT > 3.5 || !this.left) && first('mini', this, p)) { this.mini = false; this.miniT = T; return; }
       if (this.mini && (T - this.waveT > 3.5 || !this.left)) { this.mini = false; this.miniT = T; return void this.spawn([0, 1, 2, 5][Math.floor(r * (w < 4 ? 2 : 4))], first('place', this, p, 0, 'mini') || (p && this.sight(p, 7, 11, 1)), this.card('mini'), { wait: 1.6 }); }
       if (this.theme) k = this.theme.kinds[Math.floor(r * this.theme.kinds.length)]; else if (w >= 2 && r > 0.88) k = 5; else if (w >= 6 && r < 0.05 + w * 0.008) k = 2; else if (w >= 4 && r < 0.22) k = 3; else if (w >= 2 && r < 0.42 + w * 0.01) k = 1; this.spawn(k, first('place', this, p, k, 'one') || p && (w === 1 || this.rand() < (w <= POST.wave ? 0.8 : 0.6)) && this.sight(p, 7, 7.5 + this.rand() * 4.5, 0.6, (this.rand() - 0.5) * 0.6)); // most of them climb out where you are looking
     }
@@ -496,7 +518,7 @@ export class Arena extends Match {
     for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const a = list[i], b = list[j]; if (a.kind === BALL || b.kind === BALL || a.apart || b.apart || (a.pile && a.pile === b.pile)) continue; const w = KINDS[a.kind].r * (a.size || 1) + KINDS[b.kind].r * (b.size || 1), dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 0.01; if (d < w) { const f = (w - d) * 0.3 / d; slide(a, -dx * f, -dz * f, 0.36, this.open); slide(b, dx * f, dz * f, 0.36, this.open); } }
   }
   /** Not all at once: early on only one or two may swing at the same person at the same time, the others wait and pull faces. */
-  turn(m, p, all) { const w = this.wave, most = w < 2 ? 1 : w < 4 ? 2 : w < 7 ? 3 : 99; if (this.duel || most > 9) return true; let n = 0; for (const o of all) if (o !== m && o.hold > 0 && o.at === p && this.mon.has(o.id)) n++; return n < most; }
+  turn(m, p, all) { const f = first('turn', this, m, p, all); if (f !== undefined) return f; const w = this.wave, most = w < 2 ? 1 : w < 4 ? 2 : w < 7 ? 3 : 99; if (this.duel || most > 9) return true; let n = 0; for (const o of all) if (o !== m && o.hold > 0 && o.at === p && this.mon.has(o.id)) n++; return n < most; }
   // ---- Grumpy Frost ----
   /** The boss himself. First he rolls snowballs, then he also stamps (icicles), and in the end he has lost his head. */
   frost(m, dt, best, ux, uz, d, see, alive) {
@@ -585,10 +607,10 @@ export class Arena extends Match {
     }
     const idle = mate && this.lets(p);
     if (p.state === 0 && T > (p.box || 0) && !idle) { p.box = T + 0.7; let n = 0, close = null; for (const m of this.mon.values()) { const q = Math.hypot(m.x - p.x, m.z - p.z); if (q < 2.3 && !m.glad && T_(m.air) < T) close = m; if (q < 7 && m.wait <= 0) n++; } if (this.duel && !o.state && Math.hypot(o.x - p.x, o.z - p.z) < 2.4) close = o; const face = close || foe; if (close && !shy && this.rand() < 0.5) { p.box = T + 1.3; this.punch(p, { m: ['jab', 'hook', 'upper'][Math.floor(this.rand() * 3)], s: this.rand() < 0.5 ? -1 : 1, a: Math.atan2(-(close.x - p.x), -(close.z - p.z)) }, now); } else if (face && p.mana > (this.duel ? 70 : 85) && (n > 3 || this.duel) && this.rand() < (this.duel ? 0.12 : 0.35)) this.cast(p, Math.floor(this.rand() * 4), Math.atan2(-(face.x - p.x), -(face.z - p.z)), now); }
-    const s = p.guns[0]; if (!this.duel) { const best = [0, 0, 0, 1, 1, 1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3][this.wave] || 0; if (s.g !== best) { s.g = best; s.mag = GUNS[best].mag; } s.up = this.wave > 10; } if (!s.mag) this.reload(p, now); if (foe !== p.eye) { p.eye = foe; p.look = T + (this.duel ? 0.55 : 0.35); }
+    const s = p.guns[0]; if (!this.duel) { const best = [0, 0, 0, 1, 1, 1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3][Math.min(15, this.wave)] || 0; if (s.g !== best) { s.g = best; s.mag = GUNS[best].mag; } s.up = this.wave > 10; } if (!p.guns[p.cur].mag) this.reload(p, now); /* the one in his hand: it may be a present */ if (foe !== p.eye) { p.eye = foe; p.look = T + (this.duel ? 0.55 : 0.35); }
     if (!foe || idle || T < p.look || T < (p.pull || 0)) return; p.yaw = Math.atan2(-(foe.x - p.x), -(foe.z - p.z)); const human = foe === o, gap = this.duel && !o.bot ? o.score - p.score : 0; p.pull = T + (this.duel ? (o.bot ? 0.34 : Math.max(0.2, Math.min(0.5, 0.36 - 0.04 * gap))) : 0.26);
     const lucky = !shy && this.rand() < (mate ? first('lucky', this, p) ?? 1 : 1) * (human ? (o.bot ? 0.42 : aimOf(gap, p.mood)) : 0.75 - 0.45 * Math.min(1, Math.max(0, this.wave - 4) / 3) * this.good(o)); // once you are good at it, the friend leaves most of it to you
-    this.fire(p, { a: p.yaw, h: lucky ? [[human ? 'p' : foe.id, this.rand() < 0.12 ? 1 : 0]] : [] }, now);
+    this.fire(p, { a: p.yaw, x: foe.x, z: foe.z, h: lucky ? [[human ? 'p' : foe.id, this.rand() < 0.12 ? 1 : 0]] : [] }, now);
   }
   /** Which way the rival steps aside: to and fro, and never out of your picture for long. 1 = to your left. */
   sidle(p, o) {
@@ -613,9 +635,16 @@ export class Arena extends Match {
   outcome(i) { return this.duel ? null : this.saved || this.wave >= (this.late ? LATE.win : 5) ? 'win' : 'lose'; }
   /** What you nearly got to see: the next boss, and how many waves away. */
   ahead_() { const i = BOSS_WAVES.findIndex((w) => w >= this.wave); return i < 0 ? null : { boss: this.bosses[i], name: KINDS[this.bosses[i]].name, in: BOSS_WAVES[i] - this.wave }; }
+  /** How it stands: what the card says. */
+  sum() {
+    const [a, b] = this.p; return { t: 'end', scores: [a.score, b.score], winner: this.duel ? (a.score === b.score ? -1 : a.score > b.score ? 0 : 1) : -2, wave: this.wave, saved: !!this.saved, ...(this.short ? { short: 1 } : {}), ...(this.late ? { late: 1 } : {}), ...(this.duel || this.saved ? {} : { next: this.ahead_() }), ...gather('over', this), stats: this.p.map((p) => ({ best: p.best, perfect: p.perfect, supers: p.saves, falls: p.falls })) };
+  }
+  /** Is the result settled already? */
+  get banked() { return !!this.full && !!this.saved && !this.over; }
+  /** Somebody has gone for good: may a robot take their place, and the night goes on? True: it does. */
+  takes(i) { return this.live && !this.over && first('takes', this, i) === true; }
   end() {
-    if (this.over) return; const [a, b] = this.p;
-    this.all({ t: 'end', scores: [a.score, b.score], winner: this.duel ? (a.score === b.score ? -1 : a.score > b.score ? 0 : 1) : -2, wave: this.wave, saved: !!this.saved, ...(this.short ? { short: 1 } : {}), ...(this.late ? { late: 1 } : {}), ...(this.duel || this.saved ? {} : { next: this.ahead_() }), ...gather('over', this), stats: this.p.map((p) => ({ best: p.best, perfect: p.perfect, supers: p.saves, falls: p.falls })) }); this.stop(); this.onEnd();
+    if (this.over) return; this.all(this.sum()); this.stop(); this.onEnd();
   }
 }
 void PERKS;

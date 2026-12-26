@@ -1,0 +1,21 @@
+.ar-pick{position:absolute;left:50%;top:max(25%,172px);translate:-50% 0;width:min(780px,calc(100% - 20px));display:none;z-index:1;text-align:center}.ar-pick.on{display:block;animation:arend .3s steps(5,end)}
+.ar-pick p{margin:0 0 8px;font:400 2.1rem/1 var(--disp);color:var(--sun);-webkit-text-stroke:.18em var(--ink);paint-order:stroke fill}.ar-pick p b{display:inline-block;min-width:1.4em;font-weight:400;color:var(--paper)}
+.ar-pick>div{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.ar-pick button{position:relative;pointer-events:auto;touch-action:manipulation;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:12px 10px 16px;overflow:hidden;color:var(--ink);background:var(--paper);border:5px solid var(--ink);border-radius:26px 20px 28px 18px;box-shadow:0 6px 0 var(--ink);-webkit-text-stroke:0}
+.ar-pick button:hover{background:#fff0c2}.ar-pick button.ok{background:var(--sun)}.ar-pick svg{width:84px;height:84px;flex:none}.ar-pick button span{position:relative;display:block}.ar-pick button b{display:block;font:400 1.6rem/1.05 var(--disp)}.ar-pick button i{display:block;margin-top:5px;font-style:normal;font-weight:700;font-size:1.02rem;line-height:1.2}
+.ar-pick button u{position:absolute;left:0;right:0;bottom:0;height:10px;background:#2fc24b;transform:scaleX(0);transform-origin:0 50%}.ar-pick kbd{position:absolute;right:8px;top:8px;display:none}.ar[data-in=keys] .ar-pick kbd{display:block}
+.ar.over .ar-pick,.ar.over .ar-own,.ar.picking .ar-own{display:none}.ar.picking .ar-late.ar-ready{display:none!important}.ar.picking .ar-ask,.ar.picking .ar-sign,.ar.picking .ar-folk,.ar.picking .ar-tag{visibility:hidden}
+.ar-own{display:flex;gap:3px}.ar-own svg{width:32px;height:32px;padding:3px;background:var(--paper);border:3px solid var(--ink);border-radius:9px}
+@media (max-width:600px){.ar-pick{top:calc(210px + var(--st))}.ar-pick>div{grid-template-columns:1fr;gap:8px}.ar-pick button{flex-direction:row;text-align:left;gap:12px;padding:7px 12px 10px;min-height:78px}.ar-pick svg{width:58px;height:58px}.ar-pick button b{font-size:1.5rem}.ar-pick p{font-size:1.8rem}.ar-own{position:absolute;top:186px;left:0}.ar-own svg{width:25px;height:25px;padding:2px}}
+@media (max-height:560px){.ar-pick{top:calc(92px + var(--st));width:min(700px,calc(100% - 20px))}.ar-pick p{font-size:1.4rem;margin-bottom:5px}.ar-pick svg{width:46px;height:46px}.ar-pick button{padding:6px 8px 13px;gap:3px;border-width:4px}.ar-pick button b{font-size:1.25rem}.ar-pick button i{font-size:.92rem;margin-top:2px}.ar-own svg{width:24px;height:24px;padding:2px}}
+.ar:has(.ar-pick.on) .ar-word{visibility:hidden}
+/* a low screen: what you carry and the spell stand in the corner, and never under the card for swapping */
+@media (max-height:560px){.ar[data-in=keys] .ar-low,.ar[data-in=hand] .ar-low{left:auto;right:calc(36px + var(--sr));translate:0}}
+/* with a keyboard the button for the next wave stands beside the spell, not on the card in the middle */
+@media (min-width:920px) and (min-height:561px) and (max-height:860px){.ar[data-in=keys] .ar-late.ar-ready{left:calc(50% + 130px);translate:0;bottom:calc(34px + var(--sb))}}
+@media (max-width:919px) and (min-height:561px) and (max-height:860px){.ar[data-in=keys] .ar-late.ar-ready{bottom:auto;top:calc(146px + var(--st));left:12px;translate:0;min-height:46px;padding:7px 14px 8px;font-size:1.2rem}}
+@media (max-height:560px){.ar[data-in=touch] .ar-ask{left:calc(50% - 64px)}}
+@media (min-width:601px) and (max-width:980px) and (min-height:561px){.ar-own{position:absolute;top:202px;left:0}}
+@media (min-width:981px) and (min-height:561px) and (max-height:860px){.ar[data-in=touch] .ar-late.ar-ready{left:calc(50% - 60px);bottom:calc(34px + var(--sb))}}
+/* a low screen with a keyboard: the next wave stands at the top, as with a thumb, not in the middle of the picture */
+@media (max-height:560px){.ar[data-in=keys] .ar-late.ar-ready{bottom:auto;top:calc(40px + var(--st));min-height:44px;padding:6px 14px 7px;font-size:1.1rem}.ar .ar-boss{width:43vw}.ar-b.swap{bottom:calc(120px + var(--sb))}}
+@media (max-width:480px) and (min-height:561px){.ar[data-in=keys] .ar-ready kbd{display:none}.ar .ar-fz svg{height:26px}}

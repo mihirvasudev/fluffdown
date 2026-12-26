@@ -39,6 +39,10 @@ test('the mirror says what is wrong, in words of the same size', () => {
   for (const [g, l] of Object.entries(WAYS)) for (const [id] of PLAN[g]) for (const w of l) for (const f of [0, 0.05, 0.2, 0.9]) for (const h of [[], [{ y: 0 }], [{ y: -5 }, { y: 0 }]]) for (const b of [true, false]) { const t = tip(id, w, s({ face: f, hands: h, body: b, dark: !f })); if (t) short(t, id); }
 });
 
+test('the magic lesson teaches the push, which also works with something in the pocket', () => {
+  assert.equal(words('magic', 'cam'), 'Push both hands!'); const s = { dark: false, face: 0.2, turn: 0, lean: 0, dir: 1, both: false, body: false }; assert.equal(tip('magic', 'cam', { ...s, hands: [{ y: 0 }, { y: 0 }] }), 'Push faster!');
+});
+
 test('things are put where you can see them and walk to them', () => {
   for (const open of [[false, false], [true, true]]) { const t0 = performance.now(), p = stage(open); assert.ok(performance.now() - t0 < 400, 'too slow'); assert.ok(!blocked(p.x, p.z, 0.6, open)); for (const o of [-0.5, 0, 0.5]) { const [x, z, d] = spot(p, p.yaw + o, 5, open); assert.ok(d > 4, `only ${d}`); assert.ok(!blocked(x, z, 0.5, open) && clear(p.x, p.z, x, z, open)); } }
   assert.ok(aside(0.37) > 0.37 && aside(0.37) < 0.7); assert.ok(aside(1.3) <= 1.12); assert.ok(Math.abs(wrap(7)) <= Math.PI); assert.deepEqual(ahead({ x: 1, z: 1 }, 0, 2).map(Math.round), [1, -1]);

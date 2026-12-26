@@ -44,7 +44,7 @@ export function relay({ id, secret, home, line = home, port, proxy = false, max 
     /** Everyone is here: now there is a referee. */
     open() {
       let r, winner = null; const m = this.ref = referee({ game: this.game, song: this.song, wait: this.wait, lead: this.lead, delay: (i) => this.seats[i]?.lag.ms ?? null, send: (i, x) => {
-        if (x.t === 'start' && !this.began) { this.began = true; tellHome({ t: 'began', m: this.id }); } if (x.t === 'end') { winner = x.winner; if (this.left !== undefined) x = { ...x, gone: this.left }; }
+        if (x.t === 'start' && !this.began) { this.began = true; tellHome({ t: 'began', m: this.id }); } if (x.t === 'end') { winner = x.winner; if (this.left !== undefined) x = { ...x, gone: this.left }; } if (x.k === 'saved' && m.banked && !this.told) { this.told = true; tellHome({ t: 'won', m: this.id }); }
         if (i && this.bot) r?.hear(x); else this.tapes[i].say(this.seats[i]?.ws, x);
       }, onEnd: () => { const w = m.p.map((_, i) => m.outcome?.(i) ?? null); this.finish({ s: m.p.map((p) => p.score), b: m.p.map((p) => p.best), w, win: winner }); } });
       if (this.bot) r = this.robot = new Robot(m, this); this.ready.forEach((x, i) => x && m.setReady(i));
@@ -67,7 +67,8 @@ export function relay({ id, secret, home, line = home, port, proxy = false, max 
     /** Seat s is empty for good before the end. If the other one is not behind, that is a result. Otherwise the game stops, and home says what happens next: before the start it knows whether they are still around.
         quit: they chose to. That is free if the other one's line is broken. free: they blocked or reported the other one, who gets nothing for it. */
     end(s, quit, free) {
-      if (this.over || this.shut || this.lost) return; if (this.began && !this.bot && !free && !(quit && this.out[1 - s])) { this.left = s; this.chose = !!quit; if (settle(this.ref, s, GAMES[this.game].team)) return; } this.lost = true; const cut = !quit; quit ||= this.began; this.ref?.stop(); this.robot?.stop(); const last = link.up ? this.home !== link.was : quit; // home was restarted since this match began, so it cannot say anything about it
+      if (this.over || this.shut || this.lost || (this.sub && s === this.left)) return; if (this.began && !this.bot && !this.sub && !free && this.ref.takes?.(s)) { this.left = s; this.chose = !!quit; this.sub = true; return tellHome({ t: 'sub', m: this.id, s, cut: !quit }); } /* a robot takes the seat, and the night goes on */ if (this.began && !free && this.ref.banked) return this.ref.end(); // it was settled already
+      if (this.began && !this.bot && !this.sub && !free && !(quit && this.out[1 - s])) { this.left = s; this.chose = !!quit; if (settle(this.ref, s, GAMES[this.game].team)) return; } this.lost = true; const cut = !quit; quit ||= this.began; this.ref?.stop(); this.robot?.stop(); const last = link.up ? this.home !== link.was : quit; // home was restarted since this match began, so it cannot say anything about it
       tellHome({ t: quit ? 'quit' : 'gone', m: this.id, s, cut, began: this.began }); if (last) { for (const o of this.seats) if (o) post(o.ws, { t: 'left' }); this.close(DONE); } else this.bye = setTimeout(() => this.close(HOME), 6000);
     }
     close(code) { if (this.shut) return; this.shut = true; clearTimeout(this.cap); clearTimeout(this.bye); this.out.forEach(clearTimeout); this.ref?.stop(); this.robot?.stop(); courts.delete(this.id); dead.use(this.id); for (const c of this.seats) if (c) { c.court = null; c.ws.close(code); } }

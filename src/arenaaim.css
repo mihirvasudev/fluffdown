@@ -1,0 +1,7 @@
+/* the circle: here are only its words, all that is drawn lies in the last pass of the world (src/arenaaimgl.js) */
+.ar-x{position:absolute;left:0;top:0;width:0;height:0;z-index:1}.aim{position:absolute;left:0;top:0}
+.aim b{position:absolute;left:0;top:0;font:400 1.7rem/1 var(--disp);color:var(--paper);-webkit-text-stroke:.2em var(--ink);paint-order:stroke fill;white-space:nowrap;font-variant-numeric:tabular-nums}.aim .am-yum{color:var(--sun);font-size:2.4rem;width:140px;margin:-20px -70px;top:112px;text-align:center;opacity:0}
+.aim .am-sum{opacity:0}.aim .am-sum.on{opacity:1;z-index:2}.aim .am-sum.head{color:var(--sun)}.aim .am-sum.weak{color:#ff9a7a}
+.aim .am-row{opacity:0;right:27px;left:auto;top:54px;font-size:1.25rem;transform-origin:50% 50%}.aim .am-row.on{opacity:1}.aim .am-row.flip{right:auto;left:27px}.aim .am-row[data-l="1"]{color:var(--sun);font-size:1.4rem}.aim .am-row[data-l="2"]{color:#ffa24a;font-size:1.6rem}.aim .am-row[data-l="3"]{color:#ff7ac8;font-size:1.9rem}.aim .am-row:is([data-l="4"],[data-l="5"]){color:#8dfcff;font-size:2.2rem}
+.aim.far .am-row{top:66px}.aim:is([data-re="1"],[data-re="2"]) .am-row{margin-right:14px}.aim:is([data-re="1"],[data-re="2"]) .am-row.flip{margin:0 0 0 14px}
+.aim.am-off .am-row{visibility:hidden}

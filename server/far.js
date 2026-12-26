@@ -21,10 +21,11 @@ class Remote {
 }
 
 export class Far {
+  /** sub(remote, seat, cut): that player has gone, a robot sits there now and the match goes on. */
   /** home(d, remote): carry on here. done(d, remote): it finished, scores are in remote.p. quit(c, remote): that player left. */
-  constructor({ list, secret, home, done, quit }) {
+  constructor({ list, secret, home, done, quit, sub = () => {} }) {
     this.on = list.length > 0 && goodSecret(secret); if (list.length && !this.on) console.error('RELAYS is set but RELAY_SECRET is missing or too short: every match stays here');
-    Object.assign(this, { list: this.on ? list : [], secret, home, done, quit, games: new Map(), lines: new Set(), used: new Once(), boot: newId(), rules: this.on ? rules() : '' }); this.wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+    Object.assign(this, { list: this.on ? list : [], secret, home, done, quit, sub, games: new Map(), lines: new Set(), used: new Once(), boot: newId(), rules: this.on ? rules() : '' }); this.wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
     if (this.on) setInterval(() => { for (const l of this.lines) { if (Date.now() - l.heard > 12000) l.ws.terminate(); else l.ws.ping(); } }, 3000).unref();
   }
   /** Is this seat of a match taken, as far as the match server has told us? Then it goes on, whatever happens to the line to us. */
@@ -92,6 +93,7 @@ export class Far {
     if (x.t === 'out') m.out[s] = x.on === true; // their line is broken and their seat is being kept
     if (x.t === 'ms') m.d.ps.forEach((c, i) => this.check(c?.real || c, l.id, x.ms?.[i]));
     if (x.t === 'gone') { m.began ||= x.began === true; if (x.s === -1) this.back(m); else { m.off[s] = true; this.gone(m, s); } }
+    if (x.t === 'won') m.banked = true; if (x.t === 'sub') this.sub(m, s, x.cut === true);
     if (x.t === 'quit') this.quit(m.d.ps[s], m, x.cut === true);
   }
   /** The match server measures the delay too, all through the match, and tells us the best it ever saw: one slow moment proves nothing. If a page's own number was far too good, we use the real one; do that twice and we stop listening to it for a while. */

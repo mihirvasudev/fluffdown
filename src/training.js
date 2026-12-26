@@ -38,7 +38,7 @@ function demo(id, t, d, n, x) {
   if (id === 'hand') { const w = Math.sin(t * 2.6); up(p, 0, 112 + w * 10, 168 + w * 16); p[2] = 0.5; p[5] = 0.6; p[32] = 2; p[28] = w * 0.15; }
   if (id === 'walk') { x.near = k; x.tip = k * 0.42; up(p, 0, 35, 105 + 40 * Math.sin(t * 9)); up(p, 6, 35, 105 + 40 * Math.sin(t * 9 + 1)); p[5] = p[11] = 0.7; }
   if (id === 'punch' || id === 'box') { const j = (t * 1.5) % 1, e = j < 0.16 ? j / 0.16 : Math.max(0, 1 - (j - 0.16) / 0.34), o = Math.floor(t * 1.5) % 2 ? 0 : 6, q = o ? 1 : -1; for (const a of [0, 6]) { p[a] = (a ? -1 : 1) * 0.3; p[a + 1] = -0.7; p[a + 2] = 0.35; p[a + 3] = 0; p[a + 4] = 0.75; p[a + 5] = 0.6; } p[o] = mix(-q * 0.3, -q * 0.12, e); p[o + 1] = mix(-0.7, 0.02, e); p[o + 2] = mix(0.35, 1, e); p[o + 4] = mix(0.75, 0.04, e); p[o + 5] = mix(0.6, 1, e); p[26] = q * -0.5 * e; p[32] = p[33] = 1; x.near = e * 0.35; }
-  if (id === 'magic') { const b = Math.min(1, k * 1.2); up(p, 0, mix(30, 142, b), mix(60, 172, b)); up(p, 6, mix(30, 142, b), mix(60, 172, b)); p[32] = p[33] = 2; p[31] = b * 0.2; }
+  if (id === 'magic') { for (const a of [0, 6]) { const q = a ? -1 : 1; up(p, a, 48, 160); for (const [j, v] of [[0, q * 0.15], [1, 0.05], [2, 1], [3, -q * 0.1], [4, 0.05], [5, 1]]) p[a + j] = mix(p[a + j], v, k); } p[32] = p[33] = 2; x.near = k * 0.3; } // beside the shoulders, and then both at you
   if (id === 'block') { for (const a of [0, 6]) { const q = a ? -1 : 1; p[a] = q * 0.25; p[a + 1] = -0.45; p[a + 2] = 0.85; p[a + 3] = -q * 0.28; p[a + 4] = 0.95; p[a + 5] = 0.2; } p[32] = p[33] = n ? 2 : 1; }
   if (id === 'dodge') { p[30] = -k; x.roll = 0.3 * k; p[31] = -0.35 * k; }
   if (id === 'blast') { if (n) { for (const a of [0, 6]) { const q = a ? -1 : 1; p[a] = q * 0.15; p[a + 1] = mix(-0.8, 0.05, k); p[a + 2] = mix(0.1, 1, k); p[a + 3] = -q * 0.1; p[a + 4] = 0.05; p[a + 5] = 1; } p[32] = p[33] = 2; } else { up(p, 0, 38, 70); up(p, 6, 38, 70); p[0] += 0.02 * Math.sin(t * 60); p[31] = -0.35; p[32] = p[33] = 1; } }
@@ -179,6 +179,7 @@ export class Training {
     if ((T.motion?.amount || 0) > 0.05) this.quickT = now; if (n < (this.handN || 0) && now - (this.quickT || -1e9) < 400) this.leftT = now; this.handN = n;
   }
   fairFrame(dt) {
+    this.G.pushOnly = this.C.id === 'magic'; // here one learns the sign that always works, also with something in the pocket
     const { C, G, t } = this, p = G.me, id = C.id, trying = C.state === 'try' || C.state === 'help', helping = C.state === 'help', H = this.app.tracker.hands; if (helping) this.helpT += dt; G.hintT = 0;
     // Feet only when it is about feet: nobody should end up behind a stall while they learn to look.
     if (id === 'walk' && trying) this.home = null; else { this.home ||= [p.x, p.z]; [p.x, p.z] = this.home; }
@@ -188,7 +189,7 @@ export class Training {
     if (this.ducks) { const cam = this.W.cam, c = G.cross || { x: 0, y: 0 }, asp = cam.aspect; let best = null, bd = 0.24; for (const q of this.ducks) { if (q.dead) continue; const u = cl((t - q.born) / 0.45, 0, 1); q.wob = Math.max(0, (q.wob || 0) - dt * 5); q.o.scale.setScalar(u < 1 ? ease(u) * 1.15 : 1 + 0.18 * q.wob); q.o.position.y = q.lift * ease(u) + 0.08 * Math.sin(t * 3 + q.i * 2); q.o.rotation.set(0, Math.atan2(p.x - q.o.position.x, p.z - q.o.position.z) + 0.25 * Math.sin(t * 2 + q.i), 0.5 * q.wob * Math.sin(t * 40)); q.at.copy(q.o.position); q.at.y += 0.55; q.at.project(cam); if (q.at.z > 1 || u < 1) continue; const d = Math.hypot((q.at.x - c.x) * asp, q.at.y - c.y) / Math.max(0.7, Math.min(1.2, asp)); if (d < bd) { bd = d; best = q; } }
       if (trying && this.stepT > 0.55) { const auto = helping ? this.ducks.find((q) => !q.dead) : best; if (auto && !(this.shotT > t)) { this.shotT = t + 0.13; this.app.audio.fx('popper'); this.beam(auto); this.hitDuck(auto); } } }
     if (this.cake && !this.cake.dead) { const q = this.cake, u = cl((t - q.born) / 0.5, 0, 1); q.o.scale.setScalar(ease(u)); q.cake.rotation.y = t * 1.6; q.cake.position.y = 0.55 + 0.12 * Math.sin(t * 3); q.o.children.at(-1).material.uniforms.t.value = t; const dx = q.o.position.x - p.x, dz = q.o.position.z - p.z, d = Math.hypot(dx, dz) || 1; if (helping) { const k = Math.min(1, dt * 3.4); q.o.position.x -= dx * k; q.o.position.z -= dz * k; } if (trying && d < 1.7 && this.stepT > 0.5) this.eatCake(); }
-    if (id === 'magic' && C.state === 'try' && this.R.spells && H?.both && this.stepT > 0.4) { if (!(this.castT > t)) { this.castT = t + 0.6; this.later(140, () => this.R.spells && G.magicNext?.()); } } // if the game itself does not listen for two hands yet
+    if (id === 'magic' && C.state === 'try' && this.R.spells && H?.both && H.spent && this.stepT > 0.4) { if (!(this.castT > t)) { this.castT = t + 0.6; this.later(140, () => this.R.spells && G.magicNext?.()); } } // if the game itself does not listen for two hands yet
     if (id === 'punch' && C.state === 'try' && this.stepT > 3) { const m = [...this.R.mon.values()][0]; if (!m) this.setup(); }
     this.coach(dt);
   }

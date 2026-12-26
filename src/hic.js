@@ -94,7 +94,7 @@ export class Hic {
     for (let i = 0; i < 2; i++) { const o = this.loan.take(this.fig(i)); o.position.y += y; o.scale.x *= wide; o.scale.y *= up; o.scale.z *= wide; } for (const c of (this.crowd ||= this.folk())) { this.loan.take(c); c.position.y += y * 0.9 - b * 0.06; }
   }
   /** The people who watch. */
-  folk() { if (this.zombies) { const { k, hats } = this.g.F.horde; return [...k, ...hats].map((x) => x.im); } const l = []; this.W.scene.traverseVisible((o) => { if (o.isInstancedMesh && o.geometry.attributes.ph) l.push(o); }); return l; }
+  folk() { if (this.zombies) { return this.g.F.horde.k.map((x) => x.im); } const l = []; this.W.scene.traverseVisible((o) => { if (o.isInstancedMesh && o.geometry.attributes.ph) l.push(o); }); return l; }
   hic(again) { if (this.g.doze?.on) this.g.stir(); /* everybody wakes up */ if (!again && this.g.link.bot && !FORCE) remember(this.id); this.app.audio.toy('hic'); this.knock(); if (!again || !this.mum) this.word(); /* mum: the referee has something to say at this very moment */ for (const e of document.querySelectorAll('#hud .who')) e.animate([{ opacity: 0 }, { opacity: 0, offset: 0.9 }, { opacity: 1 }], { duration: 1500 }); /* names over the heads are hidden for a moment */ this.up(); }
   /** Nobody stays on the floor, and a scene of a rival stops. */
   up() { const { fall, show } = this.g; for (const a of this.av) if (a.tum) a.tum.t = Math.max(a.tum.t, a.tum.secs - 0.2); if (Array.isArray(fall)) for (const f of fall) f.up?.(); show?.stop?.(0.25); }

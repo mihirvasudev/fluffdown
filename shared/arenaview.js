@@ -2,6 +2,7 @@
 import { BODY, HOLES, areas, blocked, clear, slide } from './fair.js';
 import { POST, mind, roomy } from './arenafriend.js';
 import { KINDS } from './arena.js';
+import { about } from './arenarun.js';
 /** half: how far to the side an upright phone shows, in radians. pause, soon, breath, least, soonest, first: seconds for the breaks between waves, few: a count. gone, rest, hunt: for the last ones of a wave. again, still, wild: seconds until somebody gets a new place in view, spin: radians a second. here: the share of places in view. */
 export const VIEW = { half: 0.37, pause: 4.5, short: 2.9, soon: 2.5, breath: 1.2, gone: 1, again: 1.2, still: 0.8, wild: 1.2, spin: 1.5, here: 0.85, least: 10.5, rest: 2, hunt: 8, few: 3, soonest: 0.15, first: 0.6 };
 /** Numbers of the extra figure. first, alone, peace, dash, flee: seconds, turn: radians, speed: metres a second, pay, just: points. */
@@ -66,7 +67,7 @@ export const hooks = {
   begin(a) { a.breakT = a.boxAt = 0; },
   clear(a, w) { if (special(a)) return; a.breakT = a.bareT = a.T; if (!a.old(2) && a.plan[w] !== 'boss') a.boxAt = a.T + BOX.first; },
   step(a, dt) {
-    if (special(a) || !a.wave) return; const T = a.T; if (a.next && a.next !== Infinity && a.breakT) { if (a.boxAt && T >= a.boxAt) { a.boxAt = 0; boxes(a); } if (a.mon.size) a.bareT = T; else if (!a.boxAt && !a.full) a.next = Math.min(a.next, Math.max(a.breakT + VIEW.soon, a.bareT + VIEW.breath)); } if (a.short && !a.left && !a.next && !a.chief && T - a.waveT < VIEW.least) { a.left++; a.sent++; } const soon = a.wave === 1 && !a.short ? VIEW.first : VIEW.soonest; if (a.left > 0 && !a.boss && !a.next && a.pace > T + soon && !(a.restT > T) && [...a.mon.values()].filter((m) => !m.box).length < (a.full ? 2 : a.plan[a.wave] !== 'boss' && (a.wave > 1 || a.short) ? VIEW.few : 1)) a.pace = T + soon; comeback(a, dt); for (const p of a.p) if (a.mate(p) && !p.state && !a.p[1 - p.i].state) roomy(p, a.p[1 - p.i], dt, a.open);
+    if (special(a) || !a.wave) return; const T = a.T; if (a.next && a.next !== Infinity && a.breakT) { if (a.boxAt && T >= a.boxAt) { a.boxAt = 0; boxes(a); } if (a.mon.size) a.bareT = T; else if (!a.boxAt && !a.full) a.next = Math.min(a.next, Math.max(a.breakT + VIEW.soon, a.bareT + VIEW.breath)); } if (a.short && !a.left && !a.next && !a.chief && T - a.waveT < VIEW.least) { a.left++; a.sent++; } const soon = a.wave === 1 && !a.short ? VIEW.first : VIEW.soonest; if (a.left > 0 && !a.boss && !a.next && a.pace > T + soon && !(a.restT > T) && [...a.mon.values()].filter((m) => !m.box).length < (a.full ? about(a) : a.plan[a.wave] !== 'boss' && (a.wave > 1 || a.short) ? VIEW.few : 1)) a.pace = T + soon; comeback(a, dt); for (const p of a.p) if (a.mate(p) && !p.state && !a.p[1 - p.i].state && !a.guide) roomy(p, a.p[1 - p.i], dt, a.open);
   },
   move(a, m, dt) {
     const b = m.box; if (!b) return undefined; const T = a.T; m.wait = 1; m.st = T; m.air = m.ice = m.flat = m.reel = m.snowed = m.dizzy = 0; const l = players(a), p = l.includes(b.p) ? b.p : l[0];

@@ -6,7 +6,9 @@ document.addEventListener('visibilitychange', hold);
 /** Dancing never touches the glass, so without this the screen would dim mid-song. */
 export function stayAwake(on) { want = on; if (on) hold(); else { lock?.release().catch(() => {}); lock = null; } }
 export function goFull() { if (isPhone && !document.fullscreenElement && !matchMedia('(display-mode:fullscreen),(display-mode:standalone)').matches) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); }
-export const buzz = (ms) => { if (isPhone) navigator.vibrate?.(ms); };
+/** Only where the device can, and never for people who asked for less motion. A long pattern is not cut short by a small tap. */
+let till = 0; const calm = matchMedia('(prefers-reduced-motion:reduce)');
+export const buzz = (ms) => { if (!isPhone || calm.matches || !navigator.vibrate) return; const t = performance.now(), long = Array.isArray(ms); if (!long && ms < 45 && t < till) return; if (long) till = t + ms.reduce((a, b) => a + b, 0); navigator.vibrate(ms); };
 /** Whole body: one hand clearly above the shoulder. Bare hand: a still, open palm. */
 export const raised = (t) => (t.see === 'hand' ? !!t.hands?.guard : t.ok && [0, 6].some((o) => t.pose[o + 1] > 0.4 && t.pose[o + 4] > 0.6));
 /** Press a button by holding a hand up. The hand has to come down first, so a victory pose never counts. */

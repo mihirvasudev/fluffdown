@@ -43,7 +43,7 @@ const soon = (fn) => (globalThis.requestIdleCallback ? requestIdleCallback(fn, {
 export class Audio {
   constructor() { this.songs = {}; this.shots = {}; this.have = new Set(); this.missed = []; this.packs = new Map(); this.tries = {}; this.busy = 0; this.later = new Map(); this.want = 'menu'; this.on = false; this.playing = null; this.kickT = -9; this.bands = new Float32Array(16); this.vol = 1; if (browser) setTimeout(() => this.prime(), 700);
     // A sound is never worth a stopped game: whatever goes wrong in here is told (src/oops.js) and stays in here. levels() and kickNow() are asked for every picture.
-    for (const k of ['unlock', 'setVolume', 'need', 'more', 'play', 'attach', 'stop', 'tick', 'flinch', 'say', 'fx', 'toy', 'hush', 'levels', 'kickNow']) { const f = this[k]; this[k] = (...a) => { try { return f.apply(this, a); } catch (e) { oops(e); return k === 'levels' ? this.bands : k === 'kickNow' ? 0 : undefined; } }; }
+    for (const k of ['unlock', 'setVolume', 'need', 'more', 'play', 'attach', 'stop', 'tick', 'flinch', 'say', 'fx', 'toy', 'hush', 'mood', 'levels', 'kickNow']) { const f = this[k]; this[k] = (...a) => { try { return f.apply(this, a); } catch (e) { oops(e); return k === 'levels' ? this.bands : k === 'kickNow' ? 0 : undefined; } }; }
     for (const k of ['say', 'fx', 'toy']) { const f = this[k]; this[k] = (...a) => (this.asleep ? undefined : f(...a)); }
   }
   /** No loudspeaker for more than a second after a tap: a phone call, or a browser that does not let us. Sounds asked for now would all come at once later, so they are left out. */
@@ -53,7 +53,7 @@ export class Audio {
     this.tapped = performance.now(); if (this.on) { this.c.resume()?.catch?.(() => {}); return; } const Machine = globalThis.AudioContext || globalThis.webkitAudioContext; if (!Machine || this.tried > 2) return; this.tried = (this.tried || 0) + 1; try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; /* iPhone: play even on silent */ } catch {} const c = this.c = new Machine();
     const g = (v, to) => { const x = c.createGain(); x.gain.value = v; x.connect(to); return x; };
     const lim = c.createDynamicsCompressor(); lim.threshold.value = -9; lim.ratio.value = 8; lim.attack.value = 0.003; lim.release.value = 0.12; lim.connect(c.destination); this.an = c.createAnalyser(); this.an.fftSize = 256; this.an.smoothingTimeConstant = 0.72; this.fft = new Uint8Array(128); lim.connect(this.an);
-    this.out = g(0.8 * this.vol, lim); this.music = g(0.62, this.out); this.sfx = g(0.8, this.out); this.duck = g(1, this.music); this.drums = g(1, this.music);
+    this.out = g(0.8 * this.vol, lim); this.swell = g(1, this.out); this.tone = c.createBiquadFilter(); this.tone.type = 'lowpass'; this.tone.frequency.value = 20000; this.tone.Q.value = 0.4; this.tone.connect(this.swell); this.music = g(0.62, this.tone); this.sfx = g(0.8, this.out); this.duck = g(1, this.music); this.drums = g(1, this.music);
     const ir = c.createBuffer(2, c.sampleRate * 1.8, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3; }
     this.rev = c.createConvolver(); this.rev.buffer = ir; this.rev.connect(g(0.32, this.music)); this.dly = c.createDelay(1); const fb = g(0.36, this.dly); this.dly.connect(fb); this.dly.connect(g(0.5, this.duck));
     const nb = this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
@@ -117,13 +117,21 @@ export class Audio {
   async preview(id) { if (!this.on) return; const n = this.tasting = {}; const b = await this.load(id); if (!b || this.tasting !== n) return; const T = TRACKS[id], from = 60 / T.bpm * 64000; this.play(id, performance.now() + 60 - from, 'preview'); const p = this.playing; setTimeout(() => { if (this.playing === p) this.play('lounge', undefined, 'lounge'); }, 9000); }
   /** The music itself flinches when you mess up. */
   flinch() { if (!this.on) return; const g = this.music.gain, t = this.c.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(0.14, t, 0.012); g.setTargetAtTime(0.62, t + 0.3, 0.07); }
-  stop() { const p = this.playing; this.playing = null; if (p?.src) { p.g.gain.setTargetAtTime(0, this.c.currentTime, 0.05); p.src.stop(this.c.currentTime + 0.3); } }
+  /** How the music feels: 0 calm, 1 as bad as it gets, -1 holding its breath, null as it always is. Softer and further away when nothing is going on, brighter and with more drums when a lot is. */
+  mood(v) {
+    if (v === (this.feels ?? null)) return; this.feels = v; if (!this.on) return; const t = this.c.currentTime, [f, k, s] = v === null ? [20000, 1, 0.1] : v < 0 ? [420, 0.3, 0.5] : [2600 * 7 ** Math.min(1, v * 1.4), 0.78 + 0.34 * v, 0.35]; for (const [q, x] of [[this.tone.frequency, f], [this.swell.gain, k]]) { q.cancelScheduledValues(t); q.setTargetAtTime(x, t, s); }
+  }
+  /** The extra drums, on the beat of whatever is playing. */
+  drum(p, now) {
+    const v = this.feels ?? 0; if (!(v > 0.5) || p.mode !== 'court') { p.more = 0; return; } const d = 30 / p.T.bpm; p.more = Math.max(p.more || 0, Math.ceil((now - p.t0) / d)); for (; p.t0 + p.more * d < now + 0.14; p.more++) { const t = p.t0 + p.more * d, i = p.more; if (t < now) continue; this.hat(t, 0.05 + 0.1 * (v - 0.5), i % 2 === 1); if (v > 0.72 && i % 2 === 0) { const o = this.osc('sine', 110, t, 0.2, this.drums, 0.5 * v, 0.003); o.frequency.exponentialRampToValueAtTime(48, t + 0.12); } }
+  }
+  stop() { this.mood(null); const p = this.playing; this.playing = null; if (p?.src) { p.g.gain.setTargetAtTime(0, this.c.currentTime, 0.05); p.src.stop(this.c.currentTime + 0.3); } }
   /** Forty times a second: what the built-in band plays next. The clock of the audio machine stands still before the first tap, in a phone call, and for a while on a phone that is only just waking its loudspeaker. Then nothing can be planned: a time before zero is an error.
       The game does not wait for it. So when the clock goes again and the music would now be late against the dance steps, it starts once more, right where the game is. */
   tick() {
     if (!this.on) return; const p = this.playing, c = this.c, now = c.currentTime, still = now === this.clock || c.state !== 'running', real = performance.now(); this.clock = now; if (!p || still) return;
     if (!['lounge', 'preview'].includes(p.mode) && Math.abs((real - p.from) / 1000 - (now - p.t0)) > 0.25 && real - (this.again || -1e9) > 4000) { this.again = real; return this.play(p.id, p.from, p.mode); }
-    if (p.src && now > p.at) return; const s16 = 60 / p.T.bpm / 4; for (;;) { const t = p.t0 + p.step * s16; if (t > now + 0.14 || (p.src && t >= p.at - 0.01)) break; const i = p.step++; /* counted before it is played: a step that breaks is over, too */ if (t > now - 0.05) this.step(p, i, Math.max(now, t + (i % 2 ? p.T.swing * s16 : 0)), s16); }
+    this.drum(p, now); if (p.src && now > p.at) return; const s16 = 60 / p.T.bpm / 4; for (;;) { const t = p.t0 + p.step * s16; if (t > now + 0.14 || (p.src && t >= p.at - 0.01)) break; const i = p.step++; /* counted before it is played: a step that breaks is over, too */ if (t > now - 0.05) this.step(p, i, Math.max(now, t + (i % 2 ? p.T.swing * s16 : 0)), s16); }
   }
   step(p, i, t, d) {
     const T = p.T, st = i % 16, bar = Math.floor(i / 16), beat = i / 4, sec = p.mode || sectionAt(beat), L = LAYERS[sec].split(' '), has = (k) => L.includes(k), ch = T.prog[bar % 4], sc = SC[T.scale], note = (deg, oct = 0) => T.root + sc[((deg % 7) + 7) % 7] + 12 * (Math.floor(deg / 7) + oct);

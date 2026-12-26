@@ -58,7 +58,7 @@ export class Eye {
 const say = {
   look: { cam: () => 'Turn your head!', touch: () => 'Drag to look!', key: (d) => (d > 0 ? 'Look right!' : 'Look left!') },
   hand: { cam: () => 'One hand up!', touch: () => 'Aim at them!', key: () => 'Use the mouse!' }, walk: { cam: () => 'Lean in!', touch: () => 'Push up to walk!', key: () => 'Hold W!' },
-  punch: { cam: () => 'Punch it!', touch: () => 'Tap Punch!', key: () => 'Press F!' }, magic: { cam: () => 'Both hands up!', touch: () => 'Tap Magic!', key: () => 'Press G!' },
+  punch: { cam: () => 'Punch it!', touch: () => 'Tap Punch!', key: () => 'Press F!' }, magic: { cam: () => 'Push both hands!', touch: () => 'Tap Magic!', key: () => 'Press G!' },
   box: { body: () => 'Punch me!', touch: () => 'Tap Punch!', key: () => 'Press J!' }, block: { body: () => 'Fists up!', touch: () => 'Hold Block!', key: () => 'Hold Space!' },
   dodge: { body: () => 'Lean away!', touch: () => 'Tap Dodge!', key: () => 'Press left!' }, kick: { body: () => 'Kick me!', touch: () => 'Tap Kick!', key: () => 'Press K!' },
   // low: hands low can be seen. Somebody sitting close shows none, so for them a rest does it
@@ -76,7 +76,7 @@ export function tip(id, way, s) {
   if (way === 'cam') {
     if (!s.face && !H.length) return s.dark ? 'More light!' : 'Where are you?'; if (s.face && s.face < 0.085) return 'Come closer!'; if (s.face > 0.62) return 'Back a bit!';
     if (id === 'look') return !s.face ? 'Show your face!' : s.turn * s.dir < -0.05 ? 'Other way!' : 'Turn more!'; if (id === 'hand') return !H.length ? 'Show your hand!' : H.every(low) ? 'Hand higher!' : 'Point at them!';
-    if (id === 'walk') return !s.face ? 'Show your face!' : s.lean < -0.05 ? 'Other way! Closer!' : 'Closer! Closer!'; if (id === 'punch') return s.left ? 'Back a bit!' : !H.length ? 'Show your fist!' : 'Punch faster!'; if (id === 'magic') return H.length < 2 ? 'Show both hands!' : H.some(low) ? 'Hands higher!' : 'Hold them still!'; return '';
+    if (id === 'walk') return !s.face ? 'Show your face!' : s.lean < -0.05 ? 'Other way! Closer!' : 'Closer! Closer!'; if (id === 'punch') return s.left ? 'Back a bit!' : !H.length ? 'Show your fist!' : 'Punch faster!'; if (id === 'magic') return H.length < 2 ? 'Show both hands!' : H.some(low) ? 'Hands higher!' : 'Push faster!'; return '';
   }
   if (!s.body) return s.dark ? 'More light!' : 'Where are you?'; if (s.left && (id === 'box' || (id === 'blast' && s.k))) return 'Back a bit!';
   return { box: 'Bigger punch!', block: 'By your face!', dodge: 'Lean more!', kick: 'Foot higher!', blast: s.k ? 'Push, both together!' : s.low ? 'Hold it longer!' : 'Sit still!' }[id] || '';

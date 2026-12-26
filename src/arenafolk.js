@@ -27,6 +27,7 @@ export const LINES = {
   frosty: [[M, 'His tummy is on FIRE!'], [P, 'A coal heart! Hit it! HIT IT!'], [G, 'Look up, dears! Icicles!'], [V, 'Hot temper. Cold everything else.']],
   head: [[M, 'His head has LEGS?! No. WORSE.'], [G, 'Somebody pick up that head.'], [V, 'I also lose my head at parties.'], [P, 'Fascinating. It still complains.']],
   mini: [[M, 'That one has a NAME!'], [G, 'I used to babysit him.'], [V, 'Oh no. My ex.'], [P, 'Extra large! With extra teeth!']],
+  mini16: [[M, 'He never lets ME in.']], mini17: [[G, 'Her crust is far too dry.']], mini19: [[P, 'So much metal. So little knight.']], mini20: [[G, 'I used to babysit him.']], mini21: [[G, 'She cheats at bingo.']], mini23: [[V, 'He never plays MY songs.']],
   mad: [[M, 'You made it ANGRY?!'], [G, 'Run, dear! RUN!'], [P, 'When it jumps, you run.'], [V, 'Temper, temper.']],
   bossdead: [[G, 'Cake for everybody!'], [M, 'I was brave! I hid bravely!'], [V, 'And the crowd goes me!'], [P, 'I’ll need a very big jar.'], [G, 'Who’s mopping THAT up?']],
   clear: [[G, 'Lovely. Have a biscuit.'], [M, 'Is it over? It’s not over.'], [V, 'Intermission! Admire me.'], [P, 'Quick! Buy something bubbly!'], [G, 'Spend it, dear. You can’t take it with you.'], [M, 'I’ll just… stay under here.'], [V, 'Seven out of ten. Mostly the hair.']],
