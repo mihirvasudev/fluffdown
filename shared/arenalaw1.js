@@ -2,6 +2,7 @@
 // In the messages to the page: q: group, l: ids in order, free, ms: milliseconds, n: which part.
 import { PUNCH } from './arena.js';
 import { BODY, GUNS, blocked, clear, downhill, slide } from './fair.js';
+import { clock, over } from './arenarun.js';
 /** Numbers of this evening. hp: in hits of the first blaster, rest, step, air, late, quick: seconds, reach: metres, wide: radians, first: a count. */
 export const PILE = { hp: 4, rest: 0.32, slow: 0.85, step: 0.9, air: 0.5, reach: 9.5, wide: 0.2, stand: 1.4, stroll: 3, keep: 8, far: 13, lob: 3.4, floors: 1, first: 3, quick: [0.6, 0.35], late: [170, 200, 224] };
 const T_ = (v) => v || -9, r2 = (v) => Math.round(v * 50) / 50, SH = 0, IMP = 1, BRUTE = 2, CLOWN = 5, GLOB = 11, off = (a, b) => Math.abs(((((a - b) % 6.28319) + 9.42478) % 6.28319) - 3.14159);
@@ -30,7 +31,7 @@ const pause = (q) => (q.tall ? (haste(q) ? PILE.quick[0] : PILE.floors) : PILE.r
 /** The pace: slow at first, then quicker. */
 const haste = (q) => q.tall - (q.l.length - 1) >= PILE.first;
 /** How far this step has got, 1: done. */
-const ripe = (a, q) => (q.tall ? (a.T - q.rest) / (haste(q) ? PILE.quick[1] : Math.min(2.2, Math.max(0.3, (165 - a.T) / (q.l.length + 3)))) : 1);
+const ripe = (a, q) => (q.tall ? (a.T - q.rest) / (haste(q) ? PILE.quick[1] : Math.min(2.2, Math.max(0.3, (165 - clock(a)) / (q.l.length + 3)))) : 1);
 /** The next state of the group. */
 function uncoat(a, q) { q.coat = false; q.rest = a.T + 0.9; for (const m of q.l) m.dizzy = a.T + 1.1; low(q).wait = 0; a.ev({ k: 'coat', q: q.n }); }
 /** The group ends as a whole, one after the other. soft: without harm. */
@@ -58,10 +59,10 @@ function settle(a) {
 }
 /** Nobody in view for a while: the nearest group gets a new place in view, but not while that person is turning. */
 function stray(a, dt) {
-    const s = night(a), T = a.T, l = a.real(); if (a.next === Infinity) return; for (const p of l) {
+    const s = night(a), T = a.T, l = a.real(); if (a.next === Infinity) return; const lost = a.full ? 4 : 1.2; for (const p of l) {
         const v = off(p.yaw, p.yaw0 ?? p.yaw) / Math.max(0.05, dt); p.yaw0 = p.yaw; if (v > 2.2) p.turned = T; let near = null, bd = 1e9, seen = false;
         for (const m of a.mon.values()) { if (m.pile && low(m.pile) !== m) continue; if (sees(a, p, m)) { seen = true; break; } if (m === s.king || m.pile?.tall || m.pile?.coat || T_(m.air) > T || T_(m.flat) > T || m.hold > 0 || l.some((o) => o !== p && sees(a, o, m, 0.6))) continue; const d = Math.hypot(m.x - p.x, m.z - p.z); if (d < bd) { bd = d; near = m; } }
-        if (seen || !near) { p.lostT = T; continue; } if (T - (p.lostT ?? T) < 1.2 || T - T_(p.turned) < 0.5) continue; const at = a.sight(p, 6, 8.5, 0.6); if (!at) continue; p.lostT = T; near.x = at[0]; near.z = at[1]; near.wait = 0.5; near.st = T; a.ev({ k: 'blink', id: near.id, x: at[0], z: at[1] });
+        if (seen || !near) { p.lostT = T; continue; } if (T - (p.lostT ?? T) < lost || T - T_(p.turned) < 0.5) continue; const at = a.sight(p, 6, 8.5, 0.6); if (!at) continue; p.lostT = T; near.x = at[0]; near.z = at[1]; near.wait = 0.5; near.st = T; a.ev({ k: 'blink', id: near.id, x: at[0], z: at[1] });
     }
 }
 function presents(a) { const s = night(a); s.give = true; for (const p of a.p) if (!p.bot) { const l = [7, 9, 3, 11], [x, z] = a.handy(p); a.drop(x, z, 20 + l[Math.floor(a.rand() * l.length)]); } s.give = false; }
@@ -86,11 +87,11 @@ function scurry(a, m, dt) {
 
 export const hooks = {
   waves(a, T) {
-    if (a.next === Infinity) return true; const s = night(a); a.left = 0; if (T < 0.4) return true; if (s.act < 0) { a.wave = 5; a.short = true; turn(a); } if (T > PILE.late[2]) { a.bow(); return true; }
+    if (a.next === Infinity) return true; const s = night(a); a.left = 0; if (clock(a) < 0.4) return true; if (s.act < 0) { if (!a.full) { a.wave = 5; a.short = true; } turn(a); } if (clock(a) > PILE.late[2]) return over(a, 0);
     const l = a.real(), p = l[(s.sent + s.act) % (l.length || 1)], A = ACTS[s.act], n = s.l.length; if (!p) return true;
     if (!A) {
-        if (!s.king) { if (T < s.at + 1.2) return true; const q = build(a, [...TALL, GLOB], a.sight(p, 7.5, 9, 1.1) || a.sight(p, 5, 9, 0.8) || a.hole(), { tall: TALL.length, hp: T > 115 ? 3 : 5 }); s.king = q.l.at(-1); return true; }
-        if (!a.mon.has(s.king.id)) a.bow(); return true;
+        if (!s.king) { if (T < s.at + 1.2) return true; const q = build(a, [...TALL, GLOB], a.sight(p, 7.5, 9, 1.1) || a.sight(p, 5, 9, 0.8) || a.hole(), { tall: TALL.length, hp: clock(a) > 115 ? 3 : 5 }); s.king = q.l.at(-1); return true; }
+        if (!a.mon.has(s.king.id)) return over(a, 4); return true;
     }
     const more = !s.sent || T < s.at + A.secs, most = A.coat ? 1 : A.at + (people(a) > 1 ? 1 : 0);
     if (more && T >= s.pace && n < most && a.mon.size < 6 + s.act * 4) { s.pace = T + (a.mon.size < 3 ? 0.5 : 1.6); const side = A.coat ? 0 : ((s.sent % 3) - 1) * 0.2, at = a.sight(p, 7, A.coat ? 7.8 : 8.5 + a.rand() * 2, 0.9, side) || a.hole(); build(a, A.l[s.sent++ % A.l.length], at, A.coat ? { coat: true } : {}); }
@@ -110,7 +111,7 @@ export const hooks = {
   land(a, m) { const T = a.T; if (m === night(a).king) { m.dizzy = T + 0.8; return true; } if (!m.tumble) return; if (m.tumble > 1) { m.flat = T + 1.1; m.hp = Math.min(m.hp, GUNS[0].dmg * 0.9); } m.dizzy = T + (m.tumble > 1 ? 1.6 : 1); m.tumble = 0; return true; },
   struck(a, m, p) { const q = m.pile; if (q && !q.tall && low(q) === m) topple(a, q, [m.x - p.x, m.z - p.z], true); },
   hurt(a, m, dmg, p) {
-    const s = night(a), T = a.T, q = m.pile, A = ACTS[s.act], late = Math.max(T > PILE.late[1] ? 4 : T > PILE.late[0] ? 2 : 1, A ? 1 + Math.max(0, T - s.at - A.secs - 6) / 6 : 1 + Math.max(0, T - s.at - (s.at > 115 ? 15 : 45)) / 8); if (m === s.king) m.snow = 0; if (T < (m.let || 0) || T_(m.held) > T) return false; if (m === s.king && !q) { if (a.how === 1 && dmg >= 1e6) return dmg; if (T < (m.sore || 0)) return false; m.sore = T + 0.3; const d = Math.min(dmg, m.max / 16) * (T > PILE.late[0] || T > (m.downT || T) + 8 ? 2 : 1); return p.bot && T < (m.downT || 0) + 14 ? Math.min(d, Math.max(0, m.hp - 1)) / (p.wild > T ? 2 : 1) : d; } if (!q) return late > 1 ? dmg * late : undefined;
+    const s = night(a), T = a.T, q = m.pile, A = ACTS[s.act], late = Math.max(clock(a) > PILE.late[1] ? 4 : clock(a) > PILE.late[0] ? 2 : 1, A ? 1 + Math.max(0, T - s.at - A.secs - 6) / 6 : 1 + Math.max(0, T - s.at - (s.at - (a.lawT || 0) > 115 ? 15 : 45)) / 8); if (m === s.king) m.snow = 0; if (T < (m.let || 0) || T_(m.held) > T) return false; if (m === s.king && !q) { if (a.how === 1 && dmg >= 1e6) return dmg; if (T < (m.sore || 0)) return false; m.sore = T + 0.3; const d = Math.min(dmg, m.max / 16) * (clock(a) > PILE.late[0] || T > (m.downT || T) + 8 ? 2 : 1); return p.bot && T < (m.downT || 0) + 14 ? Math.min(d, Math.max(0, m.hp - 1)) / (p.wild > T ? 2 : 1) : d; } if (!q) return late > 1 ? dmg * late : undefined;
     if (q.coat) { if (T >= q.free) uncoat(a, q); return false; } if (m === s.king || T < q.rest) return false; const b = low(q);
     if (a.how === 2) {
         const ice = T_(m.ice) > T && !a.hot && dmg < 60; if (ice && (m !== b || q.tall)) { m.ice = 0; return false; } // the group waits as long as its first one does
@@ -128,7 +129,7 @@ export const hooks = {
     if (!q) return; if (q.coat) { if (T >= q.free) uncoat(a, q); return { far: r2(d), tock: m.id }; } if (T < q.rest) return {}; if (ripe(a, q) < 0.6) return { far: r2(d), tock: m.id }; const b = low(q); if (b === s.king) return {}; if (b.kind === BRUTE && q.l.length < 2) return; free(b); q.rest = T + pause(q); b.let = T + 0.2; b.hold = 0; b.lob = null; b.dash = null; b.wait = 0; b.dizzy = T + 1.5; b.x0 = [b.x, b.z]; ids.push(b.id); settle(a); bring(b, 2.1, 130); return { far: r2(d) };
   },
   still() { return true; },
-  ouch(a, p, dmg) { return dmg * 0.45; },
+  ouch(a, p, dmg) { return dmg * (a.full ? 0.7 : 0.45); },
   drop(a) { return night(a).give ? undefined : true; },
   heat() { return 0.4; },
   lucky(a, p) { const q = p.eye?.pile; return q && (T_(q.t) + 2 > a.T || (q.coat && a.T < q.free + 2.5)) ? 0 : 0.6; },

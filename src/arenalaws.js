@@ -1,6 +1,6 @@
 // The pictures for shared/arenalaws.js, and which night this browser is up to.
 import * as THREE from 'three';
-import { KINDS } from '../shared/arena.js';
+import { EVENING, KINDS } from '../shared/arena.js';
 import { LONG, lawOf, order } from '../shared/arenalaws.js';
 import { rider } from './arenalaw2.js';
 
@@ -27,13 +27,13 @@ function morning(g, h) {
 }
 
 export const hooks = {
-  tell(g) { return g.duel ? {} : { q: next(), b: list('fd_boss').slice(-LONG.met) }; },
-  did_dealt(g, m) { if (!m.night) return; g.nightN = m.night; if (m.last) g.last = m.last; if (kept('fd_sun') === '1') { keep('fd_sun', 2); g.again_ = true; } g.folkT = m.law ? Infinity : g.folkT; g.word(`Night ${m.night}`, 'gold', 900); },
+  /** w: this page knows the one long night (shared/arenarun.js), and that is what everybody gets. Only who tries out one of the others (fd_law) asks for a night by its number. */
+  tell(g) { return g.duel ? {} : wanted() < 0 ? { w: 1, n: EVENING.again } : { q: next(), b: list('fd_boss').slice(-LONG.met) }; },
+  did_dealt(g, m) { if (m.full) { g.full = true; g.nightN = nights() + 2; g.last = m.last; if (kept('fd_sun') === '1') { keep('fd_sun', 2); g.again_ = true; } return; } if (!m.night) return; g.nightN = m.night; if (m.last) g.last = m.last; if (kept('fd_sun') === '1') { keep('fd_sun', 2); g.again_ = true; } g.folkT = m.law ? Infinity : g.folkT; g.word(`Night ${m.night}`, 'gold', 900); },
   hush(g, t, cls, l) {
     if (!long(g) || l > 1 || cls === 'num') return undefined; const T = g.T, L = g.said_ ||= {}, k = cls === 'folk' ? 'folk' : l ? 'small' : 'pop'; if (cls === 'run') return T < (g.wordT || 0) ? true : undefined; if (/^\+/.test(t) || T < (g.wordT || 0) || T < (g.stg?.t || 0) || T < (L[k] || 0)) return true; L[k] = T + QUIET[k]; return undefined;
   },
-  opening(g) { return g.nightN ? false : undefined; },
-  plain(g) { return g.duel ? undefined : true; },
+  opening(g) { if (g.full) { g.word_('Hold out till morning!', 'gold', 2300, '', null); return false; } return g.nightN ? false : undefined; },
   again() { return 'One more night!'; },
   born(g, o) { if (!o.k.boss || !(o.kind in HANDS)) return; (g.met_ ||= {})[o.id] = o.kind; keep('fd_boss', JSON.stringify([...list('fd_boss'), o.kind].slice(-LONG.met))); },
   did_die(g, m) { const k = g.met_?.[m.id]; if (k) keep('fd_beat', JSON.stringify([...new Set([...list('fd_beat'), k])])); },

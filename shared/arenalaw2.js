@@ -1,5 +1,6 @@
 // Another evening with a rule of its own. Rules only, the pictures are in src/arenalaw2.js.
 import { GUNS, blocked, clear } from './fair.js';
+import { clock, over } from './arenarun.js';
 
 /** Numbers of this evening. least, k, most, big: sizes (see bulk), row, lost, other, leap, next, show, rest, slow, tired, plan: seconds, few, blow: counts. */
 export const SWELL = { least: 0.5, k: 0.74, most: 4.6, big: 1.3, row: 2, next: 1.7, show: 3.5, rest: [0.22, 0.55], slow: 2.4, few: 3, blow: 0.7, tired: [140, 170], plan: [22, 28, 32, 36], lost: 1.3, other: 4, leap: 2.2, fly: 0.7, stamp: 3.6 };
@@ -18,7 +19,7 @@ export const room = (s) => 3.5 + 1.1 * s;
 
 /** The state of the evening: which group, who is in it, which size. */
 const sw = (a) => a.sw ||= { act: 0, t0: a.T, duo: a.p.some((q) => q.bot) ? 1 : 0.62, group: [], of: 1, runs: [], at: 0, s: SWELL.least };
-const alive = (a) => sw(a).group.filter((m) => a.mon.get(m.id) === m), tired = (a) => { const u = (a.T - sw(a).t0 - SWELL.row) / (SWELL.plan[Math.max(0, sw(a).act - 1)] * sw(a).duo); return (a.T > SWELL.tired[1] ? 4 : a.T > SWELL.tired[0] ? 2 : 1) * 2 ** Math.min(6, Math.max(0, u - 0.5) * 3); };
+const alive = (a) => sw(a).group.filter((m) => a.mon.get(m.id) === m), tired = (a) => { const u = (a.T - sw(a).t0 - SWELL.row) / (SWELL.plan[Math.max(0, sw(a).act - 1)] * sw(a).duo); return (clock(a) > SWELL.tired[1] ? 4 : clock(a) > SWELL.tired[0] ? 2 : 1) * 2 ** Math.min(6, Math.max(0, u - 0.5) * 3); };
 /** Works out the sizes again. */
 function swell(a, l, quiet) {
   const s = bulk(l.length, sw(a).of), T = a.T, P0 = GUNS[0].dmg, big = s >= SWELL.big; sw(a).s = s;
@@ -50,9 +51,9 @@ function leaps(a, T) {
 
 export const hooks = {
   waves(a, T) {
-    if (a.next === Infinity) return true; const S = sw(a), p = a.real()[0]; a.left = 0; for (const q of a.p) { if (!q.state) q.lies = T; else if (T - (q.lies ?? T) > 5) a.stand(q); } /* after a while it counts without a hit, too */ if (T < a.next || !p) return true; a.wave = 5; const l = alive(a);
+    if (a.next === Infinity) return true; const S = sw(a), p = a.real()[0]; a.left = 0; if (!a.full) for (const q of a.p) { if (!q.state) q.lies = T; else if (T - (q.lies ?? T) > 5) a.stand(q); } /* after a while it counts without a hit, too */ if (T < a.next || !p) return true; if (!a.full) a.wave = 5; const l = alive(a);
     if (l.length !== S.group.length) { const gone = S.group.find((m) => !l.includes(m)); S.group = l; if (l.length) swell(a, l); else { S.at = T + (S.act >= GROUPS.length ? SWELL.show : SWELL.next); S.out = [gone.x, gone.z]; } }
-    if (S.group.length) { leaps(a, T); return true; } if (T < S.at) return true; if (S.act >= GROUPS.length) a.bow(); else group(a, p, T); return true;
+    if (S.group.length) { leaps(a, T); return true; } if (T < S.at) return true; if (S.act >= GROUPS.length) return a.full ? over(a, 0) : (a.bow(), true); else group(a, p, T); return true;
   },
   still() { return true; },
   drop(a) { return sw(a).give ? undefined : true; },
@@ -73,9 +74,9 @@ export const hooks = {
     const p = a.real()[0]; if (T > (m.stampT ||= T + 2.2) && p && Math.hypot(p.x - m.x, p.z - m.z) < room(m.bulk) + 1.2) { m.lift = 0.9; m.hold = 0.9; return true; } return undefined;
   },
   /** The robot friend has a rule of his own here. */
-  ouch(a, p, dmg) { return p.bot ? Math.max(0, Math.min(dmg, p.hp - 30)) : dmg * 0.22; },
+  ouch(a, p, dmg) { return p.bot ? Math.max(0, Math.min(dmg, p.hp - 30)) : dmg * (a.full ? 0.9 : 0.22); },
   /** The robot friend holds back at the start of a group, and less later on. */
-  lucky(a) { return a.T > SWELL.tired[0] ? 1 : a.T < sw(a).t0 + 4 ? 0 : 0.3; },
+  lucky(a) { return clock(a) > SWELL.tired[0] ? 1 : a.T < sw(a).t0 + 4 ? 0 : 0.3; },
   /** He also holds back with everything but the blaster. */
   mate(a, p) { if (sw(a).act >= GROUPS.length && !alive(a).length) return true; p.mana = Math.min(p.mana, 50); if (a.T < sw(a).t0 + 4) p.box = a.T + 0.5; return undefined; },
   heat() { return 0.4; },

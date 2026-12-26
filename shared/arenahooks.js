@@ -5,6 +5,7 @@ import * as law1 from './arenalaw1.js';
 import * as law2 from './arenalaw2.js';
 import * as view from './arenaview.js';
 import * as hit from './arenahit.js';
+import * as run from './arenarun.js';
 
 /** Builds the two askers. nights: the parts that only count in their own night (number in `law`), parts: the ones that always count. The night is asked first. */
 export function askers(nights, parts) {
@@ -17,5 +18,5 @@ export function askers(nights, parts) {
   const gather = (n, a, ...x) => { if (off(a)) return {}; const q = list(n), f = a.law && q.l[a.law]; return Object.assign({}, f && f(a, ...x), ...q.p.map((g) => g(a, ...x))); };
   return { first, all, gather };
 }
-let ask = null; const A = () => ask ||= askers([null, law1, law2], [laws, view, hit]);
+let ask = null; const A = () => ask ||= askers([null, law1, law2], [laws, view, hit, run]);
 export const first = (...x) => A().first(...x), all = (...x) => A().all(...x), gather = (...x) => A().gather(...x);

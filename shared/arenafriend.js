@@ -6,6 +6,8 @@ import { BODY, blocked, clear, slide } from './fair.js';
  * run: how fast he gets there, dash: and how fast while you cannot see him anyway. wave: up to this one he leads the queue, from the next one on he fights.
  */
 export const POST = { d: 4.6, near: 3.4, far: 6.6, over: 6, mid: 0.17, stay: 4, room: 2.9, run: 5.6, dash: 8.5, wave: 4 };
+/** Up to which wave he does that in this match: in the long night he fights from the start, and they come for both of you. */
+export const leads = (a) => (a.full ? 0 : POST.wave);
 /** The queue. first: metres from him to the first one, gap: between two of them, join: how near somebody must come to join in, most: how many fit, bite: seconds until the first one catches up, you: whoever is this near to you goes for you instead, brave: and so does this share of them from the start. fun: for so many seconds of a wave he only runs, help: from then on he sees to it that so many a second are splatted. */
 export const QUEUE = { first: 1.3, gap: 0.95, join: 2.4, most: 12, bite: 3.2, you: 2.2, brave: 0.25, fun: 5, help: 0.5 };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), cl = (v, a, b) => Math.max(a, Math.min(b, v));

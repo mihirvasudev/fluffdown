@@ -2,8 +2,8 @@
 import { BODY, HOLES, areas, blocked, clear, slide } from './fair.js';
 import { POST, mind, roomy } from './arenafriend.js';
 import { KINDS } from './arena.js';
-/** half: how far to the side an upright phone shows, in radians. pause, soon, breath, least, soonest, first: seconds for the breaks between waves, few: a count. gone, again, still, wild: seconds until somebody gets a new place in view, spin: radians a second. here: the share of places in view. */
-export const VIEW = { half: 0.37, pause: 4.5, short: 2.9, soon: 2.5, breath: 1.2, gone: 1, again: 1.2, still: 0.8, wild: 1.2, spin: 1.5, here: 0.85, least: 10.5, few: 3, soonest: 0.15, first: 0.6 };
+/** half: how far to the side an upright phone shows, in radians. pause, soon, breath, least, soonest, first: seconds for the breaks between waves, few: a count. gone, rest, hunt: for the last ones of a wave. again, still, wild: seconds until somebody gets a new place in view, spin: radians a second. here: the share of places in view. */
+export const VIEW = { half: 0.37, pause: 4.5, short: 2.9, soon: 2.5, breath: 1.2, gone: 1, again: 1.2, still: 0.8, wild: 1.2, spin: 1.5, here: 0.85, least: 10.5, rest: 2, hunt: 8, few: 3, soonest: 0.15, first: 0.6 };
 /** Numbers of the extra figure. first, alone, peace, dash, flee: seconds, turn: radians, speed: metres a second, pay, just: points. */
 export const BOX = { first: 0.4, turn: 0.2, speed: 1.05, rest: 0.6, alone: 5, peace: 1.5, dash: 0.6, flee: 2.6, run: 3.4, pay: 100, just: 50, gap: 0.5 };
 /** Somebody large out of view: seconds until he goes to a place in view, at this speed, or is put there. */
@@ -36,9 +36,9 @@ function open(a, m, p) {
 }
 /** Nobody in view: the nearest ordinary one gets a new place there. */
 function comeback(a, dt) {
-  const T = a.T, all = [...a.mon.values()].filter((m) => !m.box); for (const p of a.p) {
+  const T = a.T, all = [...a.mon.values()].filter((m) => !m.box), gone = a.full ? VIEW.hunt : VIEW.gone; if (a.full && (a.left || a.next || all.length > VIEW.rest)) { for (const p of a.p) if (p.view) p.view.seen = T; return; } for (const p of a.p) {
     if (p.bot) continue; const v = p.view ||= { seen: T, spun: -9, last: -9, yaw: p.yaw }; if (Math.abs(wrap(p.yaw - v.yaw)) > VIEW.spin * dt) v.spun = T; v.yaw = p.yaw; if (p.state || !all.length || all.some((m) => (KINDS[m.kind].boss && m.calm > T) || sees(a, p, m, VIEW.half + 0.03))) { v.seen = T; continue; }
-    if (T - v.seen < VIEW.gone || (T - v.spun < VIEW.still && T - v.seen < VIEW.wild) || T - v.last < VIEW.again) continue; let best = null, bd = 1e9; const busy = (t) => t > T, o = a.p[1 - p.i];
+    if (T - v.seen < gone || (T - v.spun < VIEW.still && T - v.seen < Math.max(gone, VIEW.wild)) || T - v.last < VIEW.again) continue; let best = null, bd = 1e9; const busy = (t) => t > T, o = a.p[1 - p.i];
     for (const m of all) { const k = KINDS[m.kind]; if (k.boss || k.part || m.mini || m.pile || m.apart || m.wait > 0 || m.hold > 0 || m.dash || busy(m.air) || busy(m.ice) || busy(m.flat) || busy(m.reel) || busy(m.snowed) || busy(m.dizzy) || busy(m.calm)) continue; if (!o.bot && !o.state && sees(a, o, m)) continue; const d = dist(p, m) + (m.q >= T - dt ? 9 : 0) /* rather nobody out of the queue */; if (d < bd) { bd = d; best = m; } }
     if (!best && a.left > 0 && !(a.restT > T)) a.pace = Math.min(a.pace, T); const at = best && (ahead(a, p, 6, 8, flip(p) * 0.22) || a.sight(p, 4, 7)); v.last = T - (at ? 0 : VIEW.again / 2); if (!at) continue; [best.x, best.z] = at; best.wait = 0.8; best.st = T; best.sx = best.x; best.sz = best.z; best.tr = []; v.seen = T; a.ev({ k: 'blink', id: best.id, x: Math.round(best.x * 50) / 50, z: Math.round(best.z * 50) / 50 });
   }
@@ -51,10 +51,10 @@ function round(a, m, dt) {
 }
 export const hooks = {
   says(a, p, e) { if (Number.isInteger(e.bx) && e.bx >= 0) p.boxes = e.bx; },
-  pause(a) { return a.short ? VIEW.short : VIEW.pause; },
+  pause(a) { return a.full ? undefined : a.short ? VIEW.short : VIEW.pause; },
   place(a, p, kind, what) {
     if (!p) return undefined; if (what === 'boss') return ahead(a, p, 8, 12, (a.rand() - 0.5) * 0.2, 1.7) || undefined; if (what === 'mini') return ahead(a, p, 7, 9.5, (a.rand() - 0.5) * 0.2, 1) || undefined;
-    if (a.wave > POST.wave && a.rand() > VIEW.here) { const l = HOLES.filter((h) => areas(a.open)[h[2]] && a.p.every((q) => dist(q, { x: h[0], z: h[1] }) > 6 && !sees(a, q, { x: h[0], z: h[1] }, 0.5))); if (l.length) return l[Math.floor(a.rand() * l.length)]; }
+    if (a.full) return a.hole(); /* out of every hole there is, on all sides: only the first pack of all (greet) and the big ones begin in front of you */ if (a.wave > POST.wave && a.rand() > VIEW.here) { const l = HOLES.filter((h) => areas(a.open)[h[2]] && a.p.every((q) => dist(q, { x: h[0], z: h[1] }) > 6 && !sees(a, q, { x: h[0], z: h[1] }, 0.5))); if (l.length) return l[Math.floor(a.rand() * l.length)]; }
     const s = flip(p) * (0.08 + 0.22 * a.rand()); return ahead(a, p, 6.5, 9.5, s) || ahead(a, p, 4.5, 6.5, s) || a.sight(p, 5, 9, 0.6, s) || undefined;
   },
   door(a) { const p = a.real().find((q) => !q.bot); if (!p) return undefined; const s = flip(p); for (const q of [0.25, 0.32, 0.18]) for (const k of [s, -s]) for (const d of [6.3, 7, 5.6]) { const at = spot(p, q * k, d); if (free(a, p, at, 1.1)) return at; } return undefined; },
@@ -66,7 +66,7 @@ export const hooks = {
   begin(a) { a.breakT = a.boxAt = 0; },
   clear(a, w) { if (special(a)) return; a.breakT = a.bareT = a.T; if (!a.old(2) && a.plan[w] !== 'boss') a.boxAt = a.T + BOX.first; },
   step(a, dt) {
-    if (special(a) || !a.wave) return; const T = a.T; if (a.next && a.next !== Infinity && a.breakT) { if (a.boxAt && T >= a.boxAt) { a.boxAt = 0; boxes(a); } if (a.mon.size) a.bareT = T; else if (!a.boxAt) a.next = Math.min(a.next, Math.max(a.breakT + VIEW.soon, a.bareT + VIEW.breath)); } if (a.short && !a.left && !a.next && !a.chief && T - a.waveT < VIEW.least) { a.left++; a.sent++; } const soon = a.wave === 1 && !a.short ? VIEW.first : VIEW.soonest; if (a.left > 0 && !a.boss && !a.next && a.pace > T + soon && !(a.restT > T) && [...a.mon.values()].filter((m) => !m.box).length < (a.plan[a.wave] !== 'boss' && (a.wave > 1 || a.short) ? VIEW.few : 1)) a.pace = T + soon; comeback(a, dt); for (const p of a.p) if (a.mate(p) && !p.state && !a.p[1 - p.i].state) roomy(p, a.p[1 - p.i], dt, a.open);
+    if (special(a) || !a.wave) return; const T = a.T; if (a.next && a.next !== Infinity && a.breakT) { if (a.boxAt && T >= a.boxAt) { a.boxAt = 0; boxes(a); } if (a.mon.size) a.bareT = T; else if (!a.boxAt && !a.full) a.next = Math.min(a.next, Math.max(a.breakT + VIEW.soon, a.bareT + VIEW.breath)); } if (a.short && !a.left && !a.next && !a.chief && T - a.waveT < VIEW.least) { a.left++; a.sent++; } const soon = a.wave === 1 && !a.short ? VIEW.first : VIEW.soonest; if (a.left > 0 && !a.boss && !a.next && a.pace > T + soon && !(a.restT > T) && [...a.mon.values()].filter((m) => !m.box).length < (a.full ? 2 : a.plan[a.wave] !== 'boss' && (a.wave > 1 || a.short) ? VIEW.few : 1)) a.pace = T + soon; comeback(a, dt); for (const p of a.p) if (a.mate(p) && !p.state && !a.p[1 - p.i].state) roomy(p, a.p[1 - p.i], dt, a.open);
   },
   move(a, m, dt) {
     const b = m.box; if (!b) return undefined; const T = a.T; m.wait = 1; m.st = T; m.air = m.ice = m.flat = m.reel = m.snowed = m.dizzy = 0; const l = players(a), p = l.includes(b.p) ? b.p : l[0];

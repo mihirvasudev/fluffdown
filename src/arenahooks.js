@@ -5,5 +5,6 @@ import * as law1 from './arenalaw1.js';
 import * as law2 from './arenalaw2.js';
 import * as view from './arenaview.js';
 import * as hit from './arenahit.js';
-let ask = null; const A = () => ask ||= askers([null, law1, law2], [laws, view, hit]);
+import * as run from './arenarun.js';
+let ask = null; const A = () => ask ||= askers([null, law1, law2], [laws, view, hit, run]);
 export const first = (...x) => A().first(...x), all = (...x) => A().all(...x), gather = (...x) => A().gather(...x);
