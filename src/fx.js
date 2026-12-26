@@ -10,7 +10,7 @@ export class Particles {
       vertexShader: `attribute vec4 aP,aV,aC;attribute vec3 aE;uniform float uT;varying vec2 vU;varying vec4 vC;varying float vK,vS,vR;
       void main(){float T=aE.x>2.5&&aE.x<3.5?uT:floor(uT*24.)/24.;float t=T-aP.w,k=t/aV.w;vU=uv*2.-1.;vK=k;vC=aC;vS=aE.x;vR=fract(aP.x*7.3+aP.y*3.1);if(k<0.||k>1.){gl_Position=vec4(9.);return;}
       float d=aE.z,e=(1.-exp(-d*t))/d;vec3 p=aP.xyz+aV.xyz*e+vec3(0.,-aE.y*t*t*.5/(1.+d*t*.6),0.);vec2 q=position.xy;vec4 mv;
-      if(vS>2.5&&vS<3.5){float a=t*(3.+vR*6.)+vR*9.;vec3 o=vec3(q.x*cos(a),q.y*cos(a*.7),q.x*sin(a)+q.y*sin(a*.7));p.x+=sin(t*4.+vR*20.)*.12*t;mv=modelViewMatrix*vec4(p+o*aC.w*(1.-pow(k,8.)),1.);}
+      if(vS>2.5&&vS<3.5){float a=t*(3.+vR*6.)+vR*9.;vec3 o=vec3(q.x*cos(a),q.y*cos(a*.7),q.x*sin(a)+q.y*sin(a*.7));p.x+=sin(t*4.+vR*20.)*.12*t;/* the same for paper that flies right past the camera */float w=aC.w*(1.-pow(k,8.)),z=-(modelViewMatrix*vec4(p,1.)).z;mv=modelViewMatrix*vec4(p+o*min(w,max(0.,.14*z/projectionMatrix[1][1])),1.);}
       else{float s=vS>.5&&vS<1.5||vS>3.5&&vS<4.5?(.55+.6*(1.-pow(1.-min(1.,k*2.2),3.))):1.-k*k;float r=vR*6.28;if(vS>4.5){vec3 w=(viewMatrix*vec4(aV.xyz,0.)).xyz;r=atan(w.y,w.x);q.x*=1.8;}mat2 R=mat2(cos(r),sin(r),-sin(r),cos(r));mv=modelViewMatrix*vec4(p,1.);float w=aC.w*s;/* a dot is small when it is made; if the camera then jumps right up to it, it must not fill the picture */if(vS<.5)w=min(w,.26*-mv.z/projectionMatrix[1][1]);mv.xy+=R*q*w;mv.z+=.3;}
       gl_Position=projectionMatrix*mv;}`,
       fragmentShader: `uniform vec3 uInk;varying vec2 vU;varying vec4 vC;varying float vK,vS,vR;${HASH}

@@ -72,3 +72,7 @@ test('within one shot of a close-up nothing gets brighter, at the cut it may aga
   assert.deepEqual(out, [1, 1, 1, 0, 0, 3, 0, 2, 1]);
   const flash = new Function(js.match(/\n  flash\(\) \{(.*)\}\n/)[1]), f = (t, lastCut) => { const o = { t, lastCut, calm: false, gentle: { ask() {} } }; flash.call(o); return !!o.impact; }; assert.ok(f(5) && f(5, 3.8) && !f(5, 4.4), 'no printed panel on top of two cuts');
 });
+test('dots and paper that fly right past the camera never fill the picture', () => {
+  const js = readFileSync(new URL('../src/fx.js', import.meta.url), 'utf8'), dot = js.match(/if\(vS<\.5\)w=min\(w,([\d.]+)\*-mv\.z\/projectionMatrix\[1\]\[1\]\)/), paper = js.match(/o\*min\(w,max\(0\.,([\d.]+)\*z\/projectionMatrix\[1\]\[1\]\)\)/);
+  for (const m of [dot, paper]) { assert.ok(m, 'both have a limit'); assert.ok(+m[1] > 0.05 && +m[1] / 2 <= 0.15, 'at most a seventh of the height'); }
+});
