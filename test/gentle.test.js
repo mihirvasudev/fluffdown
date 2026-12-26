@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Gentle, GENTLE, HOLD, WIDE, holdGLSL, hold, noDeepRed, NO_DEEP_RED, RED, SWEEP, SWEEP_GLSL, sweep } from '../src/gentle.js';
+import { FENCE } from '../src/fair.js';
+import { R } from '../shared/fair.js';
 
 const clock = () => { const c = () => c.t; c.t = 0; return c; };
 /** The most that lit up in any one second. */
@@ -82,4 +84,10 @@ test('a fast turn of the view takes the glare off, calm looking about and cuts c
   assert.equal(run(0.9, 2), 1); assert.ok(run(2.7, 0.3) < 0.3); { const s = {}; sweep(s, 0, 0, 1 / 60); assert.equal(sweep(s, 2, 0, 1 / 60), 1, 'a cut'); assert.equal(sweep(s, 2 + Math.PI * 2, 0, 1 / 60), 1, 'once round is nowhere'); }
   { const s = {}, at = { y: 0 }; run(2.7, 0.5, s, at); assert.ok(run(-2.7, 0.1, s, at) < 0.25, 'there and back is one turn'); assert.ok(run(0, 0.3, s, at) < 0.5, 'it returns slowly'); assert.ok(run(0, 4, s, at) > 0.98); }
   assert.ok(SWEEP_GLSL.includes(SWEEP.knee.toFixed(2))); for (const f of ['world', 'steady']) assert.ok(readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8').includes('uSweep)'), f);
+});
+
+test('the boards of the outer fence are nearly equally bright close up, in the light and in the shade', () => {
+  assert.ok(FENCE.light - FENCE.dark < 0.1, 'less than a tenth from one board to the next is no flash'); assert.ok(FENCE.dark >= 0.08, 'and nobody walks along a black wall'); assert.ok(FENCE.light * 0.8 < 0.15, 'nor is a shadow on them much of a jump');
+  assert.ok(FENCE.near >= 2 && FENCE.far <= R / 2, 'full colours from the middle of the ring'); const f = readFileSync(new URL('../src/fair.js', import.meta.url), 'utf8');
+  assert.match(f, /mesh\(k\.done\(\), clay\('fair', \{ soft: calmFence \}\)\)/, 'the fair itself is painted with it');
 });
