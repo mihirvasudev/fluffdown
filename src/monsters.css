@@ -2,13 +2,13 @@
 .modal.mz{padding:12px}
 .modal.mz>.panel{width:min(600px,100%);padding:16px 14px 20px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px}
 .mz h2{grid-area:1/1;margin:0;text-align:left}.mz [data-back]{grid-area:1/2}
-.mzs{grid-area:2/1/3/3;display:grid;grid-template-columns:1fr 1fr;gap:14px 10px}
-.mzw{grid-column:1/-1;position:relative;height:18vh;min-height:88px;border:6px solid var(--ink);border-radius:30px 46px 26px 50px;box-shadow:0 8px 0 var(--ink);transition:transform .16s var(--pop),opacity .2s}.mzw:hover{transform:scale(1.02) rotate(-.7deg)}.mzw:active,.mzw.on{transform:scale(1.02,.94)}
-.mzw b{position:absolute;left:16px;bottom:10px;font:400 clamp(1.5rem,7vw,2.5rem)/1 var(--disp);color:#fffaf0;-webkit-text-stroke:.2em var(--ink);paint-order:stroke fill}
-.mzw i{position:absolute;right:12px;top:10px;padding:2px 12px;border:4px solid var(--ink);border-radius:99px;background:var(--sun);font:700 1.05rem/1.2 var(--body);font-style:normal;rotate:5deg}
+.mzs{grid-area:2/1/3/3;display:grid;grid-template-columns:1fr 1fr;gap:14px 10px}.mzs button{position:relative;min-width:0;overflow:hidden}
+/* the two small games */.mzw{height:15vh;min-height:104px;border:6px solid var(--ink);border-radius:30px 46px 26px 50px;box-shadow:0 8px 0 var(--ink);transition:transform .16s var(--pop),opacity .2s}.mzs.one .mzw{grid-column:1/-1}.mzw:hover{transform:scale(1.02) rotate(-.7deg)}.mzw:active,.mzw.on{transform:scale(1.02,.94)}
+.mzs b{position:absolute;left:10px;right:10px;bottom:39px;font:400 clamp(1.2rem,5.4vw,1.7rem)/1 var(--disp);color:#fffaf0;-webkit-text-stroke:.22em var(--ink);paint-order:stroke fill;text-align:center}
+/* what one does there, in one line on a dark strip: it can be read on every picture */.mzs small{position:absolute;left:0;right:0;bottom:0;padding:5px 4px 7px;background:var(--ink);color:#fffaf0;font:700 clamp(.84rem,3.7vw,1.05rem)/1.2 var(--body);text-align:center}
 /* a page out of a school notebook */
 .mzw.paper{background:#f8f4e8 url(/art/turn.jpg) 62% 34%/cover}
-.mz .huge{padding:0 4px 12px;border-width:6px;box-shadow:0 8px 0 var(--ink)}.mz .huge .act{width:min(100%,14vh)}.mz .huge b{font-size:clamp(1.2rem,6.2vw,2rem)}
+/* the horde: by far the largest */.mzs .huge{grid-column:1/-1;border-width:6px;box-shadow:0 8px 0 var(--ink);padding:0}.mzs .zombies{height:31vh;min-height:210px}.mzs .mob{position:absolute;left:50%;top:5%;height:70%;max-width:94%;object-fit:contain;translate:-50%}.mzs .zombies b{font-size:clamp(1.8rem,9.6vw,3.3rem);bottom:44px}.mzs .zombies small{font-size:clamp(1rem,4.4vw,1.3rem)}.mzs .blast{height:15vh;min-height:108px}.mzs .blast .act{position:absolute;left:3%;top:-2%;width:auto;height:84%}.mzs .blast b{left:34%;font-size:clamp(1.3rem,6.4vw,2.1rem)}
 /* pressed: the page is on its way, and the others step back */
 .mzs:has(.on)>:not(.on){opacity:.35}
-@media (min-aspect-ratio:1/1){.modal.mz>.panel{width:min(980px,100%)}.mzs{grid-template:minmax(0,1fr) minmax(0,1.1fr)/2fr 1fr 1fr;height:min(100vh - 124px,440px)}.mzs .mzw{height:auto;min-height:0;grid-area:1/2/2/4}.mzs .dark,.mzs.one .paper{grid-area:1/1/3/2}.mzs.one .huge{grid-row:1/3}.mz .huge{flex-direction:column;justify-content:flex-end}.mz .huge .act{width:auto;max-width:100%;height:0;flex:1;min-height:0}.mz .act img{object-fit:contain}.mz .huge b{font-size:min(5.4vh,1.9rem)}.mzw b{font-size:min(9vh,2.5rem)}}
+@media (min-aspect-ratio:1/1){.modal.mz>.panel{width:min(980px,100%)}.mzs{grid-template:minmax(0,1fr) minmax(0,1fr)/1.5fr .75fr .75fr;height:min(100vh - 124px,470px)}.mzs button{height:auto!important;min-height:0!important}.mzs .zombies{grid-area:1/1/3/2}.mzs .blast{grid-area:1/2/2/4}.mzs.one .mzw{grid-area:2/2/3/4}.mzs b{font-size:min(6vh,1.6rem)}.mzs .zombies b{font-size:min(10vh,5.2vw,3.3rem)}.mzs .blast b{font-size:min(7vh,2rem)}}
