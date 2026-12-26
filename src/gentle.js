@@ -30,6 +30,19 @@ export function hold(s, L, dt, { step, rate, cap } = HOLD) {
   if (s.way < 0.5) { if (o < s.ref) s.ref = o; else if (o > s.ref + step) { if (s.tk >= 1 && dt > 0) { s.tk -= 1; s.way = 1; s.ref = o; } else o = s.ref + step; } }
   else if (o > s.ref) s.ref = o; else if (o < s.ref - step) { s.way = 0; s.ref = o; } return o;
 }
+/**
+ * Whoever turns round fast sweeps everything bright past his eyes: the moon, striped roofs, white posts. While the view turns faster than from (radians a second) the brightest things
+ * come down to cap, all of it from full on; when it rests they slowly return. Nothing changes for somebody who looks about calmly.
+ */
+export const SWEEP = { from: 1, full: 2.2, cap: 0.2, knee: 0.15, down: 0.07, up: 0.8, cut: 0.5 };
+/** s: { yaw, pitch, k }, one picture later. A jump of the camera is a cut, not a turn. Returns how bright a thing may be, 1: no limit. */
+export function sweep(s, yaw, pitch, dt, { from, full, cap, down, up, cut } = SWEEP) {
+  const a = yaw - (s.yaw ?? yaw), d = Math.hypot(Math.atan2(Math.sin(a), Math.cos(a)), pitch - (s.pitch ?? pitch)); s.yaw = yaw; s.pitch = pitch; s.k ??= 0; if (!(dt > 0)) return 1 - s.k * (1 - cap);
+  const to = d > cut ? 0 : Math.max(0, Math.min(1, (d / dt - from) / (full - from))); s.k += (to - s.k) * (1 - Math.exp(-dt / (to > s.k ? down : up))); return 1 - s.k * (1 - cap);
+}
+/** The same for the graphics card: l, how bright something is, m, the limit. */
+export const SWEEP_GLSL = `float swept(float l,float m){return min(l,m+(l-m)*${SWEEP.knee.toFixed(2)});}`;
+
 const f = (n) => n.toFixed(3);
 /** The same for the graphics card. x: the last bright or dark end, y: what it has saved up, z: which way it went, w: how much of the light is let through. */
 export const holdGLSL = (h) => `vec4 hold(vec4 s,float L,float dt){s.y=min(${f(h.cap)},s.y+${f(h.rate)}*dt);float o=L;

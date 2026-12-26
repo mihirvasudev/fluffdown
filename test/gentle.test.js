@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Gentle, GENTLE, HOLD, WIDE, holdGLSL, hold, noDeepRed, NO_DEEP_RED, RED } from '../src/gentle.js';
+import { Gentle, GENTLE, HOLD, WIDE, holdGLSL, hold, noDeepRed, NO_DEEP_RED, RED, SWEEP, SWEEP_GLSL, sweep } from '../src/gentle.js';
 
 const clock = () => { const c = () => c.t; c.t = 0; return c; };
 /** The most that lit up in any one second. */
@@ -75,4 +75,11 @@ test('within one shot of a close-up nothing gets brighter, at the cut it may aga
 test('dots and paper that fly right past the camera never fill the picture', () => {
   const js = readFileSync(new URL('../src/fx.js', import.meta.url), 'utf8'), dot = js.match(/if\(vS<\.5\)w=min\(w,([\d.]+)\*-mv\.z\/projectionMatrix\[1\]\[1\]\)/), paper = js.match(/o\*min\(w,max\(0\.,([\d.]+)\*z\/projectionMatrix\[1\]\[1\]\)\)/);
   for (const m of [dot, paper]) { assert.ok(m, 'both have a limit'); assert.ok(+m[1] > 0.05 && +m[1] / 2 <= 0.15, 'at most a seventh of the height'); }
+});
+
+test('a fast turn of the view takes the glare off, calm looking about and cuts change nothing', () => {
+  const run = (speed, secs, s = {}, at = { y: 0 }) => { let m = 1; for (let i = 0; i < secs * 60; i++) { at.y += speed / 60; m = sweep(s, at.y, 0, 1 / 60); } return m; };
+  assert.equal(run(0.9, 2), 1); assert.ok(run(2.7, 0.3) < 0.3); { const s = {}; sweep(s, 0, 0, 1 / 60); assert.equal(sweep(s, 2, 0, 1 / 60), 1, 'a cut'); assert.equal(sweep(s, 2 + Math.PI * 2, 0, 1 / 60), 1, 'once round is nowhere'); }
+  { const s = {}, at = { y: 0 }; run(2.7, 0.5, s, at); assert.ok(run(-2.7, 0.1, s, at) < 0.25, 'there and back is one turn'); assert.ok(run(0, 0.3, s, at) < 0.5, 'it returns slowly'); assert.ok(run(0, 4, s, at) > 0.98); }
+  assert.ok(SWEEP_GLSL.includes(SWEEP.knee.toFixed(2))); for (const f of ['world', 'steady']) assert.ok(readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8').includes('uSweep)'), f);
 });
