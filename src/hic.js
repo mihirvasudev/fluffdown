@@ -90,7 +90,7 @@ export class Hic {
   breathe() { this.step++; this.mute(true); this.app.audio.toy('sniff', { vol: 0.8 }); }
   /** The movement of the bodies and of the crowd at the start. */
   sway(x) {
-    if (x > LAND + 0.4) return; const b = x < 0 ? soft(cl(x / BREATH + 1)) : 0, y = hopAt(x), l = x > LAND ? Math.exp((LAND - x) * 11) * Math.cos((x - LAND) * 28) * 0.15 : 0, up = 1 + b * 0.05 + y * 0.35 - l, wide = 1 + b * 0.09 - y * 0.12 + l * 0.6;
+    if (x > LAND + 0.4) return; const near = this.g.cine ? 0.25 : 1 /* in a close-up a whole hop would throw him across the picture and back: that flickers */, b = x < 0 ? near * soft(cl(x / BREATH + 1)) : 0, y = near * hopAt(x), l = x > LAND ? near * Math.exp((LAND - x) * 11) * Math.cos((x - LAND) * 28) * 0.15 : 0, up = 1 + b * 0.05 + y * 0.35 - l, wide = 1 + b * 0.09 - y * 0.12 + l * 0.6;
     for (let i = 0; i < 2; i++) { const o = this.loan.take(this.fig(i)); o.position.y += y; o.scale.x *= wide; o.scale.y *= up; o.scale.z *= wide; } for (const c of (this.crowd ||= this.folk())) { this.loan.take(c); c.position.y += y * 0.9 - b * 0.06; }
   }
   /** The people who watch. */

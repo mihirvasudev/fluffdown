@@ -11,7 +11,7 @@ export class Particles {
       void main(){float T=aE.x>2.5&&aE.x<3.5?uT:floor(uT*24.)/24.;float t=T-aP.w,k=t/aV.w;vU=uv*2.-1.;vK=k;vC=aC;vS=aE.x;vR=fract(aP.x*7.3+aP.y*3.1);if(k<0.||k>1.){gl_Position=vec4(9.);return;}
       float d=aE.z,e=(1.-exp(-d*t))/d;vec3 p=aP.xyz+aV.xyz*e+vec3(0.,-aE.y*t*t*.5/(1.+d*t*.6),0.);vec2 q=position.xy;vec4 mv;
       if(vS>2.5&&vS<3.5){float a=t*(3.+vR*6.)+vR*9.;vec3 o=vec3(q.x*cos(a),q.y*cos(a*.7),q.x*sin(a)+q.y*sin(a*.7));p.x+=sin(t*4.+vR*20.)*.12*t;mv=modelViewMatrix*vec4(p+o*aC.w*(1.-pow(k,8.)),1.);}
-      else{float s=vS>.5&&vS<1.5||vS>3.5&&vS<4.5?(.55+.6*(1.-pow(1.-min(1.,k*2.2),3.))):1.-k*k;float r=vR*6.28;if(vS>4.5){vec3 w=(viewMatrix*vec4(aV.xyz,0.)).xyz;r=atan(w.y,w.x);q.x*=1.8;}mat2 R=mat2(cos(r),sin(r),-sin(r),cos(r));mv=modelViewMatrix*vec4(p,1.);mv.xy+=R*q*aC.w*s;mv.z+=.3;}
+      else{float s=vS>.5&&vS<1.5||vS>3.5&&vS<4.5?(.55+.6*(1.-pow(1.-min(1.,k*2.2),3.))):1.-k*k;float r=vR*6.28;if(vS>4.5){vec3 w=(viewMatrix*vec4(aV.xyz,0.)).xyz;r=atan(w.y,w.x);q.x*=1.8;}mat2 R=mat2(cos(r),sin(r),-sin(r),cos(r));mv=modelViewMatrix*vec4(p,1.);float w=aC.w*s;/* a dot is small when it is made; if the camera then jumps right up to it, it must not fill the picture */if(vS<.5)w=min(w,.26*-mv.z/projectionMatrix[1][1]);mv.xy+=R*q*w;mv.z+=.3;}
       gl_Position=projectionMatrix*mv;}`,
       fragmentShader: `uniform vec3 uInk;varying vec2 vU;varying vec4 vC;varying float vK,vS,vR;${HASH}
       void main(){float r=length(vU),a=atan(vU.y,vU.x),d,b=.16;vec3 c=vC.rgb;
@@ -21,10 +21,10 @@ export class Particles {
       if(d>0.)discard;gl_FragColor=vec4(d>-b?uInk:c,0.);/* nothing is see-through here: 0 tells the last pass to draw no veil over it (fin in world.js) */}` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.col = new THREE.Color();
   }
   emit(o) {
-    const { at, n = 20, colors = ['#fff'], size = 0.12, speed = 3, up = 0, life = 1.2, shape = 0, gravity = 3, drag = 1.5, spread = 0.1, dir } = o;
-    for (let k = 0; k < n; k++) { const i = this.i = (this.i + 1) % this.n, a = Math.random() * 6.283, z = Math.random() * 2 - 1, r = Math.sqrt(1 - z * z), s = speed * (0.35 + Math.random() * 0.65), h = Array.isArray(shape) ? shape[k % shape.length] : shape, R = () => (Math.random() - 0.5) * spread;
+    const { at, n = 20, colors = ['#fff'], size = 0.12, speed = 3, up = 0, life = 1.2, shape = 0, gravity = 3, drag = 1.5, spread = 0.1, dir, mild } = o;
+    for (let k = 0; k < n; k++) { const i = this.i = (this.i + 1) % this.n, a = Math.random() * 6.283, z = Math.random() * 2 - 1, r = Math.sqrt(1 - z * z), s = speed * (0.35 + Math.random() * 0.65), h = Array.isArray(shape) ? shape[k % shape.length] : shape, R = () => (Math.random() - 0.5) * spread, sz = h > 2 && h < 5 || !this.fit ? size : size * this.fit(at, size, h === 1, mild || n > 1);
       this.p.set([at.x + R(), at.y + R(), at.z + R(), this.u.uT.value + (o.delay || 0) * Math.random()], i * 4); this.v.set([r * Math.cos(a) * s + (dir?.x || 0), z * s + up + (dir?.y || 0), r * Math.sin(a) * s + (dir?.z || 0), life * (0.6 + Math.random() * 0.4)], i * 4);
-      this.col.set(colors[Math.floor(Math.random() * colors.length)]); this.c.set([this.col.r, this.col.g, this.col.b, size * (0.7 + Math.random() * 0.6)], i * 4); this.e.set([h, gravity, drag], i * 3); }
+      this.col.set(colors[Math.floor(Math.random() * colors.length)]); this.c.set([this.col.r, this.col.g, this.col.b, sz * (0.7 + Math.random() * 0.6)], i * 4); this.e.set([h, gravity, drag], i * 3); }
     this.dirty = true;
   }
   update(t) { this.u.uT.value = t; if (this.dirty) { this.dirty = false; for (const k of ['aP', 'aV', 'aC', 'aE']) this.g.attributes[k].needsUpdate = true; } }

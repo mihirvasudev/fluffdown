@@ -61,7 +61,7 @@ export class TennisFX {
   }
   /** Draw everything once behind the opening curtain, so the first super never stutters. */
   hide() { this.comet.visible = this.wave.visible = this.twister.visible = false; this.auras.forEach((a) => { a.visible = false; }); this.marks.forEach((m) => { m.visible = m.age < 90; }); }
-  start(el, lv) { this.el = el; this.lv = lv; this.crash = 0; for (const m of [this.comet, this.wave, this.twister]) paint(m.material, el); this.setMood(el); }
+  start(el, lv) { this.el = el; this.lv = lv; this.crash = 0; for (const r of this.rk) if (r.p.y > -1) { r.p.y = -1; r.v.set(0, -1, 0); } /* stones from the last bang would fly right past the lens of the close-up */ for (const m of [this.comet, this.wave, this.twister]) paint(m.material, el); this.setMood(el); }
   stop() { if (this.el === 2 && !this.crash) this.crash = 0.01; this.el = this.el === 2 ? 2 : 0; this.setMood(this.rest || null); }
   setMood(m, rest) { if (rest !== undefined) this.rest = rest; this.mood = m; const p = m ? MOODS[m] : null; KEYS.forEach(([k], i) => this.goal[i].copy(p ? C(p[k]) : this.base[i])); this.mk = 1; }
   bolt(a, b, life, w) { const x = this.bolts[this.bi = (this.bi + 1) % this.bolts.length]; x.strike(a, b, life, w); }
