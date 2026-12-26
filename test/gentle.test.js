@@ -91,3 +91,11 @@ test('the boards of the outer fence are nearly equally bright close up, in the l
   assert.ok(FENCE.near >= 2 && FENCE.far <= R / 2, 'full colours from the middle of the ring'); const f = readFileSync(new URL('../src/fair.js', import.meta.url), 'utf8');
   assert.match(f, /mesh\(k\.done\(\), clay\('fair', \{ soft: calmFence \}\)\)/, 'the fair itself is painted with it');
 });
+
+test('what the page pins to the world is no picture, so no net below catches it: it fades while the view turns fast, and what you need just then stays readable', () => {
+  const at = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'), a = at('arena.js'), css = at('arena.css'), rule = (q) => css.split('\n').find((l) => l.startsWith('.ar-') && l.includes('var(--glare') && l.split('{')[0].split(',').includes(q)) || '';
+  assert.match(at('world.js'), /this\.glare = f\.uSweep\.value;/); assert.match(a, /setProperty\('--glare', v\)/);
+  const pins = [...a.matchAll(/this\.pin\(\$\.(\w+), '\w+'/g)].map((m) => ({ sign: 'sign', wl: 'wl', bub: 'bub' })[m[1]] || assert.fail(`${m[1]}: what is pinned to the world needs a line in arena.css`)); assert.ok(pins.length >= 3); for (const k of [...pins, 'bm']) assert.ok(rule(`.ar-${k}`), k); assert.ok(rule('.ar-tag .plate')); for (const q of ['.ar-tag em', '.ar-wl', '.ar-bm']) assert.match(rule(q), /\.5 \+ \.5\*/, `${q} is needed`);
+  const turn = (speed) => { const s = {}; let yaw = 0, k = sweep(s, 0, 0, 1 / 60); for (let i = 0; i < 15; i++) k = sweep(s, yaw += speed / 60, 0, 1 / 60); return [k, () => { for (let i = 0; i < 150; i++) k = sweep(s, yaw, 0, 1 / 60); return k; }]; };
+  assert.equal(turn(0.9)[0], 1, 'a calm look around leaves them alone'); const [k, rest] = turn(3); assert.ok(k < 0.35, `a fast turn: ${k}`); assert.ok(rest() > 0.9);
+});
