@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { G, HASH } from './ink.js';
-/** Comic marks: flat shapes with an ink edge, drawn "on twos". shape: 0 dot 1 burst 2 bolt 3 paper 4 ring 5 dash */
+/** Comic marks: flat shapes with an ink edge, drawn "on twos". shape: 0 dot 1 burst (1.2: a coloured one, without the white heart) 2 bolt 3 paper 4 ring 5 dash */
 export class Particles {
   constructor(n) {
     this.n = n; this.i = 0; const g = this.g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); g.instanceCount = n;
@@ -15,14 +15,14 @@ export class Particles {
       gl_Position=projectionMatrix*mv;}`,
       fragmentShader: `uniform vec3 uInk;varying vec2 vU;varying vec4 vC;varying float vK,vS,vR;${HASH}
       void main(){float r=length(vU),a=atan(vU.y,vU.x),d,b=.16;vec3 c=vC.rgb;
-      if(vS<.5)d=r-.8;else if(vS<1.5){float n=11.,h=abs(fract(a/6.2832*n+vR)-.5)*2.;float sp=.5+.42*h*(.65+.5*hh(vec2(floor(a/6.2832*n+vR),floor(vR*50.))));d=r-sp;if(r<sp*.58)c=mix(c,vec3(1.,.97,.88),.92);if(vK>.45&&r<(vK-.45)*1.9)discard;b=.07;}
+      if(vS<.5)d=r-.8;else if(vS<1.5){float n=11.,h=abs(fract(a/6.2832*n+vR)-.5)*2.;float sp=.5+.42*h*(.65+.5*hh(vec2(floor(a/6.2832*n+vR),floor(vR*50.))));d=r-sp;if(r<sp*.58)c=mix(c,vec3(1.,.97,.88),vS>1.1?.3:.92);if(vK>.45&&r<(vK-.45)*1.9)discard;b=.07;}
       else if(vS<2.5){vec2 p=vU;p.x+=p.y*.45;float z=max(abs(p.x+(p.y>0.?.2:-.2))-.3+abs(p.y)*.18,abs(p.y)-.92);d=z;b=.12;}
       else if(vS<3.5){d=max(abs(vU.x),abs(vU.y)*1.7)-.9;b=0.;}else if(vS<4.5){d=abs(r-.78)-.17*(1.-vK);b=.04;}else{d=abs(vU.y)-.28*(1.-abs(vU.x));b=.09;}
       if(d>0.)discard;gl_FragColor=vec4(d>-b?uInk:c,0.);/* nothing is see-through here: 0 tells the last pass to draw no veil over it (fin in world.js) */}` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.col = new THREE.Color();
   }
   emit(o) {
     const { at, n = 20, colors = ['#fff'], size = 0.12, speed = 3, up = 0, life = 1.2, shape = 0, gravity = 3, drag = 1.5, spread = 0.1, dir, mild } = o;
-    for (let k = 0; k < n; k++) { const i = this.i = (this.i + 1) % this.n, a = Math.random() * 6.283, z = Math.random() * 2 - 1, r = Math.sqrt(1 - z * z), s = speed * (0.35 + Math.random() * 0.65), h = Array.isArray(shape) ? shape[k % shape.length] : shape, R = () => (Math.random() - 0.5) * spread, sz = h > 2 && h < 5 || !this.fit ? size : size * this.fit(at, size, h === 1, mild || n > 1);
+    for (let k = 0; k < n; k++) { const i = this.i = (this.i + 1) % this.n, a = Math.random() * 6.283, z = Math.random() * 2 - 1, r = Math.sqrt(1 - z * z), s = speed * (0.35 + Math.random() * 0.65), h = Array.isArray(shape) ? shape[k % shape.length] : shape, R = () => (Math.random() - 0.5) * spread, sz = h > 2 && h < 5 || !this.fit ? size : size * this.fit(at, size, h >= 1 && h < 2, mild || n > 1);
       this.p.set([at.x + R(), at.y + R(), at.z + R(), this.u.uT.value + (o.delay || 0) * Math.random()], i * 4); this.v.set([r * Math.cos(a) * s + (dir?.x || 0), z * s + up + (dir?.y || 0), r * Math.sin(a) * s + (dir?.z || 0), life * (0.6 + Math.random() * 0.4)], i * 4);
       this.col.set(colors[Math.floor(Math.random() * colors.length)]); this.c.set([this.col.r, this.col.g, this.col.b, sz * (0.7 + Math.random() * 0.6)], i * 4); this.e.set([h, gravity, drag], i * 3); }
     this.dirty = true;

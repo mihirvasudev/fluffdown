@@ -44,7 +44,7 @@ test('the short evening: a beginner and the robot finish it in good time, two be
 });
 test('whoever does nothing at all gets to the end as well', () => { for (let seed = 0; seed < 5; seed++) { const s = night({ seed: 20 + seed }); s.tick(2600); assert.ok(s.log.at(-1).saved, `seed ${seed}: wave ${s.a.wave} after ${Math.round(s.a.T)} s`); } });
 test('the short evening: its breaks and the timing of its end', () => {
-  const s = night({ seed: 3 }), f = plays(s, 0, 0.9), at = {}; s.tick(2000, () => { f(); at[s.a.wave] ??= s.a.T; if (s.a.next && s.a.next !== Infinity && s.a.wave) at.gap = Math.max(at.gap || 0, s.a.next - s.a.T); }); assert.ok(at.gap <= SHORT.pause, `${at.gap}`); const end = s.log.findIndex((m) => m.k === 'die' && m.id === s.a.chief.id), saved = s.log.findIndex((m) => m.k === 'saved'); assert.ok(end > 0 && saved > end); assert.equal(s.log.filter((m, i) => m.k === 'ouch' && s.when[i] > s.when[end] + 0.15).length, 0, 'nobody is hurt any more'); assert.equal(s.a.mon.size, 0);
+  const s = night({ seed: 3 }), f = plays(s, 0, 0.9), at = {}; s.tick(2000, () => { f(); at[s.a.wave] ??= s.a.T; if (s.a.next && s.a.next !== Infinity && s.a.wave) at.gap = Math.max(at.gap || 0, s.a.next - s.a.T); }); assert.ok(at.gap <= SHORT.pause + 1e-6, `${at.gap}`); const end = s.log.findIndex((m) => m.k === 'die' && m.id === s.a.chief.id), saved = s.log.findIndex((m) => m.k === 'saved'); assert.ok(end > 0 && saved > end); assert.equal(s.log.filter((m, i) => m.k === 'ouch' && s.when[i] > s.when[end] + 0.15).length, 0, 'nobody is hurt any more'); const l = [...s.a.mon.values()]; assert.equal(l.length, 3); assert.ok(l.every((m) => m.glad && m.calm > s.a.T), 'who is left');
 });
 
 // ---------- somebody is always there ----------

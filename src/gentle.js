@@ -2,9 +2,11 @@
  * No picture may turn bright and dark more than three times a second: that can make people ill. Several marks at once add up,
  * so everything big and bright asks here first: at most two a second light up in full, all others are drawn small or soft.
  */
-export const GENTLE = { gap: 1050, most: 2, same: 50, big: 95, small: 60, dot: 90 };
+/** The size of the page. Asking the browser itself in every picture is slow: it lays out the whole page first. */
+export const pane = { w: 390, h: 844 };
+export const GENTLE = { gap: 1050, most: 2, same: 50, big: 95, small: 60, dot: 90, hits: 3, light: 0.25 };
 export class Gentle {
-  constructor(now = () => performance.now()) { this.now = now; this.at = []; }
+  constructor(now = () => performance.now()) { this.now = now; this.at = []; this.hits = []; }
   /** May this one light up in full? must: a great moment, which always may, and the others wait for it. */
   ask(must = false) {
     const t = this.now(), a = this.at; while (a.length && t - a[0] > GENTLE.gap) a.shift(); const l = a[a.length - 1]; if (l !== undefined && t - l < GENTLE.same) return true; // the same moment counts once
@@ -12,8 +14,8 @@ export class Gentle {
   }
   /** How big a mark is drawn, if it would be px high on the screen. star: shines all over and goes out again. mild: belongs to something that happens many times a second. most: nothing ever hides the whole picture. */
   mark(px, star, mild = false, most = 400) { if (!(px > 0)) return 1; if (!star) return Math.min(1, GENTLE.dot / px); return px <= GENTLE.big ? mild ? Math.min(1, GENTLE.small / px) : 1 : !mild && this.ask() ? Math.min(1, most / px) : GENTLE.small / px; }
-  /** How brightly somebody lights up when hit. px: how tall he stands on the screen. */
-  glow(px) { return px < 170 ? 1 : this.ask() ? 0.8 : 0.1; }
+  /** Somebody is shot: how much lighter he gets. A quarter at most and less the more of the picture he fills, three times a second for everybody together, and not at all when it should be calm. */
+  hit(px, calm = false) { if (calm) return 0; const t = this.now(), a = this.hits; while (a.length && t - a[0] > GENTLE.gap) a.shift(); const l = a[a.length - 1]; if (l === undefined || t - l >= GENTLE.same) { if (a.length >= GENTLE.hits) return 0; a.push(t); } return GENTLE.light * Math.min(1, 200 / Math.max(1, px)); }
 }
 /**
  * And the net below it all, for whatever nobody thought of: arms, bodies and stripes sweeping past. The picture is watched in cells of about 96 points.

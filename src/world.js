@@ -3,7 +3,7 @@ import { Particles } from './fx.js';
 import { G, HASH, ink } from './ink.js';
 import { mesh, grp, ball, box, tor, shape, lathe, flat } from './avatar.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Gentle, NO_DEEP_RED } from './gentle.js';
+import { Gentle, NO_DEEP_RED, pane } from './gentle.js';
 import { Steady } from './steady.js';
 
 // Each world is a handful of inks. Characters are the only full-colour things in frame.
@@ -48,7 +48,7 @@ export class World {
     Object.assign(this, { shake: 0, punch: 0, t: 0, hype: 0, hypeS: 0, lines: 0, impact: 0, wi: 0 }); this.waves = [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, -9, 0));
     this.u = { ...G, uSky: { value: C('#fff') }, uSky2: { value: C('#fff') }, uSun: { value: C('#fff') }, uCloud: { value: C('#fff') }, uFar: { value: C('#fff') }, uNear: { value: C('#fff') }, uC: { value: C('#fff') }, uF1: { value: C('#fff') }, uF2: { value: C('#fff') }, uWaves: { value: this.waves }, uBands: { value: new Float32Array(16) } };
     const k = this.key = new THREE.DirectionalLight('#fff', Math.PI); k.position.set(5, 8, 7); k.castShadow = true; k.shadow.mapSize.setScalar(small ? 1024 : 2048); k.shadow.bias = -0.0005; k.shadow.normalBias = 0.035; const s = k.shadow.camera; s.left = s.bottom = -11; s.right = s.top = 11; s.far = 32; this.scene.add(k, k.target);
-    this.confetti = new Particles(2500); this.sparks = new Particles(1500); this.gentle = new Gentle(); this.sparks.fit = (at, size, star, mild) => this.gentle.mark(this.tallness(size * 1.15, at, 0.3), star, mild, innerHeight * 0.42); this.scene.add(this.confetti.mesh, this.sparks.mesh); this.dance = new THREE.Group(); this.court = new THREE.Group(); this.scene.add(this.dance, this.court);
+    this.confetti = new Particles(2500); this.sparks = new Particles(1500); this.gentle = new Gentle(); this.sparks.fit = (at, size, star, mild) => this.gentle.mark(this.tallness(size * 1.15, at, 0.3), star, mild, pane.h * 0.42); this.scene.add(this.confetti.mesh, this.sparks.mesh); this.dance = new THREE.Group(); this.court = new THREE.Group(); this.scene.add(this.dance, this.court);
     this.u.uCalm = { value: 0 }; this.u.uFall = { value: new THREE.Vector4(0, 0, -1, 0) }; this.u.uDoze = { value: 0 }; this.u.uSeen = { value: 0 }; this.nap = 0; this.lit = -9; this.stacks = []; this.sky(); this.city();
     this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: small ? 2 : 4, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
     this.fin = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { tC: { value: this.rt.texture }, tD: { value: this.rt.depthTexture }, uT: { value: 0 }, uPx: { value: new THREE.Vector2() }, uLines: { value: 0 }, uLf: { value: 0 }, uImpact: { value: 0 }, uAsp: { value: 1 }, uInk: G.uInk, uPaper: G.uPaper, uA: G.uA, uW: { value: 1 }, tHold: { value: null }, tWide: { value: null }, uHold: { value: 0 }, uVeil: { value: new THREE.Vector4(0, 0, 0, 0) }, uVeilZ: { value: new THREE.Vector2(12, 18) } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
@@ -64,7 +64,7 @@ export class World {
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.fin); this.quad.frustumCulled = false; this.qs = new THREE.Scene(); this.qs.add(this.quad); this.qc = new THREE.Camera(); this.steady_ = new Steady(this.fin);
     this.dpr = this.firstDpr(); this.slow = 0; addEventListener('resize', () => this.resize()); this.resize(); this.setPalette('peach'); this.setMode('town');
   }
-  resize() { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(this.dpr); this.r.setSize(w, h, false); const W = Math.floor(w * this.dpr), H = Math.floor(h * this.dpr); this.rt.setSize(W, H); this.cam.aspect = w / h; this.tall = w / h < 0.8; this.steady_.size(w, h); this.seats?.(); const f = this.fin.uniforms; f.uPx.value.set(1 / W, 1 / H); f.uAsp.value = w / h; f.uW.value = Math.max(1, H / 900); G.uDot.value = Math.max(4, H / 170); }
+  resize() { const w = pane.w = innerWidth, h = pane.h = innerHeight; this.r.setPixelRatio(this.dpr); this.r.setSize(w, h, false); const W = Math.floor(w * this.dpr), H = Math.floor(h * this.dpr); this.rt.setSize(W, H); this.cam.aspect = w / h; this.tall = w / h < 0.8; this.steady_.size(w, h); this.seats?.(); const f = this.fin.uniforms; f.uPx.value.set(1 / W, 1 / H); f.uAsp.value = w / h; f.uW.value = Math.max(1, H / 900); G.uDot.value = Math.max(4, H / 170); }
   sky() {
     const m = new THREE.Mesh(new THREE.SphereGeometry(200, 40, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: this.u, vertexShader: 'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}',
       fragmentShader: `uniform vec3 uSky,uSky2,uSun,uCloud,uInk;uniform float uTime,uBeat,uHype,uDot;varying vec3 p;${HASH}
@@ -146,11 +146,11 @@ export class World {
   cut() { this.cam.position.copy(this.camPos); this.look.copy(this.camLook); }
   wave(x, z, c = 0) { this.waves[this.wi = (this.wi + 1) % 4].set(x, z, this.t, c); }
   /** one posterised "impact frame", like a printed panel. Never strobes, and right after a close-up the cut back is the bang. */
-  flash() { if (!this.calm && this.t - (this.lastImpact ?? -9) > 1.5 && this.t - (this.lastCut ?? -9) > 1.1) { this.gentle.ask(true); this.impact = 0.1; this.lastImpact = this.t; } }
+  flash() { if (!this.calm && this.t - (this.lastImpact ?? -99) > (this.rare || 1.5) && this.t - (this.lastCut ?? -9) > 1.1) { this.gentle.ask(true); this.impact = 0.1; this.lastImpact = this.t; } }
   /** Within one shot of a close-up (still) nothing gets brighter, a racket swept past the lens stays a shadow: the time counts at the next cut. */
   shot(dt) { const d = dt + (this.late || 0), same = this.still && this.still === this.was; if (this.still !== this.was) this.lastCut = this.t; this.was = this.still; this.late = same ? d : 0; return same ? 0 : d; }
   /** How many points high something of this size is on the screen. */
-  tallness(size, p, nearer = 0) { const c = this.cam.position, d = Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z); return size * innerHeight / (2 * Math.tan(this.cam.fov * Math.PI / 360) * Math.max(0.3, d - nearer)); }
+  tallness(size, p, nearer = 0) { const c = this.cam.position, d = Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z); return size * pane.h / (2 * Math.tan(this.cam.fov * Math.PI / 360) * Math.max(0.3, d - nearer)); }
   burst(at, power = 1) { this.sparks.emit({ at, n: 1, colors: [this.cols[0], this.cols[1]], size: 1.25 * power, speed: 0, life: 0.36, shape: 1, gravity: 0, spread: 0 }); this.sparks.emit({ at, n: Math.round(7 * power), colors: this.cols, size: 0.3 * Math.sqrt(power), speed: 5.5 * power, life: 0.42, shape: [5, 5, 0], gravity: 0, drag: 3 }); }
   rain(n = 220) { this.confetti.emit({ at: { x: 0, y: 7.5, z: 0 }, n: n * 0.8, spread: 9, colors: this.cols, size: 0.15, speed: 1.5, life: 5.5, shape: 3, gravity: 2.4, drag: 1.4, delay: 1.2 }); }
   /** On an upright phone the stage is narrow: whatever flies there has to start inside the picture. */
@@ -197,5 +197,5 @@ export class World {
     const [y, d, x] = { head: [1.84, 3.15, 0.45], hat: [1.94, 3.8, 0.5], top: [1.2, 3.6, 0.5], legs: [0.5, 3.6, 0.9], back: [1.2, 4.3, -2.6], body: [1.15, 6.4, 0.9], hero: [1.62, 4.6, 1.1], pose: [1.32, 7.7, 0.001] }[view]; this.pc.position.set(x, y + 0.15, Math.sign(view === 'back' ? -1 : 1) * d); this.pc.lookAt(0, y, 0); this.pl.position.set(3, 5, view === 'back' ? -7 : 7); this.ps.add(av.root); const r = this.r, dot = G.uDot.value; G.uDot.value = size > 400 ? 9 : 4; r.setRenderTarget(pt); r.setClearColor(0, 0); r.clear(); r.render(this.ps, this.pc); const px = new Uint8Array(size * size * 4); r.readRenderTargetPixels(pt, 0, 0, size, size, px); r.setRenderTarget(null); G.uDot.value = dot; this.ps.remove(av.root);
     const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'), im = g.createImageData(size, size), lut = (this.lut ||= Uint8Array.from({ length: 256 }, (_, i) => { const v = i / 255; return Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)); })); for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) { const a = ((size - 1 - j) * size + i) * 4, b = (j * size + i) * 4; for (let k = 0; k < 3; k++) im.data[b + k] = lut[px[a + k]]; im.data[b + 3] = px[a + 3]; } g.putImageData(im, 0, 0); return c;
   }
-  project(v) { const q = v.clone().project(this.cam); return [(q.x * 0.5 + 0.5) * innerWidth, (-q.y * 0.5 + 0.5) * innerHeight]; }
+  project(v) { const q = v.clone().project(this.cam); return [(q.x * 0.5 + 0.5) * pane.w, (-q.y * 0.5 + 0.5) * pane.h]; }
 }

@@ -15,11 +15,11 @@ test('however often something hits, no more than two big marks a second light up
   }
 });
 test('marks and bodies share the same allowance, and a great moment makes the others wait', () => {
-  const c = clock(), g = new Gentle(c); assert.equal(g.ask(true), true); c.t = 200; assert.equal(g.glow(500), 0.8); c.t = 400; assert.ok(g.mark(400, true) < 0.2); assert.ok(g.glow(500) < 0.2);
+  const c = clock(), g = new Gentle(c); assert.equal(g.ask(true), true); c.t = 200; assert.equal(g.ask(), true); c.t = 400; assert.ok(g.mark(400, true) < 0.2); assert.equal(g.ask(), false);
   assert.equal(g.ask(true), true, 'a great moment always may'); c.t = 2000; assert.equal(g.mark(400, true), 1);
 });
 test('small marks and people far away cost nothing', () => {
-  const c = clock(), g = new Gentle(c); for (; c.t < 3000; c.t += 60) { assert.equal(g.mark(40, true), 1); assert.equal(g.glow(90), 1); } assert.equal(g.at.length, 0);
+  const c = clock(), g = new Gentle(c); for (; c.t < 3000; c.t += 60) { assert.equal(g.mark(40, true), 1); } assert.equal(g.at.length, 0);
 });
 test('what is refused, dull or quick and many is drawn small enough not to count', () => {
   const c = clock(), g = new Gentle(c); g.ask(); c.t = 100; g.ask(); c.t = 200;
@@ -61,6 +61,10 @@ test('large pieces of the picture get brighter at most three times in any second
     const s = { ref: 0.1, tk: 1, way: 0 }, ups = []; let way = 0; for (let i = 0; i < 600; i++) { const t = i / 60; hold(s, 0.3 + 0.2 * Math.sin(t * hz * 6.283), 1 / 60, h); if (s.way && !way) ups.push(t); way = s.way; }
     for (const t of ups) assert.ok(ups.filter((q) => q >= t && q < t + 1).length <= 3, `${h.cell} ${hz}`);
   }
+});
+test('whoever is shot gets a quarter lighter at most, three times a second for everybody together, and not at all when it should be calm', () => {
+  for (const step of [7, 60, 90, 210, 400]) { const c = clock(), g = new Gentle(c), lit = []; let last = -99; for (; c.t < 9000; c.t += step) { const k = g.hit(150); assert.ok(k <= 0.25); if (k > 0 && c.t - last >= GENTLE.same) { last = c.t; lit.push(c.t); } assert.equal(g.hit(150, true), 0); } assert.ok(lit.length > 8 && most(lit) <= 3, `${step}: ${most(lit)}`); }
+  assert.ok(new Gentle(clock()).hit(800) < 0.07, 'less the more of the picture he fills');
 });
 test('within one shot of a close-up nothing gets brighter, at the cut it may again', async () => {
   for (const h of [HOLD, WIDE]) { const s = { ref: 0.1, tk: 1, way: 0 }; for (let i = 0; i < 40; i++) assert.ok(hold(s, i % 9 < 4 ? 0.8 : 0.1, 0, h) <= 0.1 + h.step + 1e-9); assert.equal(hold(s, 0.8, 0.5, h), 0.8); assert.ok(holdGLSL(h).includes('dt>0.')); }
