@@ -99,3 +99,8 @@ test('what the page pins to the world is no picture, so no net below catches it:
   const turn = (speed) => { const s = {}; let yaw = 0, k = sweep(s, 0, 0, 1 / 60); for (let i = 0; i < 15; i++) k = sweep(s, yaw += speed / 60, 0, 1 / 60); return [k, () => { for (let i = 0; i < 150; i++) k = sweep(s, yaw, 0, 1 / 60); return k; }]; };
   assert.equal(turn(0.9)[0], 1, 'a calm look around leaves them alone'); const [k, rest] = turn(3); assert.ok(k < 0.35, `a fast turn: ${k}`); assert.ok(rest() > 0.9);
 });
+test('at the end of a night together the big picture comes without one more flash', () => { assert.match(readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), /if \(good\) \{ if \(!team\) world\.flash\(\);/); });
+test('the hole in the air has its own clock, so that it can turn slowly and pale behind the cards', async () => {
+  const { portal } = await import('../src/fair.js'), t = { value: 0 }, u = portal('#37c8f0', '#7a48e0', t).userData.u; assert.equal(u.t, t); assert.equal(u.pale.value, 0); assert.notEqual(portal('#fff', '#000').userData.u.t, t);
+  assert.match(readFileSync(new URL('../src/arena.js', import.meta.url), 'utf8'), /contains\('picking'\); u\.t\.value \+= dt \* \(q \? 0\.25 : 1\)/);
+});

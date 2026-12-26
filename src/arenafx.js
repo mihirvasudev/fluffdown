@@ -36,7 +36,7 @@ export class ArenaFx {
     // snowmen, splashes that stay on the floor for a while, icicles
     this.shells = new Many(this.g, shell(), ink('#fff', { key: 'fxshell', vertexColors: true, noRim: true, paint: 'flatten_=.35;' }), 24); this.stains = new Many(this.g, stain(), flat({ vertexColors: true, side: 2 }), 22); this.st = Array.from({ length: 22 }, () => ({ x: 0, z: 0, s: 1, a: 0, t: 99, T: 0, c: new THREE.Color() })); this.sti = 0; this.spikes = new Many(this.g, icicle(), ink('#fff', { key: 'fxspike', vertexColors: true, noRim: true, paint: 'flatten_=.4;' }), 10); this.sp = []; this.spots = null;
     this.ducks = []; this.stuck = []; this.flyers = [];
-    this.door = portal('#37c8f0', '#7a48e0'); this.door.visible = false; this.g.add(this.door);
+    this.door = portal('#37c8f0', '#7a48e0', { value: 0 }); this.door.visible = false; this.g.add(this.door);
   }
   /** A streak from here to there. */
   beam(x0, y0, z0, x1, y1, z1, col, w = 0.05, life = 0.09) { if (this.tr.length > 60) this.tr.shift(); this.tr.push({ x0, y0, z0, x1, y1, z1, c: new THREE.Color(col), w, life, t: 0 }); }

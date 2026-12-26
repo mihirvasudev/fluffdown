@@ -83,3 +83,9 @@ test('phone held sideways: the pictures wait for the line about your video, and 
   const side = css.slice(css.indexOf('@media (max-height:560px){'));
   assert.match(side, /body:has\(\.versus\) \.ar \.ar-hint\.on\{opacity:0\}/); assert.match(side, /\.ar-word\.clear\{left:calc\(46vw/); assert.match(js, /word\('All clear!', 'good clear'/);
 });
+
+test('a speech bubble that is still up changes its words and does not pop in again; the next one after it does', () => {
+  let made = 0; const p = {}, b = { on: false, firstChild: null, classList: { contains: () => b.on }, set innerHTML(v) { made++; b.firstChild = { innerHTML: v.slice(3, -4) }; } }, sizes = [], G = Object.assign(Object.create(ArenaGame.prototype), { T: 10, $: { bub: b }, clear: { fresh: (k) => sizes.push(k) } });
+  G.yell(p, 'One', 1500); assert.equal(made, 1); b.on = true; G.T = 11; const was = b.firstChild; G.yell(p, 'Two', 1500); assert.equal(made, 1, 'the same bubble'); assert.equal(b.firstChild, was); assert.equal(was.innerHTML, 'Two'); assert.equal(G.bubO.t, 12.5, 'and it stays as long as the new words need'); assert.equal(sizes.length, 2, 'measured anew');
+  G.T = 13; G.yell(p, 'Three', 1500); assert.equal(made, 2, 'that one was over'); G.T = 13.2; b.on = false; G.yell(p, 'Four', 1500); assert.equal(made, 3, 'nobody saw that one');
+});
