@@ -144,7 +144,7 @@ export class Avatar {
   hop(v = 3) { if (!this.air) { this.air = 1e-3; this.hopV = v; } }
   /** beat: running beat count. `live` follows a real body tightly; otherwise poses snap with cartoon overshoot, held "on twos". */
   update(dt, beat = 0) {
-    this.held += dt; if (this.twos && this.held < 1 / 15 && !this.snap) return; dt = Math.min(this.held, 0.08); this.held = 0; this.time += dt; const p = this.p, q = this.target; let en = 0;
+    this.held += dt; if (this.twos && this.held < 1 / 15 && !this.snap) return; dt = Math.max(1e-3, Math.min(this.held, 0.08)); this.held = 0; this.time += dt; const p = this.p, q = this.target; let en = 0;
     for (let i = 0; i < 32; i++) { const o = p[i]; if (this.live || this.snap) p[i] += (q[i] - p[i]) * (this.snap ? 1 : 1 - Math.exp(-dt * 22)); else { const n = Math.ceil(dt / 0.012), h = dt / n; for (let j = 0; j < n; j++) { this.pv[i] += ((q[i] - p[i]) * 330 - this.pv[i] * 21) * h; p[i] += this.pv[i] * h; } } if (i < 12) en += Math.abs(p[i] - o); }
     this.snap = false; p[32] = q[32]; p[33] = q[33]; p[34] = q[34]; this.energy = lerp(this.energy, Math.min(1, en / dt / 14), 1 - Math.exp(-dt * 6)); if (this.fxT > 0 && (this.fxT -= dt) <= 0) this.fx = null; if (this.faceT > 0 && (this.faceT -= dt) <= 0) this.setFace('smile', 0);
     const s = sanitize(Float32Array.from(p));

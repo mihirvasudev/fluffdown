@@ -76,7 +76,7 @@ body:has(.ar) #selfie{display:none!important}
 .ar[data-s="2"] .ar-low,.ar[data-s="2"] .ar-btns{opacity:.25}
 /* the very first wave: the number stays above the first ones, the pictures below them */
 .ar-word.wave.first{top:15%}.ar-word.wave.first b{font-size:clamp(3.4rem,8vw,7rem)}.ar-word.small.below{top:64%}
-.ar[data-in=keys] .ar-hint{left:14px;right:auto;bottom:18px;justify-content:flex-start}.ar[data-in=keys]:has(.ar-hint.on) .ar-folk{bottom:190px}
+.ar[data-in=keys] .ar-hint{left:14px;right:auto;top:auto;bottom:18px;justify-content:flex-start}.ar[data-in=keys]:has(.ar-hint.on) .ar-folk{bottom:190px}
 /* phones, upright */
 @media (max-width:980px) and (min-height:561px){
 .ar{--gx:10px}.ar-hearts svg{width:27px;height:27px}.ar-cash{font-size:1.75rem}.ar-cash svg{width:36px;height:36px}.ar-m{top:calc(108px + var(--st));right:132px;left:12px}.ar-boss{width:100%}.ar-boss{margin-left:58px;width:calc(100% - 58px)}.ar-boss em{left:-62px;top:-8px;width:66px;height:66px}.ar-boss i{height:22px}.ar-wl{font-size:1.35rem}.ar-bub p{font-size:1.25rem;max-width:180px}.ar-sign b{font-size:1.9rem}.ar-boss b{font-size:1.3rem;white-space:nowrap}.ar .ar-r .plate,.ar.duel .ar-l .plate{max-width:44vw}.ar.duel .ar-m{top:calc(144px + var(--st))}
